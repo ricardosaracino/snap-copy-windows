@@ -3,6 +3,15 @@ bin/
 obj/
 AppPackages/
 BundleArtifacts/
+/releases/*
+!/releases/latest/
+/releases/latest/*
+!/releases/latest/download/
+/releases/latest/download/*
+!/releases/latest/download/README.md
+!/releases/latest/download/BUILD.md
+!/releases/latest/download/UPLOAD.md
+!/releases/latest/download/RELEASE-NOTES.md
 *.user
 *.pfx
 Packaging/StoreConfig.json

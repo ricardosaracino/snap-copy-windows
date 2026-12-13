@@ -119,15 +119,15 @@
                             <ColumnDefinition x:Name="CopyColumn" x:FieldModifier="internal" Width="*" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Button x:Name="CopyLinkButton" x:FieldModifier="internal" Content="Copy link" Style="{StaticResource ShareButton}" />
+                        <Button x:Name="CopyLinkButton" x:FieldModifier="internal" Content="Copy link" TabIndex="1" Style="{StaticResource ShareButton}" />
                         <Button x:Name="DoneButton" x:FieldModifier="internal" Grid.Column="1" Content="Done"
                                 Background="#e879f9" Foreground="Black" BorderBrush="#e879f9"
-                                Style="{StaticResource ShareButton}" />
+                                TabIndex="0" Style="{StaticResource ShareButton}" />
                     </Grid>
                 </StackPanel>
                 <HyperlinkButton Content="Privacy &amp; sharing" Click="OnPrivacyClicked"
                                  HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-12,-6,0"
-                                 Foreground="#a1a1aa" FontSize="12" Padding="0" MinHeight="20" />
+                                 Foreground="#a1a1aa" FontSize="12" Padding="0" MinHeight="20" TabIndex="2" />
             </Grid>
         </Border>
     </Grid>

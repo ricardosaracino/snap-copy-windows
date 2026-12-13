@@ -23,11 +23,17 @@ namespace SnapCopy
 {
     sealed partial class App
     {
+        // Match the completed transfer screen, including its QR code and actions.
+        private static readonly Size DefaultWindowSize = new Size(550, 713);
         private bool _showingTransferNotice;
 
         public App()
         {
             InitializeComponent();
+            if (ApplicationView.PreferredLaunchViewSize != DefaultWindowSize)
+                ApplicationView.PreferredLaunchViewSize = DefaultWindowSize;
+            if (ApplicationView.PreferredLaunchWindowingMode != ApplicationViewWindowingMode.PreferredLaunchViewSize)
+                ApplicationView.PreferredLaunchWindowingMode = ApplicationViewWindowingMode.PreferredLaunchViewSize;
         }
 
         protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -37,12 +43,11 @@ namespace SnapCopy
                 Window.Current.Activate();
                 return;
             }
-            SetWindowColors();
+            ConfigureWindow();
             var content = CreateMessageView(
                 "Select files in File Explorer, right-click, then choose Share with Snap Copy. You can also choose Share → Snap Copy.");
             Window.Current.Content = content;
             Window.Current.Activate();
-            FitWindowToContent(content);
         }
 
         private static HyperlinkButton CreatePrivacyButton()
@@ -77,7 +82,7 @@ namespace SnapCopy
         {
             try
             {
-                SetWindowColors();
+                ConfigureWindow();
                 var transfer = new Transfer(args.ShareOperation);
                 Window.Current.Content = new ScrollViewer
                 {
@@ -117,7 +122,7 @@ namespace SnapCopy
                     }
                     return;
                 }
-                SetWindowColors();
+                ConfigureWindow();
                 var transfer = new Transfer(null, args.Files);
                 Window.Current.Content = new ScrollViewer
                 {
@@ -137,11 +142,11 @@ namespace SnapCopy
 
         private static void ShowActivationError(string message)
         {
+            if (Window.Current.Content == null) ConfigureWindow();
             var content = CreateMessageView(
                 $"Unable to share.\n\n{message}\n\nClose this window and try sharing the files again.");
             Window.Current.Content = content;
             Window.Current.Activate();
-            FitWindowToContent(content);
         }
 
         private static Border CreateMessageView(string message)
@@ -167,20 +172,15 @@ namespace SnapCopy
             };
         }
 
-        internal static void FitWindowToContent(FrameworkElement content)
+        private static void ConfigureWindow()
         {
-            // Measure in effective pixels so each screen fits its text and controls.
-            // Transfers remain scrollable if Windows constrains or declines the resize.
-            const double width = 550;
-            content.Measure(new Size(width, double.PositiveInfinity));
             var view = ApplicationView.GetForCurrentView();
             view.SetPreferredMinSize(new Size(360, 240));
-            view.TryResizeView(new Size(width, Math.Max(240, Math.Ceiling(content.DesiredSize.Height))));
-        }
+            // Set the size before activation; changing transfer states must not resize it.
+            // The ScrollViewer still handles smaller displays and longer result messages.
+            view.TryResizeView(DefaultWindowSize);
 
-        private static void SetWindowColors()
-        {
-            var titleBar = ApplicationView.GetForCurrentView().TitleBar;
+            var titleBar = view.TitleBar;
             titleBar.BackgroundColor = Colors.Black;
             titleBar.ForegroundColor = Colors.White;
             titleBar.ButtonBackgroundColor = Colors.Black;
@@ -219,7 +219,6 @@ namespace SnapCopy
             _progress = _view.UploadProgress;
             _percentage = _view.Percentage;
             Panel.Children.Add(_view);
-            _view.Loaded += (s, e) => App.FitWindowToContent(_view);
             _view.DoneButton.Click += (s, e) =>
             {
                 try
@@ -304,7 +303,7 @@ namespace SnapCopy
                     _view.CopyLinkButton.Visibility = Visibility.Collapsed;
                     _view.CopyColumn.Width = new GridLength(0);
                     _view.Actions.ColumnSpacing = 0;
-                    App.FitWindowToContent(_view);
+                    _view.DoneButton.Focus(FocusState.Programmatic);
                 }
 
                 return;
@@ -408,7 +407,7 @@ namespace SnapCopy
             if (_uploaded == 0)
             {
                 _view.Actions.ColumnSpacing = 0;
-                App.FitWindowToContent(_view);
+                _view.DoneButton.Focus(FocusState.Programmatic);
                 return;
             }
 
@@ -426,7 +425,7 @@ namespace SnapCopy
                 _status.Text = "Files uploaded. Couldn’t display the QR code; use Copy link to share them.";
                 _view.StatusRow.Visibility = Visibility.Visible;
             }
-            App.FitWindowToContent(_view);
+            _view.DoneButton.Focus(FocusState.Programmatic);
         }
 
         private void ShowProgress(double currentBytes)

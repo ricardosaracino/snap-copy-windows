@@ -56,6 +56,18 @@ Building alone does not register either entry point. Complete the deployment ste
 
 The packaging project owns the native COM registration and `runFullTrust` capability. Package signing is disabled for local registration and Store upload; independently distributed installable MSIX files need their own signing setup.
 
+## Installer for direct downloads
+
+Build an x64 Release sideload package with its runtime dependencies and installation README:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Sideload.ps1
+```
+
+The installer is written to `releases/latest/download/SnapCopyExplorer-x64.msix`. All release documentation lives beside it, including the [installation instructions](releases/latest/download/README.md), [build and signing guide](releases/latest/download/BUILD.md), and [manual upload instructions](releases/latest/download/UPLOAD.md). Each successful build refreshes the artifacts in that folder, preserves these documents, and removes its temporary build files.
+
+The default build is **unsigned** and must be signed before normal installation or public distribution. Release documentation is kept in Git; generated installers, dependencies, checksums, and test reports are ignored.
+
 ## Microsoft Store builds
 
 Follow [the Store submission guide](docs/store/SUBMISSION.md) for Partner Center identity configuration, Release packaging, privacy information, capability justification, and certification.
@@ -86,7 +98,7 @@ Launching the app again keeps an existing transfer screen and its link. Finish a
 
 **Privacy & sharing** shows how files are transferred and lets you choose **Ask before uploading again**. This resets the saved choice for future transfers; it does not delete existing uploads or cancel an active transfer. **Read the privacy policy** opens [snapcopy.cc](https://snapcopy.cc/); choose **Privacy Statement** from the site's menu.
 
-The app requests a **550-pixel-wide** content area in effective pixels and fits the height to each screen's content. Windows adds its title bar and frame and may constrain the size to fit the display. The privacy link stays at the top right on every screen. The progress bar disappears after uploading, and the result remains scrollable when needed.
+The app requests a **550 × 713** content area in effective pixels, matching the completed upload screen. Startup, uploading, and results use the same window size without resizing between states. Windows adds its title bar and frame and may constrain the size to fit the display. The privacy link stays at the top right on every screen. The progress bar disappears after uploading, and the result remains scrollable when needed.
 
 If an upload fails, Snap Copy retries that file once from the beginning. A second failure appears in the failure details, and the remaining files continue uploading. The final QR code and link include the successfully uploaded files. To try failed files again, select them in File Explorer and start a new share. Closing the window does not preserve progress for a later session.
 
