@@ -364,13 +364,13 @@ namespace SnapCopy
                         finally
                         {
                             progressLifetime.Cancel();
-                            ShowProgress(0);
                         }
                     }
-                });
+                }, onAttemptFailed: () => ShowProgress(0));
 
                 if (error == null)
                 {
+                    // Credit the completed file before clearing its in-flight contribution.
                     _confirmedBytes += fileSize;
                     _uploaded++;
                 }
