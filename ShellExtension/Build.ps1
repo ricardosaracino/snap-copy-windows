@@ -44,16 +44,8 @@ $header = @(
 ) -join "`r`n"
 [System.IO.File]::WriteAllText((Join-Path $output 'PackageIdentity.h'), $header)
 
-# Reuse the existing package artwork as a Windows icon resource.
-Add-Type -AssemblyName System.Drawing
-Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class SnapCopyIcon { [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr icon); }'
-$bitmap = [System.Drawing.Bitmap]::new((Join-Path $repo 'Assets\Icon.png'))
-$iconHandle = $bitmap.GetHicon()
-$icon = [System.Drawing.Icon]::FromHandle($iconHandle)
-$iconPath = Join-Path $output 'SnapCopy.ico'
-$iconStream = [System.IO.File]::Create($iconPath)
-try { $icon.Save($iconStream) }
-finally { $iconStream.Dispose(); $icon.Dispose(); [SnapCopyIcon]::DestroyIcon($iconHandle) | Out-Null; $bitmap.Dispose() }
+# Embed the supplied multi-size icon, preserving its transparent frames.
+$iconPath = Join-Path $repo 'Assets\SnapCopyExplorer.ico'
 $resource = Join-Path $output 'SnapCopy.rc'
 [System.IO.File]::WriteAllText($resource, '101 ICON "' + $iconPath.Replace('\', '\\') + '"')
 $resourceCompiler = Join-Path $sdk "bin\$sdkVersion\x64\rc.exe"

@@ -10,6 +10,7 @@
     <OutputType>AppContainerExe</OutputType>
     <RootNamespace>SnapCopy</RootNamespace>
     <AssemblyName>SnapCopy</AssemblyName>
+    <ApplicationIcon>Assets\SnapCopyExplorer.ico</ApplicationIcon>
     <DefaultLanguage>en-US</DefaultLanguage>
     <TargetPlatformIdentifier>UAP</TargetPlatformIdentifier>
     <TargetPlatformVersion>10.0.19041.0</TargetPlatformVersion>
@@ -36,6 +37,8 @@
     <AppxManifest Include="$(SnapCopyAppManifest)"><Link>Package.appxmanifest</Link></AppxManifest>
     <Content Include="$(SnapCopyAppSettings)"><Link>AppSettings.json</Link></Content>
     <Content Include="Assets\*.png"/>
+    <None Include="Assets\SnapCopyExplorer.ico"/>
+    <None Include="Assets\SnapCopyExplorer.svg"/>
     <Content Include="Assets\LICENSE.txt"/>
     <Content Include="LICENSE" />
     <Content Include="Licenses\*.txt" />

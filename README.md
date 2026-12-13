@@ -154,6 +154,8 @@ These test commands do not upload files unless `--invoke` is supplied. The app i
 
 The package icons are derived from [the Snap Copy web app icon](https://github.com/ricardosaracino/snap-copy/blob/main/src/icon.png). Their MIT license is included in [Assets/LICENSE.txt](Assets/LICENSE.txt).
 
+The [Windows icon assets](Assets/README.md) include scaled Start and Store logos, transparent taskbar variants for light and dark themes, and a multi-size ICO shared by the executable and Explorer command.
+
 Packaged dependency notices are included in [Licenses/QRCoder.txt](Licenses/QRCoder.txt), [Licenses/DotNet.txt](Licenses/DotNet.txt), and [Licenses/DotNet-ThirdParty.txt](Licenses/DotNet-ThirdParty.txt). The QRCoder notice comes from the 1.6.0 source commit recorded in its NuGet package; the .NET notices are shipped with the System.Drawing.Common dependency.
 
 ## License
