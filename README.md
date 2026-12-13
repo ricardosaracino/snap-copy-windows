@@ -64,9 +64,9 @@ Build an x64 Release sideload package with its runtime dependencies and installa
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Sideload.ps1
 ```
 
-The installer is written to `releases/latest/download/SnapCopyExplorer-x64.msix`. All release documentation lives beside it, including the [installation instructions](releases/latest/download/README.md), [build and signing guide](releases/latest/download/BUILD.md), and [manual upload instructions](releases/latest/download/UPLOAD.md). Each successful build refreshes the artifacts in that folder, preserves these documents, and removes its temporary build files.
+The installer is written to `releases/latest/download/SnapCopyExplorer-x64.msix`. That folder contains the installer, ZIP with all required runtimes, public test certificate when applicable, license, checksums, and all release documentation: the [installation instructions](releases/latest/download/README.md), [build and signing guide](releases/latest/download/BUILD.md), and [manual upload instructions](releases/latest/download/UPLOAD.md). Each successful build refreshes the download files, preserves the Markdown documents, and removes its temporary build files.
 
-The default build is **unsigned** and must be signed before normal installation or public distribution. Release documentation is kept in Git; generated installers, dependencies, checksums, and test reports are ignored.
+The default build is **unsigned** and must be signed before normal installation or public distribution. Commit the refreshed downloads and checksums together. Runtime packages are distributed inside the ZIP; their loose local copies are ignored by Git. Build metadata and test reports stay local and are excluded from Git and the installation ZIP. Private signing keys remain ignored.
 
 ## Microsoft Store builds
 

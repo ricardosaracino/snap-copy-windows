@@ -2,7 +2,7 @@
 
 Share files from Windows File Explorer to your phone using a QR code or download link.
 
-This folder contains the x64 installer and its required runtimes. [build-info.json](build-info.json) records the package version, publisher, signing status, source commit, and installation-test results. Check its `signingStatus` before installing.
+This folder contains the x64 installer and a ZIP containing all required runtimes. Windows App Installer displays the package version and publisher when you open the MSIX.
 
 You can double-click **SnapCopyExplorer-x64.msix** if Windows already trusts its signing certificate and the required runtimes are installed. Otherwise, use the ZIP and follow the steps below.
 
@@ -17,14 +17,16 @@ Visual Studio and developer tools are not required. The ZIP includes the x64 Rel
 
 ## Self-signed test builds
 
-Follow this section when `build-info.json` has `selfSigned: true`. Such builds require manual certificate trust. Only continue if you trust Snap Copy and obtained the bundle from its publisher. The included `SnapCopyExplorer.cer` contains the public key only; it cannot be used to sign other builds.
+Follow this section when `SnapCopyExplorer.cer` is included. Such builds require manual certificate trust. Only continue if you trust Snap Copy and obtained the bundle from its publisher. The certificate contains the public key only; it cannot be used to sign other builds.
 
 1. Open **PowerShell as Administrator** in the extracted bundle folder.
-2. Check the certificate details and file hash. Compare the thumbprint and SHA-256 hash with `certificateThumbprint` and `certificateSha256` in `build-info.json` and the values supplied by the publisher:
+2. Check the certificate details and file hash. The certificate thumbprint must match the MSIX signer's thumbprint. Compare the SHA-256 hash with `SHA256SUMS.txt` and the values supplied by the publisher:
 
    ```powershell
    Get-PfxCertificate -FilePath .\SnapCopyExplorer.cer |
        Format-List Subject, Thumbprint, NotAfter
+   (Get-AuthenticodeSignature -LiteralPath .\SnapCopyExplorer-x64.msix).SignerCertificate |
+       Format-List Subject, Thumbprint
    Get-FileHash -LiteralPath .\SnapCopyExplorer.cer -Algorithm SHA256
    ```
 
@@ -40,9 +42,9 @@ This trust applies to all users of the PC. It does not disable Windows signature
 
 ## Install a signed build
 
-If `signingStatus` in `build-info.json` says **UNSIGNED**, the publisher must sign the package before installation. Follow [the signing and hosting guide](BUILD.md).
+Windows requires a signed package. If Windows reports that the package is unsigned, obtain a signed installer from the publisher before continuing.
 
-1. Download the complete `SnapCopyExplorer-x64.zip` and extract it to a folder.
+1. Download `SnapCopyExplorer-x64.zip` and extract it to a folder. If you cloned the repository, extract the ZIP in this directory first; the runtimes are distributed inside it.
 2. Open PowerShell in that extracted folder and run:
 
    ```powershell
@@ -81,6 +83,6 @@ Uninstall **Snap Copy** through **Settings → Apps → Installed apps**. Uninst
 - **A newer version is already installed:** use a newer package or remove the development installation first.
 - **Explorer command is missing:** open a fresh Explorer window and context menu. On Windows 10, use the classic menu; Windows Share is also available.
 
-Checksums for the extracted files are in `SHA256SUMS.txt`. Check `cleanMachineInstallTest` in `build-info.json` for this build's test status. When tests have been recorded, `TEST-RESULTS.md` describes their coverage and remaining checks.
+Optional checksums for the extracted installation files are in `SHA256SUMS.txt` inside the ZIP. The ZIP's checksum is in `SnapCopyExplorer-x64.zip.sha256` beside the download. Windows does not require these checksum files for installation.
 
 Source and issues: [snapcopy-explorer](https://github.com/ricardosaracino/snapcopy-explorer). MIT license: see `LICENSE`; dependency notices are included inside the MSIX package.

@@ -4,6 +4,6 @@ Download `SnapCopyExplorer-x64.zip`, extract it, and follow its `README.md`. The
 
 For a self-signed test build, trust the included public certificate using the administrator instructions in `README.md`, then install the app for your regular Windows user.
 
-The bundle's `build-info.json` records the package version, source commit, signing status, and clean-machine test status. Before publishing this description, add those details and the verified coverage and remaining checks from `TEST-RESULTS.md` when available.
+Before publishing this description, add the package version, signing status, and test coverage from the local records in `build-info.json` and `TEST-RESULTS.md`. These records are for preparing the release and are not part of the installation download.
 
-`SHA256SUMS.txt` covers the installer payload and any test reports. `SnapCopyExplorer-x64.zip.sha256` covers the complete ZIP.
+`SHA256SUMS.txt` inside the ZIP covers the extracted installation files. `SnapCopyExplorer-x64.zip.sha256` covers the complete ZIP. Both checks are optional for installation.

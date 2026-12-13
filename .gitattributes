@@ -1,0 +1,2 @@
+# Keep release files byte-for-byte intact so checkout preserves their checksums.
+releases/latest/download/** -text

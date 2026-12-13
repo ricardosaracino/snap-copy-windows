@@ -8,27 +8,33 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Sideload.ps1
 
 This creates an **unsigned** x64 Release sideload build at `releases/latest/download/SnapCopyExplorer-x64.msix`. It uses `UapAppxPackageBuildMode=SideloadOnly`, rebuilds the native Explorer command, validates the package, and bundles the required Release runtimes. It does not install the app or publish anything.
 
-All release files are kept in `releases/latest/download/`:
+Installation files are kept in `releases/latest/download/`:
 
 - `SnapCopyExplorer-x64.msix`: the installer, requiring signing before distribution.
-- `Dependencies/x64`: matching Microsoft runtime packages.
+- `Dependencies/x64` inside the ZIP: matching Microsoft runtime packages. Loose copies are local build inputs and are ignored by Git.
 - `README.md`: installation, update, usage, and troubleshooting instructions.
-- `build-info.json` and `SHA256SUMS.txt`: provenance, signing status, and payload file hashes.
+- `LICENSE`: license notice.
+- `SHA256SUMS.txt` inside the ZIP: optional installation-file hashes. Its loose generated copy is ignored by Git.
 - `SnapCopyExplorer.cer`: public signing certificate, included only for a self-signed test build.
 - `SnapCopyExplorer-x64.zip` and its `.sha256` file: the complete download bundle.
-- `BUILD.md`, `UPLOAD.md`, and `RELEASE-NOTES.md`: build instructions, manual upload instructions, and a release-description draft.
 
-Edit the four Markdown documents directly in this folder. They are kept in Git and carried forward unchanged by each build. There is no separate set of documentation templates. Version, suggested release tag, source commit, signing details, and test status are recorded in `build-info.json`.
+All four Markdown documents live in `releases/latest/download/`: these build instructions, the [installation README](README.md), [manual upload guide](UPLOAD.md), and [release-description draft](RELEASE-NOTES.md). Edit them directly here; builds carry them forward unchanged. There is no separate set of documentation templates.
+
+Commit the downloads and the ZIP checksum together. A checkout includes the runtimes and per-file checksum list inside the ZIP, so their loose copies are not tracked. Git preserves the downloads' exact bytes so line-ending conversion cannot invalidate the checksums. Local `build-info.json`, `TEST-RESULTS.md`, and validation reports are explicitly ignored and omitted from the ZIP. Private signing keys and temporary archives remain ignored.
+
+Local build metadata in `releases/latest/download/build-info.json` records the version, suggested release tag, source commit, signing details, and test status. It is for preparing and testing a release; installation does not depend on it.
 
 The build stages work temporarily under `obj/Sideload`, then replaces `releases/latest/download/` only after packaging and any requested signing succeed. It preserves the documentation, removes the previous artifacts and temporary build files afterward, and leaves the previous release available if the build fails. A new build starts with its clean-machine test status set to **Not run**.
 
-After updating an existing bundle's documentation or test reports, refresh its ZIP and checksums from the repository root:
+After changing the installation README or installation files, refresh the ZIP and checksums from the repository root:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Update-SideloadBundle.ps1
 ```
 
-This reads `releases/latest/download/` and updates the ZIP in place. The archive includes the installer, dependencies, all four release documents, license, metadata, checksums, and any test reports. It excludes the existing ZIP and its hash file.
+This reads `releases/latest/download/` and updates the ZIP in place. The archive includes the installer, required x64 runtime packages, public certificate when applicable, installation README, license, and checksums. Build guides, publishing notes, metadata, and test reports are excluded.
+
+On a fresh checkout, the refresh script restores its ignored runtime inputs from the existing ZIP, verifies their checksums, and checks them against the MSIX's required versions. It preserves the edited Markdown files. A full build supplies fresh runtime packages from the build tools.
 
 The standalone package and ZIP use stable filenames suitable for GitHub release assets. The source SVG, signing private keys, and local Store configuration are not added to the bundle.
 
@@ -57,7 +63,7 @@ To create a local test-signing certificate and a signed bundle:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Sideload.ps1 -SelfSigned
 ```
 
-This creates a one-year, non-exportable RSA code-signing key in `Cert:\CurrentUser\My`. It exports only the public certificate as `SnapCopyExplorer.cer`, signs and timestamps the MSIX, and records the certificate thumbprint and file hash in `build-info.json`. The [installation README](README.md) contains the certificate trust instructions. The script verifies that Windows recognizes the expected signer; an untrusted-root result is expected until the certificate is trusted. It does not add the certificate to a trust store or install the app.
+This creates a one-year, non-exportable RSA code-signing key in `Cert:\CurrentUser\My`. It exports only the public certificate as `SnapCopyExplorer.cer`, signs and timestamps the MSIX, and records the certificate thumbprint and file hash in local `build-info.json`. The [installation README](README.md) contains the certificate trust instructions. The script verifies that Windows recognizes the expected signer; an untrusted-root result is expected until the certificate is trusted. It does not add the certificate to a trust store or install the app.
 
 For subsequent builds, reuse the thumbprint printed by the first build and recorded in `build-info.json`:
 
@@ -81,7 +87,7 @@ The build's structural checks do not replace this test. No clean-machine install
 
 ## GitHub release and website link
 
-Use the assets in `releases/latest/download/`. Its [UPLOAD.md](UPLOAD.md) lists the files to attach, and [RELEASE-NOTES.md](RELEASE-NOTES.md) contains a release description to review before pasting into GitHub. The four maintained Markdown documents are kept in Git; generated installers, dependencies, metadata, checksums, and test reports are ignored. Uploading release assets is a separate manual action.
+Use the installation assets in `releases/latest/download/`. The [upload guide](UPLOAD.md) lists the files to attach, and [release notes](RELEASE-NOTES.md) contain a description to review before pasting into GitHub. Local build metadata and test reports are excluded from Git and the installation ZIP. Uploading release assets is a separate manual action.
 
 Create the versioned release using the tag and source commit recorded in `build-info.json`. Attach the signed `SnapCopyExplorer-x64.msix`, the complete `SnapCopyExplorer-x64.zip`, its `.sha256`, and the bundle README. Publish only after signing and the clean-PC checks are complete. See [GitHub's release instructions](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository).
 
