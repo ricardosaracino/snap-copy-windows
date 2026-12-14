@@ -10,6 +10,7 @@ using Windows.ApplicationModel.DataTransfer;
 using Windows.ApplicationModel.DataTransfer.ShareTarget;
 using Windows.Foundation;
 using Windows.Storage;
+using Windows.Storage.FileProperties;
 using Windows.UI;
 using Windows.UI.Popups;
 using Windows.UI.ViewManagement;
@@ -273,9 +274,17 @@ namespace SnapCopy
                     throw new InvalidOperationException(
                         "Two selected files have the same name. Rename one before sharing them together.");
                 _operation?.ReportDataRetrieved();
+                var fileProperties = new Dictionary<StorageFile, BasicProperties>();
                 foreach (var file in _files)
                 {
-                    var properties = await file.GetBasicPropertiesAsync();
+                    fileProperties.Add(file, await file.GetBasicPropertiesAsync());
+                }
+
+                // Keep equal timestamps in selection order and sizes paired with their files.
+                _files = _files.OrderBy(file => fileProperties[file].DateModified).ToList();
+                foreach (var file in _files)
+                {
+                    var properties = fileProperties[file];
                     _sizes.Add(properties.Size);
                     _totalBytes += properties.Size;
                 }

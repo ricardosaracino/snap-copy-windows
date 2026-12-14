@@ -64,7 +64,7 @@ The installer registers the app, its Explorer command, and its Windows Share tar
 
 1. Select files in Explorer and choose **Share with Snap Copy**, or **Share → Snap Copy**.
 2. On first use, review the upload disclosure and choose **Upload files**.
-3. Keep the window open during the transfer.
+3. Keep the window open during the transfer. Files upload from oldest to newest by last-modified time; matching timestamps keep their selection order.
 4. Scan the QR code or choose **Copy link** to download the uploaded files on another device.
 5. Choose **Done** when finished.
 

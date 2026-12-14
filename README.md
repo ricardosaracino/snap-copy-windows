@@ -110,7 +110,7 @@ If an upload fails, Snap Copy retries that file once from the beginning. A secon
 
 ## How it works
 
-Each share operation creates a new UUID and uploads files sequentially as multipart form data:
+Each share operation creates a new UUID and uploads files sequentially from oldest to newest by last-modified time. Files with the same timestamp keep their original selection order. Each file is sent as multipart form data:
 
 ```text
 POST https://snapcopy.cc/api/upload/{uuid}
