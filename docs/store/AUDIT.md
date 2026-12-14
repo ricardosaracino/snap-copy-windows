@@ -13,13 +13,13 @@ The follow-up review reproduced the previous 59 passing checks and found gaps in
 
 All five suites passed. The **90 checks** include repeated archive integrity assertions for different recovery scenarios.
 
-| Suite | Passed | Coverage |
-| --- | ---: | --- |
-| [Uploads](../../tests/UploadRetry.Tests/Program.cs) | 16 | Retry limits, failed attempts, byte weighting, empty files, duplicate reports, final receipts |
-| [Activation errors](../../tests/ActivationError.Tests/Program.cs) | 5 | Closed share hosts and unavailable windows |
-| [Installed Explorer command](../../tests/ShellExtension.Tests/Program.cs) | 10 | COM activation, icon, menu state, file and folder selections |
-| [Sideload bundle](../../tests/SideloadBundle.Tests.ps1) | 46 | Missing or outdated runtimes, archive contents, checksum coverage, locked files, rollback |
-| [Store packaging](../../tests/StorePackaging.Tests.ps1) | 13 | Configuration mismatches, damaged packages, missing notices and DLLs, mismatched native identity |
+| Suite                                                                     | Passed | Coverage                                                                                         |
+| ------------------------------------------------------------------------- | -----: | ------------------------------------------------------------------------------------------------ |
+| [Uploads](../../tests/UploadRetry.Tests/Program.cs)                       |     16 | Retry limits, failed attempts, byte weighting, empty files, duplicate reports, final receipts    |
+| [Activation errors](../../tests/ActivationError.Tests/Program.cs)         |      5 | Closed share hosts and unavailable windows                                                       |
+| [Installed Explorer command](../../tests/ShellExtension.Tests/Program.cs) |     10 | COM activation, icon, menu state, file and folder selections                                     |
+| [Sideload bundle](../../tests/SideloadBundle.Tests.ps1)                   |     46 | Missing or outdated runtimes, archive contents, checksum coverage, locked files, rollback        |
+| [Store packaging](../../tests/StorePackaging.Tests.ps1)                   |     13 | Configuration mismatches, damaged packages, missing notices and DLLs, mismatched native identity |
 
 The x64 Release builds passed for the Store development identity, the Store submission configuration, and sideloading. The submission check used the example identity and a temporary configuration set to 1.2.3.0. The two Store archives and the unsigned sideload package passed their structural checks. The submission and sideload tests ran in an isolated copy of the source.
 
