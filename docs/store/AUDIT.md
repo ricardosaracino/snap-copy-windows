@@ -1,52 +1,32 @@
-# Windows app audit — 2026-12-11
+# Windows app audit — 2026-12-14
 
-Audited version: **1.2.1.0**, x64. Reviewed the C# activation/upload/privacy code, XAML, native Explorer command, manifests, build/deployment/validation scripts, dependencies, assets, and repository documentation.
+The follow-up review reproduced the previous 59 passing checks and found gaps in the transfer and packaging code. The source manifests specify **1.2.3.0** for x64. The local installation was **1.2.3.1** when the Explorer checks ran.
 
-## Issues corrected
+## Findings and fixes
 
-- **Transfer screen replacement:** launching the app again could replace the active transfer with instructions. Another Explorer activation could replace its screen and download link. Relaunch now preserves the existing view; a second Explorer selection prompts the user to finish the current transfer first.
-- **Unprotected completion callback:** the Done button could let a share-host exception escape. It now uses the guarded error-reporting path, including if the reporting UI has closed.
-- **Incomplete submission checks:** version, publisher display name, and privacy URL were not compared with the exact build configuration. The build now verifies all three against the nested MSIX in the upload archive.
-- **Missing packaged notices:** added the application license, QRCoder license, and .NET dependency notices to the package and its validation checks.
-- **Native argument handling:** added null-output checks to the Explorer title and tooltip methods. Native manifest reading now explicitly uses UTF-8.
-
-The previous clean-rebuild fix remains in place so changing Store identities cannot reuse an earlier upload payload.
+- The earlier report described one transfer setup method, but the direct Explorer command still created a separate view. Both entry points now use [the same setup](../../App.xaml.cs).
+- Earlier retry tests exercised callbacks without calculating the percentage shown in the app. [TransferProgress](../../TransferProgress.cs) now calculates the percentage for both the app and the tests. It ignores repeated and out-of-order reports within an attempt, drops unconfirmed bytes on failure, and requires every receipt before reporting 100%.
+- A replacement installer could require a newer framework than the previous ZIP contained. Recovery copied incompatible files into the local dependency folder before reporting the error. The [bundle updater](../../Update-SideloadBundle.ps1) now resolves all missing requirements before extraction and preserves compatible local packages under different filenames.
+- When the ZIP checksum was locked, a refresh could leave the new ZIP beside the old checksum. The updater now stages all three outputs and restores earlier replacements if a later one fails.
 
 ## Verification
 
-| Check | Result |
-| --- | --- |
-| Debug build and local deployment | Passed; deployed 1.2.1.0 |
-| Release .NET Native build and Store packaging | Passed; no build warnings or errors |
-| Rider inspections of app C# and XAML | No reported problems |
-| PowerShell syntax checks | Passed for build, deployment, native build, validation, certification, and packaging tests |
-| Retry and activation-error tests | 10 passed |
-| Installed Explorer COM command checks | 10 passed |
-| Store packaging regression cases | 13 passed, including invalid configurations and deliberately damaged package copies |
-| NuGet audit including transitive packages | No advisories reported during the audit |
-| Consent and privacy UI | Verified disclosure, policy link and navigation instructions, cancellation, remembered choice, and reset |
-| Explorer sharing | Generated files uploaded; copy, Done, progress hiding, and visible completion controls verified |
-| Repeated activation | Relaunch and a second Explorer selection preserve the existing result and copied link |
-| Windows Share target | Generated file uploaded successfully; completion hides progress |
-| Packaged artwork | Icon 44×44, tile 150×150, splash 620×300, Store logo 50×50 |
+All five suites passed. The **90 checks** include repeated archive integrity assertions for different recovery scenarios.
 
-The layout retains the requested 550×870 effective-pixel content size. Windows adds the title bar and frame; the measured outer window was 566×911 on the test machine.
+| Suite | Passed | Coverage |
+| --- | ---: | --- |
+| [Uploads](../../tests/UploadRetry.Tests/Program.cs) | 16 | Retry limits, failed attempts, byte weighting, empty files, duplicate reports, final receipts |
+| [Activation errors](../../tests/ActivationError.Tests/Program.cs) | 5 | Closed share hosts and unavailable windows |
+| [Installed Explorer command](../../tests/ShellExtension.Tests/Program.cs) | 10 | COM activation, icon, menu state, file and folder selections |
+| [Sideload bundle](../../tests/SideloadBundle.Tests.ps1) | 46 | Missing or outdated runtimes, archive contents, checksum coverage, locked files, rollback |
+| [Store packaging](../../tests/StorePackaging.Tests.ps1) | 13 | Configuration mismatches, damaged packages, missing notices and DLLs, mismatched native identity |
 
-## Artifact
+The x64 Release builds passed for the Store development identity, the Store submission configuration, and sideloading. The submission check used the example identity and a temporary configuration set to 1.2.3.0. The two Store archives and the unsigned sideload package passed their structural checks. The submission and sideload tests ran in an isolated copy of the source.
 
-`bin/Store/Submission/SnapCopy.Package_1.2.1.0_x64.msixupload`
+The final updater rebuilt both the seven-entry unsigned bundle and the eight-entry self-signed bundle in temporary directories. The signed case started with the tracked download files alone. All archive entries and both ZIP digests verified. The MSIX bytes were unchanged in each case. Windows verified the signed installer against the included certificate on this PC and verified all three restored Microsoft runtimes.
 
-- Identity: `SnapCopy.SnapCopy`
-- Publisher: `CN=4DD4191A-4972-42CF-B99D-7190391B892D`
-- Publisher display name: `Snap Copy`
-- Privacy URL: `https://snapcopy.cc/`, followed by **Privacy Statement** in the site's menu.
-- SHA-256: `294156F71553B1A40BBC3939E2F21EBAF5A0687F69499367F25A20D2EEEF6A5F`
+Run instructions are in the [main README](../../README.md#contributing), [bundle guide](../../releases/latest/download/BUILD.md#test-bundle-generation), and [Store guide](SUBMISSION.md#validate-and-certify).
 
-## Remaining validation limits
+## Limits
 
-- Windows App Certification Kit was not run: this session is not elevated. Microsoft Store certification and acceptance are pending.
-- Interactive tests used the locally registered Debug package. The Release submission package was compiled and structurally checked; a signed Store install, update, uninstall, and Release runtime test remain part of certification.
-- Windows 10 and other machines/display configurations were not tested in this session. The native extension supports x64 only.
-- Backend operations and the privacy statement's completeness were not independently audited. The configured privacy URL opens the homepage because the statement has no separate URL; Store acceptance of the listing remains subject to review.
-
-This records the checks performed and their limits; it is not a claim that every possible defect or security issue has been ruled out.
+The installed Explorer checks used the existing local package. The tracked signed download and installed copy predate the changes in this review. No live transfer, fresh installation, interactive UI test, or Windows App Certification Kit run was performed during this review. Store certification remains pending.

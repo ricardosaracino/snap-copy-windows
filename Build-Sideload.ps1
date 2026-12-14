@@ -122,28 +122,6 @@ if (Test-Path -LiteralPath $dependencySource) {
         Copy-Item -Destination $dependencyTarget
 }
 
-# Validate the bundled runtimes against the actual Release manifest.
-Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-function Read-PackageManifest([string]$path) {
-    $archive = [IO.Compression.ZipFile]::OpenRead($path)
-    try {
-        $reader = [IO.StreamReader]::new($archive.GetEntry('AppxManifest.xml').Open())
-        try { return [xml]$reader.ReadToEnd() } finally { $reader.Dispose() }
-    } finally { $archive.Dispose() }
-}
-$releaseManifest = Read-PackageManifest $packagePath
-$runtimeManifests = @(Get-ChildItem -LiteralPath $bundle -Recurse -File | Where-Object {
-    $_.Extension -in @('.appx', '.msix') -and $_.FullName -ne $packagePath
-} | ForEach-Object { Read-PackageManifest $_.FullName })
-foreach ($dependency in $releaseManifest.Package.Dependencies.PackageDependency) {
-    $runtimeMatches = @($runtimeManifests | Where-Object {
-        $_.Package.Identity.Name -ceq $dependency.Name -and $_.Package.Identity.Publisher -ceq $dependency.Publisher -and
-        [version]$_.Package.Identity.Version -ge [version]$dependency.MinVersion -and
-        $_.Package.Identity.ProcessorArchitecture -in @('x64', 'neutral')
-    })
-    if (!$runtimeMatches.Count) { throw "Missing required x64 runtime: $($dependency.Name) $($dependency.MinVersion)" }
-}
-
 $signingStatus = 'UNSIGNED - signing is required before installation or public release.'
 $certificateHash = $null
 if ($certificate) {
@@ -189,6 +167,7 @@ $info = [ordered]@{
     cleanMachineInstallTest = 'Not run'; published = $false
 }
 [IO.File]::WriteAllText((Join-Path $bundle 'build-info.json'), ($info | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
+# The bundle updater validates and selects the required runtimes before publishing any output.
 & (Join-Path $PSScriptRoot 'Update-SideloadBundle.ps1') -Directory $bundle
 [IO.Directory]::CreateDirectory((Split-Path -Parent $output)) | Out-Null
 Assert-ProjectDirectory $output

@@ -7,11 +7,12 @@ $ErrorActionPreference = 'Stop'
 
 if ($Development) {
     # A separate identity prevents a packaging check from replacing the installed app.
+    $baseManifest = [xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Packaging\Package.appxmanifest') -Raw -Encoding UTF8)
     $config = [pscustomobject]@{
         packageName = 'SnapCopy.StorePreview'
         publisher = 'CN=SnapCopy'
         publisherDisplayName = 'Snap Copy Development'
-        version = '1.2.1.0'
+        version = $baseManifest.Package.Identity.Version
         privacyPolicyUrl = 'https://snapcopy.cc/'
     }
 } else {

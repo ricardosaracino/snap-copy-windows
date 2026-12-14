@@ -41,7 +41,7 @@ To check Release compilation and packaging before the Store identity is availabl
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Store.ps1 -Development
 ```
 
-This exercises the same Store-upload build and writes a test `.msixupload` with the distinct `SnapCopy.StorePreview` identity under `bin/Store/Development`, alongside its MSIX. **Do not upload that test package to Partner Center.** The command builds but does not install it. Use `Run-SnapCopy.ps1` for normal local deployment.
+This exercises the same Store-upload build and writes a test `.msixupload` with the distinct `SnapCopy.StorePreview` identity under `bin/Store/Development`, alongside its MSIX. Its version comes from `Packaging/Package.appxmanifest`. Submission builds read the version from `Packaging/StoreConfig.json` independently, so check that file before preparing each submission. **Do not upload the development package to Partner Center.** The command builds but does not install it. See the [local deployment instructions](../../README.md#build-and-deploy) to run the app.
 
 ## Privacy and upload choice
 
@@ -53,14 +53,14 @@ Local builds with an empty policy URL display the built-in disclosure but no ext
 
 ## Validate and certify
 
-See [the 1.2.1.0 audit record](AUDIT.md) for completed checks, the artifact hash, and remaining certification work.
+See [the audit record](AUDIT.md) for completed checks and remaining validation work.
 
 `Build-Store.ps1` runs `Test-StorePackage.ps1` against the generated artifact. The checks cover identity, x64 architecture, desktop targeting, Release runtime dependencies, UI assets, both share contracts, the Explorer COM registration and DLL, and the packaged policy URL. They do not claim Microsoft certification.
 
 Run the packaging regression checks against the new upload archive:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\StorePackaging.Tests.ps1 -PackagePath .\bin\Store\Submission\SnapCopy.Package_1.2.1.0_x64.msixupload
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\StorePackaging.Tests.ps1 -PackagePath 'C:\path\to\SnapCopy.Package_<version>_x64.msixupload'
 ```
 
 These checks exercise invalid configuration, mismatched version/publisher/privacy settings, missing DLLs and notices, and a manifest whose identity no longer matches its native command. Temporary modified archives stay under `bin/StoreValidation` and are removed after testing.
@@ -68,7 +68,7 @@ These checks exercise invalid configuration, mismatched version/publisher/privac
 Run the Windows App Certification Kit in an **elevated, interactive PowerShell**. Use the generated Release `.msix` test package, not the `.msixupload` archive:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Test-Certification.ps1 -PackagePath 'C:\path\to\SnapCopy.Package_1.2.0.0_x64.msix'
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Test-Certification.ps1 -PackagePath 'C:\path\to\SnapCopy.Package_<version>_x64.msix'
 ```
 
 Review every result in `bin/Store/certification.xml`, including supported APIs, startup, runtime dependencies, and package assets. Resolve failures before submission. Test a fresh install, update, and uninstall on supported Windows versions; verify both **Share with Snap Copy** and **Share → Snap Copy**, upload consent/cancel/reset, partial failures, QR scanning, and copied links. Use generated test files for screenshots and certification tests.

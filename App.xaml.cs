@@ -85,20 +85,25 @@ namespace SnapCopy
             {
                 ConfigureWindow();
                 var transfer = new Transfer(args.ShareOperation);
-                Window.Current.Content = new ScrollViewer
-                {
-                    Background = new SolidColorBrush(Colors.Black),
-                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                    Content = transfer.Panel
-                };
-                Window.Current.Activate();
-                await transfer.StartAsync();
+                await ShowTransferAsync(transfer);
             }
             catch (Exception error)
             {
                 ActivationError.Report(error, message => args.ShareOperation.ReportError(message), ShowActivationError);
             }
+        }
+
+        private static Task ShowTransferAsync(Transfer transfer)
+        {
+            Window.Current.Content = new ScrollViewer
+            {
+                Background = new SolidColorBrush(Colors.Black),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = transfer.View
+            };
+            Window.Current.Activate();
+            return transfer.StartAsync();
         }
 
         protected override async void OnFileActivated(FileActivatedEventArgs args)
@@ -124,16 +129,7 @@ namespace SnapCopy
                     return;
                 }
                 ConfigureWindow();
-                var transfer = new Transfer(null, args.Files);
-                Window.Current.Content = new ScrollViewer
-                {
-                    Background = new SolidColorBrush(Colors.Black),
-                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                    Content = transfer.Panel
-                };
-                Window.Current.Activate();
-                await transfer.StartAsync();
+                await ShowTransferAsync(new Transfer(null, args.Files));
             }
             catch (Exception error)
             {
@@ -206,12 +202,9 @@ namespace SnapCopy
         private readonly List<ulong> _sizes = new List<ulong>();
         private readonly List<string> _failures = new List<string>();
         private double _totalBytes;
-        private double _confirmedBytes;
         private IReadOnlyList<StorageFile> _files;
-        private int _uploaded;
-        private int _failed;
 
-        internal StackPanel Panel { get; } = new StackPanel();
+        internal ShareView View => _view;
 
         internal Transfer(ShareOperation operation)
         {
@@ -219,7 +212,6 @@ namespace SnapCopy
             _status = _view.Status;
             _progress = _view.UploadProgress;
             _percentage = _view.Percentage;
-            Panel.Children.Add(_view);
             _view.DoneButton.Click += (s, e) =>
             {
                 try
@@ -296,7 +288,6 @@ namespace SnapCopy
                     return;
                 }
                 _progress.IsIndeterminate = false;
-                ShowProgress(0);
             }
             catch (Exception ex)
             {
@@ -323,6 +314,13 @@ namespace SnapCopy
 
         private async Task UploadAsync()
         {
+            var progress = new TransferProgress(_files.Count, _totalBytes, value =>
+            {
+                _progress.Value = value;
+                _percentage.Text = $"{value}%";
+            });
+            progress.ResetAttempt();
+            var uploadUri = new Uri($"https://snapcopy.cc/api/upload/{_group:D}");
             for (var index = 0; index < _files.Count; index++)
             {
                 var file = _files[index];
@@ -344,10 +342,7 @@ namespace SnapCopy
                             if (progressToken.IsCancellationRequested) return;
                             try
                             {
-                                var fraction = p.TotalBytesToSend.GetValueOrDefault() > 0
-                                    ? Math.Min(1, (double)p.BytesSent / p.TotalBytesToSend.Value)
-                                    : Math.Min(1, p.BytesSent / Math.Max(1d, fileSize));
-                                ShowProgress(fileSize * fraction);
+                                progress.Report(fileSize, p.BytesSent, p.TotalBytesToSend);
                             }
                             catch (Exception)
                             {
@@ -358,7 +353,7 @@ namespace SnapCopy
                         try
                         {
                             using (var response = await Client
-                                       .PostAsync(new Uri($"https://snapcopy.cc/api/upload/{_group:D}"), form)
+                                       .PostAsync(uploadUri, form)
                                        .AsTask(progressToken, updates))
                             {
                                 response.EnsureSuccessStatusCode();
@@ -374,47 +369,42 @@ namespace SnapCopy
                             progressLifetime.Cancel();
                         }
                     }
-                }, onAttemptFailed: () => ShowProgress(0));
+                }, onAttemptFailed: progress.ResetAttempt);
 
                 if (error == null)
                 {
-                    // Credit the completed file before clearing its in-flight contribution.
-                    _confirmedBytes += fileSize;
-                    _uploaded++;
+                    progress.Confirm(fileSize);
                 }
                 else
                 {
-                    _failed++;
                     _failures.Add($"{file.Name}: {error.Message}");
                     _view.FailureDetails.Text = string.Join("\n", _failures);
                     _view.FailureDetails.Visibility = Visibility.Visible;
                 }
-
-                ShowProgress(0);
             }
 
-            ShowResult();
+            ShowResult(progress.Uploaded);
         }
 
-        private void ShowResult()
+        private void ShowResult(int uploaded)
         {
-            _progress.IsIndeterminate = false;
+            var failed = _failures.Count;
             _progress.Visibility = Visibility.Collapsed;
             _percentage.Visibility = Visibility.Collapsed;
-            _view.Heading.Text = _uploaded > 0 ? "Ready to share" : "Upload failed";
-            _view.Subtitle.Text = _uploaded > 0
-                ? $"{_uploaded} {(_uploaded == 1 ? "file" : "files")} uploaded. Scan the QR code to download."
+            _view.Heading.Text = uploaded > 0 ? "Ready to share" : "Upload failed";
+            _view.Subtitle.Text = uploaded > 0
+                ? $"{uploaded} {(uploaded == 1 ? "file" : "files")} uploaded. Scan the QR code to download."
                 : "We couldn’t upload your files.";
-            _view.StateIcon.Glyph = _uploaded > 0 ? "\uE73E" : "\uE7BA";
-            _status.Text = _failed > 0
-                ? $"{_failed} {(_failed == 1 ? "file" : "files")} failed after one retry. Share {(_failed == 1 ? "it" : "them")} again to retry."
+            _view.StateIcon.Glyph = uploaded > 0 ? "\uE73E" : "\uE7BA";
+            _status.Text = failed > 0
+                ? $"{failed} {(failed == 1 ? "file" : "files")} failed after one retry. Share {(failed == 1 ? "it" : "them")} again to retry."
                 : "";
-            _view.StatusRow.Visibility = _failed > 0 ? Visibility.Visible : Visibility.Collapsed;
+            _view.StatusRow.Visibility = failed > 0 ? Visibility.Visible : Visibility.Collapsed;
             _view.Actions.Visibility = Visibility.Visible;
-            _view.CopyLinkButton.Visibility = _uploaded > 0 ? Visibility.Visible : Visibility.Collapsed;
-            _view.CopyColumn.Width = _uploaded > 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-            if (_uploaded == 0)
+            if (uploaded == 0)
             {
+                _view.CopyLinkButton.Visibility = Visibility.Collapsed;
+                _view.CopyColumn.Width = new GridLength(0);
                 _view.Actions.ColumnSpacing = 0;
                 _view.DoneButton.Focus(FocusState.Programmatic);
                 return;
@@ -430,21 +420,11 @@ namespace SnapCopy
             catch (Exception)
             {
                 _view.QrSection.Visibility = Visibility.Collapsed;
-                _view.Subtitle.Text = $"{_uploaded} {(_uploaded == 1 ? "file" : "files")} uploaded. Copy the link to share {(_uploaded == 1 ? "it" : "them")}.";
+                _view.Subtitle.Text = $"{uploaded} {(uploaded == 1 ? "file" : "files")} uploaded. Copy the link to share {(uploaded == 1 ? "it" : "them")}.";
                 _status.Text = "Files uploaded. Couldn’t display the QR code; use Copy link to share them.";
                 _view.StatusRow.Visibility = Visibility.Visible;
             }
             _view.DoneButton.Focus(FocusState.Programmatic);
-        }
-
-        private void ShowProgress(double currentBytes)
-        {
-            var fraction = _totalBytes > 0
-                ? (_confirmedBytes + currentBytes) / _totalBytes
-                : (double)_uploaded / _files.Count;
-            var value = _uploaded == _files.Count ? 100 : Math.Min(99, (int)(fraction * 100));
-            _progress.Value = value;
-            _percentage.Text = $"{value}%";
         }
 
         private static Image CreateQr(string link)

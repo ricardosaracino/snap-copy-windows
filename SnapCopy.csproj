@@ -32,6 +32,7 @@
     <Page Include="ShareView.xaml" />
     <Compile Include="ShareView.xaml.cs"><DependentUpon>ShareView.xaml</DependentUpon></Compile>
     <Compile Include="UploadRetry.cs" />
+    <Compile Include="TransferProgress.cs" />
     <Compile Include="ActivationError.cs" />
     <Compile Include="UploadPrivacy.cs" />
     <AppxManifest Include="$(SnapCopyAppManifest)"><Link>Package.appxmanifest</Link></AppxManifest>

@@ -1,0 +1,54 @@
+using System;
+
+namespace SnapCopy
+{
+    // One instance per selection. Only a successful receipt confirms a file.
+    internal sealed class TransferProgress
+    {
+        private readonly int _fileCount;
+        private readonly double _totalBytes;
+        private readonly Action<int> _display;
+        private double _confirmedBytes;
+        private int _percent = -1;
+
+        internal int Uploaded { get; private set; }
+
+        internal TransferProgress(int fileCount, double totalBytes, Action<int> display)
+        {
+            _fileCount = fileCount;
+            _totalBytes = totalBytes;
+            _display = display;
+        }
+
+        internal void Report(ulong fileSize, ulong bytesSent, ulong? requestSize)
+        {
+            // The request size includes multipart headers. Count only the file's share of the batch.
+            var total = requestSize.GetValueOrDefault();
+            var current = total > 0
+                ? fileSize * Math.Min(1, (double)bytesSent / total)
+                : Math.Min(fileSize, bytesSent);
+            Update(current);
+        }
+
+        internal void Confirm(ulong fileSize)
+        {
+            _confirmedBytes += fileSize;
+            Uploaded++;
+            Update(0);
+        }
+
+        internal void ResetAttempt() => Update(0, reset: true);
+
+        private void Update(double currentBytes, bool reset = false)
+        {
+            var fraction = _totalBytes > 0
+                ? (_confirmedBytes + currentBytes) / _totalBytes
+                : (double)Uploaded / _fileCount;
+            var percent = Uploaded == _fileCount ? 100 : Math.Min(99, (int)(fraction * 100));
+            // Only an explicit retry reset can take back unconfirmed progress.
+            if (percent == _percent || (!reset && percent < _percent)) return;
+            _percent = percent;
+            _display(percent);
+        }
+    }
+}

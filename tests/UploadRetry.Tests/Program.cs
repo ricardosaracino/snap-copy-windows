@@ -94,6 +94,54 @@ error = await UploadRetry.RunAsync(attempt => throw new IOException("Cannot open
 Check(error is IOException && resetCount == 2,
     "File-open failures reset progress for each failed attempt.");
 
+// Exercise the same progress calculation used by the transfer view.
+progressEvents.Clear();
+var batch = new TransferProgress(2, 1000, progressEvents.Add);
+batch.ResetAttempt();
+batch.Report(250, 150, 300);
+batch.Report(250, 151, 300);
+batch.Report(250, 100, 300);
+batch.Report(250, 300, 300);
+batch.Confirm(250);
+Check(progressEvents.SequenceEqual(new[] { 0, 12, 25 }),
+    "Multipart progress is weighted by file size and ignores repeated or out-of-order updates.");
+error = await UploadRetry.RunAsync(attempt =>
+{
+    if (attempt == 0)
+    {
+        batch.Report(750, 500, null);
+        throw new IOException("Connection dropped.");
+    }
+    batch.Report(750, 800, 0);
+    return Task.CompletedTask;
+}, batch.ResetAttempt);
+Check(error == null && progressEvents.SequenceEqual(new[] { 0, 12, 25, 75, 25, 99 }),
+    "A retry preserves confirmed bytes and waits for the final receipt even without a request size.");
+batch.Confirm(750);
+Check(batch.Uploaded == 2 && progressEvents.Last() == 100,
+    "The final receipt completes the transfer.");
+
+progressEvents.Clear();
+batch = new TransferProgress(2, 0, progressEvents.Add);
+batch.ResetAttempt();
+batch.Report(0, 512, 512);
+batch.Confirm(0);
+batch.Confirm(0);
+Check(progressEvents.SequenceEqual(new[] { 0, 50, 100 }),
+    "Empty files advance only on receipt, even when multipart headers were sent.");
+
+progressEvents.Clear();
+batch = new TransferProgress(2, 400, progressEvents.Add);
+batch.ResetAttempt();
+error = await UploadRetry.RunAsync(_ =>
+{
+    batch.Report(300, 300, null);
+    throw finalError;
+}, batch.ResetAttempt);
+batch.Confirm(100);
+Check(error == finalError && batch.Uploaded == 1 && progressEvents.SequenceEqual(new[] { 0, 75, 0, 75, 0, 25 }),
+    "Exhausted retries do not count toward a later file's progress or success count.");
+
 static void Check(bool condition, string message)
 {
     if (!condition) throw new Exception(message);

@@ -34,9 +34,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Update-SideloadBundle.ps1
 
 This reads `releases/latest/download/` and updates the ZIP in place. The archive includes the installer, required x64 runtime packages, public certificate when applicable, installation README, license, and checksums. Build guides, publishing notes, metadata, and test reports are excluded.
 
-On a fresh checkout, the refresh script restores its ignored runtime inputs from the existing ZIP, verifies their checksums, and checks them against the MSIX's required versions. It preserves the edited Markdown files. A full build supplies fresh runtime packages from the build tools.
+For each dependency in the MSIX, the updater selects the newest compatible local x64 or neutral package with the required name, publisher, and minimum version. If the local files are complete, it can rebuild a missing or damaged ZIP. A full build supplies these files from the build tools.
+
+On a fresh checkout or after a partial restore, the updater reads the previous ZIP to fill gaps. It checks the archived runtime hashes and confirms the entire set meets the installer requirements before extracting anything into `Dependencies/x64`. A compatible local runtime takes precedence even when its filename differs. Recovery preserves existing files. If the old ZIP cannot satisfy a new requirement, use the matching runtime or perform a full build.
+
+The updater stages the ZIP and both checksum files. If Windows blocks a replacement because a file is open, the updater rolls back earlier replacements. Close the file and rerun the refresh.
 
 The standalone package and ZIP use stable filenames suitable for GitHub release assets. The source SVG, signing private keys, and local Store configuration are not added to the bundle.
+
+## Test bundle generation
+
+Run the offline regression checks from the repository root:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\SideloadBundle.Tests.ps1
+```
+
+The tests use temporary packages under `bin/SideloadBundle.Tests`. They cover complete and partial recovery, changed runtime requirements, edited documents, unneeded packages, corrupt archives, checksum coverage, and rollback when the ZIP or its checksum is locked. They leave the release downloads and installed app untouched.
 
 ## Signing
 
@@ -46,7 +60,7 @@ For an accessible code-signing certificate already in `Cert:\CurrentUser\My`, bu
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Sideload.ps1 `
-    -Version 1.2.2.0 -CertificateThumbprint YOUR_CERTIFICATE_THUMBPRINT
+    -CertificateThumbprint YOUR_CERTIFICATE_THUMBPRINT
 ```
 
 The script derives the manifest publisher from the certificate subject, updates both generated manifests, and recompiles the native command for the same identity. It signs using SHA-256, requests an RFC 3161 timestamp, and requires `signtool verify /pa` to succeed before producing the final ZIP. The private key remains in its certificate provider; it is never exported or placed in the archive. `-TimestampUrl` can select your signing provider's timestamp service.

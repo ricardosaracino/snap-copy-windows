@@ -46,6 +46,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Run-SnapCopy.ps1
 
 The script registers the latest build and refreshes Explorer's associations. Changed development builds receive a higher local package revision so Windows refreshes the native command registration. Finish any active uploads before redeploying; deployment closes the running app. `-NoLaunch` skips opening the instructions window, and `-SkipBuild` deploys the most recently generated local package.
 
+If you installed Snap Copy from an MSIX, Windows can block unpacked development registration with `0x80073CFB`. To keep your app settings, install a [newer signed package](releases/latest/download/BUILD.md#signing) with the same package name and publisher. Check the installed version first with `Get-AppxPackage -Name SnapCopy.Explorer | Select-Object Version`.
+
 You can also build from a Visual Studio Developer PowerShell prompt:
 
 ```powershell
@@ -123,11 +125,13 @@ The app requires a successful HTTP response and a JSON receipt with a nonempty `
 https://snapcopy.cc/download/{uuid}
 ```
 
+[TransferProgress.cs](TransferProgress.cs) combines confirmed file bytes with the active upload attempt. It ignores repeated percentages and older progress notifications within an attempt. A failed attempt resets the display to the confirmed bytes. Selections containing only empty files use the completed file count. The percentage reaches 100% only after every file has a successful receipt.
+
 The client uses `Microsoft.NETCore.UniversalWindowsPlatform` 6.2.14 and `QRCoder` 1.6.0. The upload and download URLs are defined in [App.xaml.cs](App.xaml.cs); UWP activation contracts are defined in [Package.appxmanifest](Package.appxmanifest), and Explorer registration is owned by [Packaging/Package.appxmanifest](Packaging/Package.appxmanifest).
 
 [ShellExtension/ShareCommand.cpp](ShellExtension/ShareCommand.cpp) implements `IExplorerCommand` in a native C++ DLL hosted by Windows' COM surrogate. It passes the selected shell items to the UWP file activation contract so Windows grants access to those files. A reserved `.snapcopy` association enables that contract without changing associations for common file types. The native command hides itself for folders or mixed file/folder selections. Its menu-state checks inspect shell attributes without opening files or contacting the upload service.
 
-The application UI lives in [ShareView.xaml](ShareView.xaml), activation and transfer handling in [App.xaml.cs](App.xaml.cs), and the two-attempt retry policy in [UploadRetry.cs](UploadRetry.cs). Activation handlers catch failures from setup and awaited uploads; [ActivationError.cs](ActivationError.cs) reports them through the share host or app window, including when either has already closed. Console test projects under `tests/` are separate from the packaged app.
+The application UI lives in [ShareView.xaml](ShareView.xaml), activation and transfer handling in [App.xaml.cs](App.xaml.cs), and the two-attempt retry policy in [UploadRetry.cs](UploadRetry.cs). Explorer and Windows Share use the same transfer-view setup. Activation handlers catch failures from setup and awaited uploads; [ActivationError.cs](ActivationError.cs) reports them through the share host or app window, including when either has already closed. Console test projects under `tests/` are separate from the packaged app.
 
 ## Contributing
 
@@ -142,7 +146,7 @@ For changes to the share flow, build and deploy the app, then manually check:
 5. Reset the upload choice through **Privacy & sharing**, start a new transfer, and confirm that **Cancel** sends no files. Repeat and accept the disclosure to confirm uploading resumes normally.
 6. Launch the app again while a transfer is open and confirm its screen remains visible. Share a second selection before closing the first and confirm the existing transfer and link are preserved.
 
-Run the retry and activation error-handling checks with the .NET 9 SDK:
+Use the .NET 9 SDK to check progress, retries, and activation error handling.
 
 ```powershell
 dotnet run --project tests/UploadRetry.Tests
@@ -158,6 +162,8 @@ dotnet run --project tests/ShellExtension.Tests
 Add `-- --invoke` to additionally upload two generated sample files through the installed command. This optional integration check contacts `snapcopy.cc` and retains its temporary sample folder until you remove it after the upload finishes.
 
 These test commands do not upload files unless `--invoke` is supplied. The app itself has no preview or simulated-upload launch modes; use the real share flow for layout checks.
+
+See the [bundle regression checks](releases/latest/download/BUILD.md#test-bundle-generation) for offline tests of runtime recovery, package selection, and archive integrity. The [audit record](docs/store/AUDIT.md) lists the checks performed and their limits.
 
 ## Related projects and credits
 

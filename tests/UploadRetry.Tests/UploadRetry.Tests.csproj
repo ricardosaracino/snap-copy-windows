@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../UploadRetry.cs" Link="UploadRetry.cs" />
+    <Compile Include="../../TransferProgress.cs" Link="TransferProgress.cs" />
   </ItemGroup>
 </Project>
