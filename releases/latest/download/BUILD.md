@@ -1,6 +1,6 @@
 # Build and host the Windows installer
 
-Run from the repository root on a Windows machine with the build tools listed in the main README:
+Install the .NET 9 SDK and the Windows build tools listed in the main README. Run this command at the repository root.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Sideload.ps1
@@ -29,7 +29,7 @@ The build stages work temporarily under `obj/Sideload`, then replaces `releases/
 After changing the installation README or installation files, refresh the ZIP and checksums from the repository root:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Update-SideloadBundle.ps1
+dotnet run --project Packaging/Tool -- bundle
 ```
 
 This reads `releases/latest/download/` and updates the ZIP in place. The archive includes the installer, required x64 runtime packages, public certificate when applicable, installation README, license, and checksums. Build guides, publishing notes, metadata, and test reports are excluded.
@@ -47,10 +47,10 @@ The standalone package and ZIP use stable filenames suitable for GitHub release 
 Run the offline regression checks from the repository root:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\SideloadBundle.Tests.ps1
+dotnet run --project tests/Packaging.Tests
 ```
 
-The tests use temporary packages under `bin/SideloadBundle.Tests`. They cover complete and partial recovery, changed runtime requirements, edited documents, unneeded packages, corrupt archives, checksum coverage, and rollback when the ZIP or its checksum is locked. They leave the release downloads and installed app untouched.
+The tests use temporary packages under `bin/Packaging.Tests`. They cover complete and partial recovery, changed runtime requirements, edited documents, unneeded packages, corrupt archives, checksum coverage, and rollback when the ZIP or either checksum is locked. They also validate the example Store configuration. They leave the release downloads and installed app untouched.
 
 ## Signing
 

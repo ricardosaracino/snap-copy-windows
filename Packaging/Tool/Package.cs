@@ -1,0 +1,176 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Xml.Linq;
+
+internal static class Package {
+
+    private static readonly XNamespace Foundation = "http://schemas.microsoft.com/appx/manifest/foundation/windows10";
+    private static readonly XNamespace Uap = "http://schemas.microsoft.com/appx/manifest/uap/windows10";
+    private static readonly XNamespace Com = "http://schemas.microsoft.com/appx/manifest/com/windows10";
+    private static readonly XNamespace Desktop = "http://schemas.microsoft.com/appx/manifest/desktop/windows10/5";
+    private static readonly XNamespace Restricted = "http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities";
+
+    private static void Require(bool condition, string message) {
+
+        if (!condition) {
+            throw new InvalidDataException(message);
+        }
+    }
+
+    private static ZipArchiveEntry Entry(ZipArchive zip, string path) {
+
+        string name = path.Replace('\\', '/');
+
+        return zip.GetEntry(name) is { Length: > 0 } entry
+            ? entry : throw new InvalidDataException($"Missing or empty package file: {name}");
+    }
+
+    public static XElement ReadXml(ZipArchive zip, string name = "AppxManifest.xml") {
+
+        using var stream = Entry(zip, name).Open();
+
+        return XElement.Load(stream);
+    }
+
+    private static ZipArchive OpenUpload(ZipArchive upload) {
+
+        var packages = upload.Entries.Where(e => e.Name.EndsWith(".msix", StringComparison.OrdinalIgnoreCase)).ToArray();
+        Require(packages.Length == 1, "Expected one x64 MSIX in the upload archive.");
+
+        string symbols = ChangeExtension(packages[0].FullName, ".appxsym");
+        Require(upload.Entries.Count == 2 && upload.GetEntry(symbols) is { Length: > 0 }, "Expected a matching symbols archive.");
+
+        using var pdbs = new ZipArchive(Entry(upload, symbols).Open(), ZipArchiveMode.Read);
+        Entry(pdbs, "SnapCopy.pdb");
+
+        return new ZipArchive(packages[0].Open(), ZipArchiveMode.Read);
+    }
+
+    public static string[] Verify(string path, PackageConfig expected, string? dependencies = null) {
+
+        using var outer = ZipFile.OpenRead(path);
+        using var nested = GetExtension(path) == ".msixupload" ? OpenUpload(outer) : null;
+        var zip = nested ?? outer;
+        var manifest = ReadXml(zip);
+        var id = manifest.Element(Foundation + "Identity")!;
+
+        Require((string?)id.Attribute("Name") == expected.PackageName &&
+            (string?)id.Attribute("Publisher") == expected.Publisher,
+            "Package identity mismatch.");
+        Require((string?)id.Attribute("Version") == expected.Version && Version.Parse(expected.Version).Revision == 0,
+            "Package version mismatch.");
+        Require((string?)id.Attribute("ProcessorArchitecture") == "x64", "Expected an x64 package.");
+        Require((string?)manifest.Element(Foundation + "Properties")?.Element(Foundation + "PublisherDisplayName")
+            == expected.PublisherDisplayName, "Publisher display name mismatch.");
+
+        var requirements = manifest.Element(Foundation + "Dependencies")!;
+        var family = requirements.Element(Foundation + "TargetDeviceFamily")!;
+
+        Require((string?)family.Attribute("Name") == "Windows.Desktop" &&
+            (string?)family.Attribute("MinVersion") == "10.0.17763.0",
+            "Unexpected Windows target.");
+
+        var names = requirements.Elements(Foundation + "PackageDependency")
+            .Select(e => (string)e.Attribute("Name")!)
+            .ToArray();
+
+        Require(!names.Any(n => n.Contains(".Debug") ||
+                n.Contains("Microsoft.NET.CoreRuntime") ||
+                n.Contains("Microsoft.NET.CoreFramework")) &&
+            names.Count(n => n.StartsWith("Microsoft.NET.Native.Framework.")) == 1 &&
+            names.Count(n => n.StartsWith("Microsoft.NET.Native.Runtime.")) == 1 &&
+            names.Contains("Microsoft.VCLibs.140.00"),
+            "Expected Release .NET Native and Visual C++ dependencies.");
+
+        var runtimes = dependencies == null ? [] : Runtimes.Select(manifest, dependencies);
+
+        var app = manifest.Descendants(Foundation + "Application").Single();
+        Require((string?)app.Attribute("EntryPoint") == "SnapCopy.App" && (string?)app.Attribute("Id") == "App",
+            "Unexpected app activation target.");
+        Entry(zip, (string)app.Attribute("Executable")!);
+
+        var extensions = app.Descendants(Uap + "Extension");
+        Require(extensions.Any(e => (string?)e.Attribute("Category") == "windows.shareTarget" &&
+            e.Descendants(Uap + "SupportsAnyFileType").Any()), "Windows Share must accept all files.");
+
+        var types = extensions.Where(e => (string?)e.Attribute("Category") == "windows.fileTypeAssociation")
+            .Descendants(Uap + "FileType").Select(e => e.Value);
+        Require(types.SequenceEqual([".snapcopy"]), "Only .snapcopy may be associated.");
+
+        var capabilities = manifest.Element(Foundation + "Capabilities")!;
+        Require((string?)capabilities.Element(Foundation + "Capability")?.Attribute("Name") == "internetClient",
+            "Internet access is missing.");
+        Require((string?)capabilities.Element(Restricted + "Capability")?.Attribute("Name") == "runFullTrust" &&
+            capabilities.Elements().Count() == 2, "Expected only the two reviewed capabilities.");
+
+        var verb = app.Descendants(Desktop + "ItemType").Where(e => (string?)e.Attribute("Type") == "*")
+            .Elements(Desktop + "Verb").Single(e => (string?)e.Attribute("Id") == "ShareWithSnapCopy");
+        var server = app.Descendants(Com + "Class").Single();
+        Require(verb.Attribute("Clsid") is { } clsid && clsid.Value == (string?)server.Attribute("Id"),
+            "Explorer menu and COM class identifiers differ.");
+
+        using var dll = Entry(zip, (string)server.Attribute("Path")!).Open();
+        using var bytes = new MemoryStream();
+        dll.CopyTo(bytes);
+        string native = Encoding.Unicode.GetString(bytes.GetBuffer(), 0, (int)bytes.Length);
+
+        Require(native.Contains(expected.PackageName) && native.Contains(expected.Publisher), "Native command identity mismatch.");
+
+        Entry(zip, "resources.pri");
+
+        foreach (string asset in new[] {
+            "StoreLogo", "Square44x44Logo", "Square150x150Logo",
+            "Square71x71Logo", "Square310x310Logo", "Wide310x150Logo"
+        }) {
+            Entry(zip, $"Assets/{asset}.scale-100.png");
+        }
+
+        foreach (string name in new[] {
+            "Assets/Splash.png", "LICENSE", "Assets/LICENSE.txt",
+            "Licenses/QRCoder.txt", "Licenses/DotNet.txt", "Licenses/DotNet-ThirdParty.txt"
+        }) {
+            Entry(zip, name);
+        }
+
+        using var settings = Entry(zip, "AppSettings.json").Open();
+        using var json = JsonDocument.Parse(settings);
+        Require(json.RootElement.GetProperty("privacyPolicyUrl").GetString() == expected.PrivacyPolicyUrl, "Privacy URL mismatch.");
+
+        VerifyBlocks(zip);
+        Console.WriteLine($"Verified {GetFileName(path)}");
+
+        return runtimes;
+    }
+
+    private static void VerifyBlocks(ZipArchive zip) {
+
+        var map = ReadXml(zip, "AppxBlockMap.xml");
+        XNamespace ns = map.Name.Namespace;
+        Require((string?)map.Attribute("HashMethod") == "http://www.w3.org/2001/04/xmlenc#sha256" && map.Elements(ns + "File").Any(),
+            "Missing SHA-256 block map.");
+
+        // MSIX hashes uncompressed blocks of up to 64 KiB. A single stream read can be short.
+        byte[] buffer = new byte[65536];
+
+        foreach (var file in map.Elements(ns + "File")) {
+            string name = (string)file.Attribute("Name")!;
+            var entry = zip.GetEntry(name.Replace('\\', '/'));
+
+            if (entry == null || entry.Length != (long?)file.Attribute("Size")) {
+                throw new InvalidDataException($"Block map size mismatch for {name}.");
+            }
+
+            using var stream = entry.Open();
+
+            foreach (var block in file.Elements(ns + "Block")) {
+                int size = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+                string hash = Convert.ToBase64String(SHA256.HashData(buffer.AsSpan(0, size)));
+                Require(hash == (string?)block.Attribute("Hash"), $"Block map hash mismatch for {name}.");
+            }
+
+            Require(stream.ReadByte() == -1, $"Incomplete block map for {name}.");
+        }
+    }
+}

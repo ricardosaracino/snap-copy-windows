@@ -11,6 +11,7 @@ namespace SnapCopy {
         // Increase this when the upload disclosure or data use materially changes.
         private const int ConsentVersion = 2;
         private const string ConsentSetting = "UploadConsentVersion";
+
         private const string Disclosure =
             "Snap Copy sends the selected files, their names, sizes and a sharing ID to snapcopy.cc over HTTPS. " +
             "The service can read the files and creates previews for supported images. " +
@@ -22,7 +23,8 @@ namespace SnapCopy {
 
             var settings = ApplicationData.Current.LocalSettings.Values;
 
-            if (settings.TryGetValue(ConsentSetting, out var version) && version is int accepted && accepted == ConsentVersion) {
+            if (settings.TryGetValue(ConsentSetting, out var version) && version is int accepted &&
+                accepted == ConsentVersion) {
                 return true;
             }
 

@@ -12,6 +12,7 @@
 *.json text eol=lf
 *.md text eol=lf
 *.ps1 text eol=lf
+*.rc text eol=lf
 *.rd.xml text eol=lf
 *.sln text eol=lf
 *.wapproj text eol=lf

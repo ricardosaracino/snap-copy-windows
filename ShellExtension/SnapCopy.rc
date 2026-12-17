@@ -1,0 +1,25 @@
+#include "PackageIdentity.h"
+
+101 ICON "SnapCopyExplorer.ico"
+1 VERSIONINFO
+FILEVERSION SNAPCOPY_VERSION
+PRODUCTVERSION SNAPCOPY_VERSION
+FILEOS 0x40004
+FILETYPE 0x2
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Snap Copy Explorer command"
+            VALUE "FileVersion", SNAPCOPY_VERSION_STRING
+            VALUE "OriginalFilename", "SnapCopy.ShellExtension.dll"
+            VALUE "ProductName", "Snap Copy"
+            VALUE "ProductVersion", SNAPCOPY_VERSION_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
