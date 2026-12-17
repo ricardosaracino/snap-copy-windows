@@ -25,6 +25,7 @@ Right-click one or more files and choose **Share with Snap Copy**. Keep the wind
 - Windows 10, build 17763 or later, or Windows 11, on **x64**.
 - An internet connection for uploads and downloads.
 - To build: Visual Studio 2022 with the UWP C# development tools, Windows Application Packaging Project tools, **MSVC v143 x64/x86 C++ build tools**, and Windows SDK **10.0.19041.0**.
+- The [release packaging tool](Packaging/Tool) and console tests use the **.NET 9 SDK**.
 - Windows 11 provides the modern context menu; Windows 10 uses its classic context menu.
 - Windows **Developer Mode** enabled for local development deployment. Store installations do not require it.
 
@@ -158,11 +159,12 @@ For changes to the share flow, build and deploy the app, then manually check:
 5. Reset the upload choice through **Privacy & sharing**, start a new transfer, and confirm that **Cancel** sends no files. Repeat and accept the disclosure to confirm uploading resumes normally.
 6. Launch the app again while a transfer is open and confirm its screen remains visible. Share a second selection before closing the first and confirm the existing transfer and link are preserved.
 
-Use the .NET 9 SDK to check progress, retries, and activation error handling.
+Run the offline checks for progress, retries, activation errors, Store configuration and sideload bundles with the .NET 9 SDK.
 
 ```powershell
 dotnet run --project tests/UploadRetry.Tests
 dotnet run --project tests/ActivationError.Tests
+dotnet run --project tests/Packaging.Tests
 ```
 
 Use the .NET 9 SDK to check the native command's title, icon and selection rules. The first command loads the DLL from a trusted local build without registering it. The second tests the installed COM registration.
@@ -176,7 +178,7 @@ Add `-- --invoke` to the installed-command test to upload two generated sample f
 
 These test commands do not upload files unless `--invoke` is supplied. The app itself has no preview or simulated-upload launch modes; use the real share flow for layout checks.
 
-See the [bundle regression checks](releases/latest/download/BUILD.md#test-bundle-generation) for offline tests of runtime recovery, package selection, and archive integrity. The [audit record](docs/store/AUDIT.md) lists the checks performed and their limits.
+See the [bundle guide](releases/latest/download/BUILD.md#test-bundle-generation) for runtime recovery and archive integrity checks. To test a built submission, pass the upload to the [Store regression checks](docs/store/SUBMISSION.md#validate-and-certify). The [audit record](docs/store/AUDIT.md) lists previous results and their limits.
 
 ## Related projects and credits
 

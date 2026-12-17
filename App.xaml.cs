@@ -399,8 +399,8 @@ namespace SnapCopy {
                         try {
 
                             using (var response = await Client
-                                .PostAsync(uploadUri, form)
-                                .AsTask(progressToken, updates)) {
+                                       .PostAsync(uploadUri, form)
+                                       .AsTask(progressToken, updates)) {
                                 response.EnsureSuccessStatusCode();
 
                                 var receipt =
@@ -477,7 +477,8 @@ namespace SnapCopy {
             } catch (Exception) {
 
                 _view.QrSection.Visibility = Visibility.Collapsed;
-                _view.Subtitle.Text = $"{uploaded} {(uploaded == 1 ? "file" : "files")} uploaded. Copy the link to share {(uploaded == 1 ? "it" : "them")}.";
+                _view.Subtitle.Text =
+                    $"{uploaded} {(uploaded == 1 ? "file" : "files")} uploaded. Copy the link to share {(uploaded == 1 ? "it" : "them")}.";
                 _status.Text = "Files uploaded. Couldn’t display the QR code; use Copy link to share them.";
                 _view.StatusRow.Visibility = Visibility.Visible;
             }

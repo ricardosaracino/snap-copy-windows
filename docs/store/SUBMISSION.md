@@ -22,14 +22,14 @@ Use the existing [Snap Copy product](https://apps.microsoft.com/detail/9N5R51NHG
 
 ## Build on Windows
 
-Use Windows PowerShell and Visual Studio 2022 or Build Tools with UWP C# tools, Windows Application Packaging Project tools, MSVC v143 x64/x86 and Windows SDK 10.0.19041.0. Install the .NET 9 SDK for the console tests. Run commands at the repository root.
+Use Windows PowerShell and Visual Studio 2022 or Build Tools with UWP C# tools, Windows Application Packaging Project tools, MSVC v143 x64/x86 and Windows SDK 10.0.19041.0. Install the .NET 9 SDK for packaging and tests. Run commands at the repository root.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Store.ps1 -ValidateOnly
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Store.ps1
 ```
 
-The script generates manifests and settings under `obj/Store/Submission` and rebuilds [SnapCopy.Package](../../Packaging/SnapCopy.Package.wapproj). The [UWP project](../../snap-copy-windows.csproj) and native command use the same generated identity and version. The checked-in manifests retain the local `SnapCopy.Explorer` identity. The native command requires x64 Explorer.
+The [packaging tool](../../Packaging/Tool/Program.cs) generates manifests and settings under `obj/Store/Submission` and rebuilds [SnapCopy.Package](../../Packaging/SnapCopy.Package.wapproj). The [UWP project](../../snap-copy-windows.csproj) and native command use the same generated identity and version. The checked-in manifests retain the local `SnapCopy.Explorer` identity. The native command requires x64 Explorer.
 
 For an optional preview, use `Build-Store.ps1 -Development`. This compiles the same Release code under `SnapCopy.StorePreview` in `bin/Store/Development`. Keep preview builds and direct-download installers out of Partner Center.
 
@@ -46,15 +46,15 @@ The submission build writes the following files under `bin/Store/Submission`.
 | `Listing/AppTile.png`                            | 300 × 300 app tile.                                                               |
 | `Listing/LISTING.md`                             | English listing, release notes, caption, test steps and capability justification. |
 
-[Export-StoreListing.ps1](../../Packaging/Export-StoreListing.ps1) places the existing sample window captures at native resolution and copies the app tile and listing text. Refresh the captures in `docs/images` if the transfer UI changes. Review the [Store image guidance](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images) and regenerate the listing alone after editing its text or screenshots.
+The [listing exporter](../../Packaging/Tool/Listing.cs) places the existing sample window captures at native resolution and copies the app tile and listing text. Refresh the captures in `docs/images` if the transfer UI changes. Review the [Store image guidance](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images) and regenerate the listing alone after editing its text or screenshots.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Packaging\Export-StoreListing.ps1
+dotnet run --project Packaging/Tool -- listing
 ```
 
 ## Validate and certify
 
-The build runs [Test-StorePackage.ps1](../../Test-StorePackage.ps1) on the upload and local test MSIX. It checks identity, version, architecture, runtime requirements, activation contracts, permissions, the Explorer command, UI assets, notices and policy settings. It verifies the file contents against each package's SHA-256 block map. The upload must contain matching symbols. The companion x64 runtime files must satisfy the test manifest.
+The build runs the [package checks](../../Packaging/Tool/Package.cs) on the upload and local test MSIX. It checks identity, version, architecture, runtime requirements, activation contracts, permissions, the Explorer command, UI assets, notices and policy settings. It verifies the file contents against each package's SHA-256 block map. The upload must contain matching symbols. The companion x64 runtime files must satisfy the test manifest.
 
 Use the following commands for the archive regression suite and the Explorer checks. The latter load native code, so only pass a trusted local build. These tests do not install the package or upload any files.
 
@@ -64,7 +64,7 @@ $folder = '.\bin\Store\Submission'
 $upload = Join-Path $folder "$base.msixupload"
 $test = Join-Path $folder "$($base)_Test\$base.msix"
 
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\StorePackaging.Tests.ps1 -PackagePath $upload
+dotnet run --configuration Release --project tests/Packaging.Tests -- $upload
 dotnet run --configuration Release --project tests/ShellExtension.Tests -- --package $upload
 dotnet run --configuration Release --project tests/ShellExtension.Tests -- --package $test
 ```
@@ -72,7 +72,16 @@ dotnet run --configuration Release --project tests/ShellExtension.Tests -- --pac
 Run [Windows App Certification Kit](https://learn.microsoft.com/en-us/windows/uwp/debug-test-perf/windows-app-certification-kit) in an elevated, interactive PowerShell on a test machine with the required development and deployment setup. Use the local test MSIX. The Store build leaves package signing to Microsoft. If local deployment requires a trusted signature, use a separate signed test copy with a matching publisher.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Test-Certification.ps1 -PackagePath .\bin\Store\Submission\SnapCopy.Package_1.2.4.0_x64_Test\SnapCopy.Package_1.2.4.0_x64.msix
+$kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+$test = Resolve-Path .\bin\Store\Submission\SnapCopy.Package_1.2.4.0_x64_Test\SnapCopy.Package_1.2.4.0_x64.msix
+$report = Join-Path $PWD 'bin\Store\certification.xml'
+& $kit reset
+if ($LASTEXITCODE) { throw 'Certification Kit reset failed.' }
+$started = Get-Date
+& $kit test -appxpackagepath $test -reportoutputpath $report
+if ($LASTEXITCODE -or (Get-Item -LiteralPath $report -ErrorAction Stop).LastWriteTime -lt $started) {
+    throw 'Check the Certification Kit output and report before submitting.'
+}
 ```
 
 Review every result in `bin/Store/certification.xml`. Test a fresh install, an update from the current Store version and uninstall on supported Windows versions. Exercise both share commands with non-sensitive sample files, review the consent and reset flow, check retries and partial failures, then scan the QR code and open the copied link. Check the deployed Explorer command with `dotnet run --project tests/ShellExtension.Tests`.

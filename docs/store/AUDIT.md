@@ -11,8 +11,8 @@ The x64 Release build for `SnapCopy.SnapCopy` completed without warnings. The pa
 | [Uploads](../../tests/UploadRetry.Tests/Program.cs)               |     16 | Progress, empty files, retries, receipts and failures                                                         |
 | [Activation errors](../../tests/ActivationError.Tests/Program.cs) |      5 | Error reporting and closed windows                                                                            |
 | [Explorer command](../../tests/ShellExtension.Tests/Program.cs)   |     30 | Ten checks each on the DLL in the upload, the DLL in the test MSIX and the installed 1.2.3.2 COM registration |
-| [Sideload bundle](../../tests/SideloadBundle.Tests.ps1)           |     46 | Offline archive and dependency recovery tests                                                                 |
-| [Store packaging](../../tests/StorePackaging.Tests.ps1)           |     23 | Configuration, symbols, capabilities, runtime compatibility, assets, native identity and corrupted payloads   |
+| [Sideload bundle](../../tests/Packaging.Tests/BundleTests.cs)     |     46 | Offline archive and dependency recovery tests                                                                 |
+| [Store packaging](../../tests/Packaging.Tests/StoreTests.cs)      |     23 | Configuration, symbols, capabilities, runtime compatibility, assets, native identity and corrupted payloads   |
 
 All **120 regression checks** passed. The packaged Explorer tests loaded the DLL through its COM class factory without registering or installing it. Only the existing local installation was tested through the Windows COM surrogate.
 
@@ -36,7 +36,7 @@ The follow-up review reproduced the previous 59 passing checks and found gaps in
 
 - The earlier report described one transfer setup method, but the direct Explorer command still created a separate view. Both entry points now use [the same setup](../../App.xaml.cs).
 - Earlier retry tests exercised callbacks without calculating the percentage shown in the app. [TransferProgress](../../TransferProgress.cs) now calculates the percentage for both the app and the tests. It ignores repeated and out-of-order reports within an attempt, drops unconfirmed bytes on failure, and requires every receipt before reporting 100%.
-- A replacement installer could require a newer framework than the previous ZIP contained. Recovery copied incompatible files into the local dependency folder before reporting the error. The [bundle updater](../../Update-SideloadBundle.ps1) now resolves all missing requirements before extraction and preserves compatible local packages under different filenames.
+- A replacement installer could require a newer framework than the previous ZIP contained. Recovery copied incompatible files into the local dependency folder before reporting the error. The [runtime selector](../../Packaging/Tool/Runtimes.cs) now resolves all missing requirements before extraction and preserves compatible local packages under different filenames.
 - When the ZIP checksum was locked, a refresh could leave the new ZIP beside the old checksum. The updater now stages all three outputs and restores earlier replacements if a later one fails.
 
 ### Verification
@@ -48,8 +48,8 @@ All five suites passed. The **90 checks** include repeated archive integrity ass
 | [Uploads](../../tests/UploadRetry.Tests/Program.cs)                       |     16 | Retry limits, failed attempts, byte weighting, empty files, duplicate reports, final receipts    |
 | [Activation errors](../../tests/ActivationError.Tests/Program.cs)         |      5 | Closed share hosts and unavailable windows                                                       |
 | [Installed Explorer command](../../tests/ShellExtension.Tests/Program.cs) |     10 | COM activation, icon, menu state, file and folder selections                                     |
-| [Sideload bundle](../../tests/SideloadBundle.Tests.ps1)                   |     46 | Missing or outdated runtimes, archive contents, checksum coverage, locked files, rollback        |
-| [Store packaging](../../tests/StorePackaging.Tests.ps1)                   |     13 | Configuration mismatches, damaged packages, missing notices and DLLs, mismatched native identity |
+| [Sideload bundle](../../tests/Packaging.Tests/BundleTests.cs)             |     46 | Missing or outdated runtimes, archive contents, checksum coverage, locked files, rollback        |
+| [Store packaging](../../tests/Packaging.Tests/StoreTests.cs)              |     13 | Configuration mismatches, damaged packages, missing notices and DLLs, mismatched native identity |
 
 The x64 Release builds passed for the Store development identity, the Store submission configuration, and sideloading. The submission check used the example identity and a temporary configuration set to 1.2.3.0. The two Store archives and the unsigned sideload package passed their structural checks. The submission and sideload tests ran in an isolated copy of the source.
 
