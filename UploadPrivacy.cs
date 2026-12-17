@@ -9,14 +9,14 @@ namespace SnapCopy {
     internal static class UploadPrivacy {
 
         // Increase this when the upload disclosure or data use materially changes.
-        private const int ConsentVersion = 1;
+        private const int ConsentVersion = 2;
         private const string ConsentSetting = "UploadConsentVersion";
         private const string Disclosure =
-            "Snap Copy sends the selected files and their filenames to snapcopy.cc over HTTPS. " +
-            "Anyone with the download link or QR code can access those files. " +
-            "This is an online transfer, not a direct connection to your phone. " +
-            "The service advertises availability for up to one hour; it is not a backup. " +
-            "Closing this window does not delete files already uploaded.";
+            "Snap Copy sends the selected files, their names, sizes and a sharing ID to snapcopy.cc over HTTPS. " +
+            "The service can read the files and creates previews for supported images. " +
+            "Anyone with the link or QR code can see the names and previews and download the files.\n\n" +
+            "Cleanup is scheduled after about an hour. Timing can vary. " +
+            "Closing this window does not delete uploads. Keep your own copies.";
 
         internal static async Task<bool> EnsureConsentAsync() {
 
@@ -65,8 +65,8 @@ namespace SnapCopy {
             panel.Children.Add(new TextBlock { Text = Disclosure, TextWrapping = TextWrapping.Wrap });
             panel.Children.Add(new TextBlock {
                 Text =
-                    "Your upload choice is remembered on this device. You can reset it here at any time. " +
-                    "Resetting it affects future transfers; it does not cancel a transfer or delete existing uploads.",
+                    "Choosing Upload files lets future shares upload automatically on this device. " +
+                    "You can reset this choice in Privacy & sharing. This only affects future transfers.",
                 TextWrapping = TextWrapping.Wrap
             });
 
@@ -80,13 +80,6 @@ namespace SnapCopy {
 
             if (!Uri.TryCreate(policyUrl, UriKind.Absolute, out var policy) || policy.Scheme != Uri.UriSchemeHttps) {
                 throw new InvalidOperationException("The privacy policy address must use HTTPS.");
-            }
-
-            if (policy.Host.Equals("snapcopy.cc", StringComparison.OrdinalIgnoreCase) && policy.AbsolutePath == "/") {
-                panel.Children.Add(new TextBlock {
-                    Text = "On the website, choose Privacy Statement from the menu.",
-                    TextWrapping = TextWrapping.Wrap
-                });
             }
 
             panel.Children.Add(new HyperlinkButton { Content = "Read the privacy policy", NavigateUri = policy });

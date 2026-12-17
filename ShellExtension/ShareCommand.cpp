@@ -176,7 +176,7 @@ public:
             WCHAR message[256];
 
             StringCchPrintfW(message, ARRAYSIZE(message),
-                L"Couldn’t open Snap Copy (0x%08X). Try Share > Snap Copy, or redeploy the app.",
+                L"Couldn’t open Snap Copy (0x%08X). Try Share > Snap Copy or check for updates in Microsoft Store.",
                 static_cast<unsigned int>(result));
             MessageBoxW(owner, message, L"Snap Copy", MB_OK | MB_ICONERROR);
         }

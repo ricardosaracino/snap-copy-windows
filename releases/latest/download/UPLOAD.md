@@ -12,7 +12,7 @@ Get-Content -LiteralPath .\build-info.json -Raw | ConvertFrom-Json |
 ## Create the release
 
 1. Complete signing and review the clean-machine test status in local `build-info.json` before publishing.
-2. Open [New release](https://github.com/ricardosaracino/snapcopy-explorer/releases/new).
+2. Open [New release](https://github.com/ricardosaracino/snap-copy-windows/releases/new).
 3. Use the `tag` and `sourceCommit` from local `build-info.json`. The commit must already exist on GitHub. Review `workingTreeChanges` as well: the listed commit alone does not contain uncommitted changes included in the build.
 4. Use **Snap Copy** followed by the tag as the title, adding **self-signed test build** if applicable. Review `RELEASE-NOTES.md`, add this build's signing and test details, and paste it into the description.
 5. Attach these files from `releases/latest/download/`:
@@ -30,8 +30,8 @@ Keep asset filenames unchanged. The ZIP contains the three required x64 runtimes
 ## Download URLs after publication
 
 ```text
-https://github.com/ricardosaracino/snapcopy-explorer/releases/latest/download/SnapCopyExplorer-x64.msix
-https://github.com/ricardosaracino/snapcopy-explorer/releases/latest/download/SnapCopyExplorer-x64.zip
+https://github.com/ricardosaracino/snap-copy-windows/releases/latest/download/SnapCopyExplorer-x64.msix
+https://github.com/ricardosaracino/snap-copy-windows/releases/latest/download/SnapCopyExplorer-x64.zip
 ```
 
 These links become available after publishing the release with those assets. See [GitHub's release-link documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases).

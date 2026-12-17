@@ -1,97 +1,87 @@
-# Microsoft Store submission
+# Microsoft Store update for Snap Copy
 
-The repository can build an x64 Release package through the Windows Application Packaging Project. Publishing still requires a Partner Center account, an assigned app identity, a published privacy policy, certification, and a completed Store listing. A development packaging check is not a Store submission or approval.
+Use the existing [Snap Copy product](https://apps.microsoft.com/detail/9N5R51NHG5RN) in [Partner Center](https://partner.microsoft.com/dashboard). The current release candidate is **1.2.4.0** for x64 Windows desktops. See the [verification record](AUDIT.md) for completed checks and outstanding tests.
 
-## Packaging layout
+## Confirm the release
 
-- `SnapCopy.csproj` builds the UWP app and native Explorer DLL. Its manifest contains the app's Share and file activation contracts.
-- `Packaging/SnapCopy.Package.wapproj` packages the application. `Packaging/Package.appxmanifest` adds the Explorer COM server, context menu, and required `runFullTrust` capability.
-- Both manifests target `Windows.Desktop`, Windows 10 build 17763 or newer, on x64. ARM64 and x86 native Explorer extensions are not provided.
-- Release builds use optimization and the .NET Native toolchain. Debug runtime dependencies must not appear in a submission package.
-- The native command's application identity is compiled from the same generated manifest as the app. It must be rebuilt when the Store identity changes.
+| Field                  | Value                                             |
+| ---------------------- | ------------------------------------------------- |
+| Store ID               | `9N5R51NHG5RN`                                    |
+| Package name           | `SnapCopy.SnapCopy`                               |
+| Publisher              | `CN=4DD4191A-4972-42CF-B99D-7190391B892D`         |
+| Publisher display name | Snap Copy                                         |
+| Package family         | `SnapCopy.SnapCopy_ew3debd04epa4`                 |
+| Minimum OS             | Windows 10 build 17763 on x64                     |
+| Privacy policy         | https://snapcopy.cc/privacy-policy                |
+| Support                | [support@snapcopy.cc](mailto:support@snapcopy.cc) |
 
-Open `SnapCopy.sln` in Visual Studio 2022 and set **SnapCopy.Package** as the startup project. Install UWP C# development tools, MSVC v143 x64/x86 tools, Windows Application Packaging Project tools, and Windows SDK 10.0.19041.0. Native compilation also accepts `SNAPCOPY_VCTOOLS_PATH` pointing to an MSVC tools directory.
+1. Check **Product management → Product identity** against the table. Confirm the version exceeds any existing package for this architecture, including unpublished submissions and flights. The [Store reserves the fourth version component](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements#package-version-numbering) and requires zero there.
+2. On a fresh checkout, copy [StoreConfig.example.json](../../Packaging/StoreConfig.example.json) to `Packaging/StoreConfig.json`. Existing checkouts should update the local version and direct policy URL. The local file is ignored by Git. Forks need their own identity, listing and policy.
+3. For a new version, update both source manifests, both Store configurations, [the release notes](LISTING.md) and the examples below together. The build rejects different source manifest versions and a Store version older than the source.
+4. Review the [privacy checklist](PRIVACY-CHECKLIST.md). The revised notice asks users who previously approved uploads to review it again. **Cancel** sends nothing. **Privacy & sharing → Ask before uploading again** resets the saved choice.
 
-## Configure the Store identity
+## Build on Windows
 
-1. Create or use your Windows developer account in Partner Center and reserve the app name.
-2. Copy `Packaging/StoreConfig.example.json` to `Packaging/StoreConfig.json`.
-3. Enter the exact **Package/Identity/Name**, **Package/Identity/Publisher**, and **Package/Properties/PublisherDisplayName** from Product management → Product identity. These are public identity values, not passwords or signing keys.
-4. Choose a version such as `1.2.0.0`. The final version component must be zero for a Store submission.
-5. Publish and review the service privacy policy, then enter its HTTPS URL in `privacyPolicyUrl`. Use [the privacy checklist](PRIVACY-CHECKLIST.md) to collect the service details the client repository cannot establish.
-
-The example includes Snap Copy's registered public identity for Store product `9N5R51NHG5RN`, with package family name `SnapCopy.SnapCopy_ew3debd04epa4`. Forks must use their own Partner Center identity. The configured privacy URL is `https://snapcopy.cc/`: choose **Privacy Statement** from the site's menu. The statement currently opens as a dialog without a separate URL; the app includes these navigation instructions beside its privacy link.
-
-The local configuration is ignored by Git. The build writes configured manifests and app settings under `obj/Store`, leaving the development identity in the tracked source manifests unchanged.
-
-Validate the configuration, then build the upload artifact:
+Use Windows PowerShell and Visual Studio 2022 or Build Tools with UWP C# tools, Windows Application Packaging Project tools, MSVC v143 x64/x86 and Windows SDK 10.0.19041.0. Install the .NET 9 SDK for the console tests. Run commands at the repository root.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Store.ps1 -ValidateOnly
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Store.ps1
 ```
 
-The `.msixupload` is written under `bin/Store/Submission`. The script rebuilds the packaging project to clear cached upload payloads when switching identities. It rejects blank identity values, known local development identities, a nonzero version revision, and missing or non-HTTPS privacy-policy URLs. Its validation checks syntax and package structure; it does not verify ownership of a Partner Center identity or the content of a privacy policy.
+The script generates manifests and settings under `obj/Store/Submission` and rebuilds [SnapCopy.Package](../../Packaging/SnapCopy.Package.wapproj). The [UWP project](../../snap-copy-windows.csproj) and native command use the same generated identity and version. The checked-in manifests retain the local `SnapCopy.Explorer` identity. The native command requires x64 Explorer.
 
-Upload the generated `SnapCopy.Package_<version>_x64.msixupload` from that folder to Partner Center's **Packages** page. `Package.appxmanifest` is source configuration and cannot be uploaded as a package.
+For an optional preview, use `Build-Store.ps1 -Development`. This compiles the same Release code under `SnapCopy.StorePreview` in `bin/Store/Development`. Keep preview builds and direct-download installers out of Partner Center.
 
-To check Release compilation and packaging before the Store identity is available:
+## Submission files
+
+The submission build writes the following files under `bin/Store/Submission`.
+
+| Path                                             | Purpose                                                                           |
+| ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `SnapCopy.Package_1.2.4.0_x64.msixupload`        | Upload this archive to **Packages**. It contains the MSIX and debugging symbols.  |
+| `SnapCopy.Package_1.2.4.0_x64.msixupload.sha256` | Verify the archive after copying it to another machine.                           |
+| `SnapCopy.Package_1.2.4.0_x64_Test/`             | Local .NET Native test package, dependencies and deployment tools.                |
+| `Listing/Desktop.png`                            | 1536 × 864 desktop screenshot showing the upload and result side by side.         |
+| `Listing/AppTile.png`                            | 300 × 300 app tile.                                                               |
+| `Listing/LISTING.md`                             | English listing, release notes, caption, test steps and capability justification. |
+
+[Export-StoreListing.ps1](../../Packaging/Export-StoreListing.ps1) places the existing sample window captures at native resolution and copies the app tile and listing text. Refresh the captures in `docs/images` if the transfer UI changes. Review the [Store image guidance](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images) and regenerate the listing alone after editing its text or screenshots.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Store.ps1 -Development
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Packaging\Export-StoreListing.ps1
 ```
-
-This exercises the same Store-upload build and writes a test `.msixupload` with the distinct `SnapCopy.StorePreview` identity under `bin/Store/Development`, alongside its MSIX. Its version comes from `Packaging/Package.appxmanifest`. Submission builds read the version from `Packaging/StoreConfig.json` independently, so check that file before preparing each submission. **Do not upload the development package to Partner Center.** The command builds but does not install it. See the [local deployment instructions](../../README.md#build-and-deploy) to run the app.
-
-## Privacy and upload choice
-
-Before its first upload, the app explains that it sends the selected files and filenames to `snapcopy.cc`, that anyone with the link or QR code can access them, and that closing the app does not delete uploaded files. **Upload files** remembers the choice locally; **Cancel** sends no files. The privacy-policy link comes from the configured package settings.
-
-**Privacy & sharing** is available from the instructions window and transfer card. **Ask before uploading again** resets the remembered choice for future transfers. It does not cancel an active transfer or delete existing uploads. Increment `ConsentVersion` in `UploadPrivacy.cs` if the disclosure or service data use materially changes.
-
-Local builds with an empty policy URL display the built-in disclosure but no external policy link. Store builds require the published URL. This disclosure does not replace the operator's complete privacy policy.
 
 ## Validate and certify
 
-See [the audit record](AUDIT.md) for completed checks and remaining validation work.
+The build runs [Test-StorePackage.ps1](../../Test-StorePackage.ps1) on the upload and local test MSIX. It checks identity, version, architecture, runtime requirements, activation contracts, permissions, the Explorer command, UI assets, notices and policy settings. It verifies the file contents against each package's SHA-256 block map. The upload must contain matching symbols. The companion x64 runtime files must satisfy the test manifest.
 
-`Build-Store.ps1` runs `Test-StorePackage.ps1` against the generated artifact. The checks cover identity, x64 architecture, desktop targeting, Release runtime dependencies, UI assets, both share contracts, the Explorer COM registration and DLL, and the packaged policy URL. They do not claim Microsoft certification.
-
-Run the packaging regression checks against the new upload archive:
+Use the following commands for the archive regression suite and the Explorer checks. The latter load native code, so only pass a trusted local build. These tests do not install the package or upload any files.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\StorePackaging.Tests.ps1 -PackagePath 'C:\path\to\SnapCopy.Package_<version>_x64.msixupload'
+$base = 'SnapCopy.Package_1.2.4.0_x64'
+$folder = '.\bin\Store\Submission'
+$upload = Join-Path $folder "$base.msixupload"
+$test = Join-Path $folder "$($base)_Test\$base.msix"
+
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\StorePackaging.Tests.ps1 -PackagePath $upload
+dotnet run --configuration Release --project tests/ShellExtension.Tests -- --package $upload
+dotnet run --configuration Release --project tests/ShellExtension.Tests -- --package $test
 ```
 
-These checks exercise invalid configuration, mismatched version/publisher/privacy settings, missing DLLs and notices, and a manifest whose identity no longer matches its native command. Temporary modified archives stay under `bin/StoreValidation` and are removed after testing.
-
-Run the Windows App Certification Kit in an **elevated, interactive PowerShell**. Use the generated Release `.msix` test package, not the `.msixupload` archive:
+Run [Windows App Certification Kit](https://learn.microsoft.com/en-us/windows/uwp/debug-test-perf/windows-app-certification-kit) in an elevated, interactive PowerShell on a test machine with the required development and deployment setup. Use the local test MSIX. The Store build leaves package signing to Microsoft. If local deployment requires a trusted signature, use a separate signed test copy with a matching publisher.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Test-Certification.ps1 -PackagePath 'C:\path\to\SnapCopy.Package_<version>_x64.msix'
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Test-Certification.ps1 -PackagePath .\bin\Store\Submission\SnapCopy.Package_1.2.4.0_x64_Test\SnapCopy.Package_1.2.4.0_x64.msix
 ```
 
-Review every result in `bin/Store/certification.xml`, including supported APIs, startup, runtime dependencies, and package assets. Resolve failures before submission. Test a fresh install, update, and uninstall on supported Windows versions; verify both **Share with Snap Copy** and **Share → Snap Copy**, upload consent/cancel/reset, partial failures, QR scanning, and copied links. Use generated test files for screenshots and certification tests.
+Review every result in `bin/Store/certification.xml`. Test a fresh install, an update from the current Store version and uninstall on supported Windows versions. Exercise both share commands with non-sensitive sample files, review the consent and reset flow, check retries and partial failures, then scan the QR code and open the copied link. Check the deployed Explorer command with `dotnet run --project tests/ShellExtension.Tests`.
 
-Microsoft re-signs accepted MSIX/AppX packages. A purchased signing certificate is not required for Store submission. Testing a signed package outside the Store is a separate deployment scenario; the local development script registers an unpacked layout with Developer Mode enabled.
+## Submit in Partner Center
 
-## Partner Center listing
+1. Start an update for the existing product and upload only the submission `.msixupload` on the **Packages** page. Review the reported version, publisher, device targeting and validation results.
+2. Use [the listing](LISTING.md) for the English description, features, release notes, [keywords](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/add-additional-information), screenshot caption, support and privacy fields. Attach the desktop screenshot and optional app tile separately.
+3. Add the reviewer steps and [restricted capability](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations) explanation from the listing. The native Explorer extension requires `runFullTrust`. The UWP app uses `internetClient` for the HTTPS upload.
+4. Review age ratings, markets, pricing, availability and rollout settings. Resolve warnings and review the final listing before submitting for certification.
 
-Use [LISTING.md](LISTING.md) as a draft. Supply the published privacy-policy and support URLs, descriptions, current screenshots that meet Partner Center's image-size requirements, category, age-rating answers, markets, pricing, and availability. The README screenshot is a layout reference; create Store listing screenshots with sample files at an accepted resolution.
-
-Under submission options, explain why `runFullTrust` is required. Suggested technical explanation:
-
-> Snap Copy registers a native x64 IExplorerCommand DLL through packaged COM to add “Share with Snap Copy” to File Explorer. Windows hosts the DLL in a COM surrogate. The command passes only user-selected filesystem files to the UWP file-activation contract. Menu construction does not upload or read file contents. Uploading is performed by the UWP app over HTTPS after the user's upload choice. The app does not request administrator elevation or broadFileSystemAccess.
-
-Certification test instructions: select two small files in Explorer, choose **Share with Snap Copy**, review the first-use disclosure, select **Upload files**, wait for the QR code, and open its link on another device. Repeat using Windows Share → Snap Copy. A network connection and the `snapcopy.cc` service are required; no service account is required.
-
-The build commands do not create a Partner Center account, reserve a name, upload a package, or submit the app for publication.
-
-## Microsoft references
-
-- [Create and submit a Store app](https://learn.microsoft.com/en-us/windows/apps/publish/get-started)
-- [Windows Application Packaging Project](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-packaging-dot-net)
-- [Package requirements and signing](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements)
-- [Restricted capabilities](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations)
-- [Privacy requirements](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies#105-personal-information)
-- [Windows App Certification Kit](https://learn.microsoft.com/en-us/windows/uwp/debug-test-perf/windows-app-certification-kit)
+The build and tests leave the live product unchanged.

@@ -85,4 +85,4 @@ Uninstall **Snap Copy** through **Settings → Apps → Installed apps**. Uninst
 
 Optional checksums for the extracted installation files are in `SHA256SUMS.txt` inside the ZIP. The ZIP's checksum is in `SnapCopyExplorer-x64.zip.sha256` beside the download. Windows does not require these checksum files for installation.
 
-Source and issues: [snapcopy-explorer](https://github.com/ricardosaracino/snapcopy-explorer). MIT license: see `LICENSE`; dependency notices are included inside the MSIX package.
+Source and issues: [snap-copy-windows](https://github.com/ricardosaracino/snap-copy-windows). MIT license: see `LICENSE`; dependency notices are included inside the MSIX package.

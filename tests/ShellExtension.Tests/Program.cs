@@ -1,6 +1,7 @@
+using System.IO.Compression;
 using System.Runtime.InteropServices;
 
-// Exercises the installed COM surrogate, not a separate implementation of the command.
+// By default, exercise the installed COM surrogate. --package tests the candidate DLL before installation.
 // --invoke additionally uploads two generated sample files through the real app.
 internal static class Program
 {
@@ -9,15 +10,35 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args is not ([] or ["--invoke"] or ["--package", _]))
+        {
+            Console.Error.WriteLine("Use no arguments, --invoke, or --package <local build.msixupload|build.msix>.");
+            return 2;
+        }
         string directory = Path.Combine(Path.GetTempPath(), "SnapCopy-ShellTest-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
-        bool invoke = args.Contains("--invoke");
+        bool invoke = args is ["--invoke"];
+        IntPtr library = IntPtr.Zero;
         IExplorerCommand command = null;
         try
         {
             Guid classId = CommandId;
             Guid interfaceId = typeof(IExplorerCommand).GUID;
-            Check(Native.CoCreateInstance(ref classId, IntPtr.Zero, 4, ref interfaceId, out command));
+            if (args is ["--package", string path])
+            {
+                string dll = ExtractCommand(path, directory);
+                library = NativeLibrary.Load(dll);
+                var getFactory = Marshal.GetDelegateForFunctionPointer<GetClassObject>(
+                    NativeLibrary.GetExport(library, "DllGetClassObject"));
+                Guid factoryId = typeof(IClassFactory).GUID;
+                Check(getFactory(ref classId, ref factoryId, out IClassFactory factory));
+                try { Check(factory.CreateInstance(IntPtr.Zero, ref interfaceId, out command)); }
+                finally { Marshal.FinalReleaseComObject(factory); }
+            }
+            else
+            {
+                Check(Native.CoCreateInstance(ref classId, IntPtr.Zero, 4, ref interfaceId, out command));
+            }
             Check(command.GetTitle(IntPtr.Zero, out string title));
             Assert(title == "Share with Snap Copy", "Menu title");
             Check(command.GetCanonicalName(out Guid canonical));
@@ -58,8 +79,21 @@ internal static class Program
         finally
         {
             if (command != null) Marshal.FinalReleaseComObject(command);
+            if (library != IntPtr.Zero) NativeLibrary.Free(library);
             if (!invoke) Directory.Delete(directory, true);
         }
+    }
+
+    private static string ExtractCommand(string path, string directory)
+    {
+        using var archive = ZipFile.OpenRead(path);
+        var msix = archive.Entries.SingleOrDefault(entry => entry.Name.EndsWith(".msix", StringComparison.OrdinalIgnoreCase));
+        using var inner = msix == null ? null : new ZipArchive(msix.Open(), ZipArchiveMode.Read);
+        var extension = (inner ?? archive).GetEntry("ShellExtension/SnapCopy.ShellExtension.dll")
+            ?? throw new InvalidDataException("Missing Explorer command in the package.");
+        string dll = Path.Combine(directory, "SnapCopy.ShellExtension.dll");
+        extension.ExtractToFile(dll);
+        return dll;
     }
 
     private static void CheckState(IExplorerCommand command, string[] paths, uint expected, string description)
@@ -95,6 +129,16 @@ internal static class Program
             }
         }
         public void Dispose() => Marshal.Release(Items);
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    private delegate int GetClassObject(ref Guid classId, ref Guid interfaceId, [MarshalAs(UnmanagedType.Interface)] out IClassFactory factory);
+
+    [ComImport, Guid("00000001-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IClassFactory
+    {
+        [PreserveSig] int CreateInstance(IntPtr outer, ref Guid interfaceId, [MarshalAs(UnmanagedType.Interface)] out IExplorerCommand command);
+        [PreserveSig] int LockServer([MarshalAs(UnmanagedType.Bool)] bool locked);
     }
 
     [ComImport, Guid("a08ce4d0-fa25-44ab-b57c-c7b1c323e0b9"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

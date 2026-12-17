@@ -1,10 +1,13 @@
-# Snap Copy for Windows Explorer
+# Snap Copy for Windows
 
 Share files from Windows File Explorer to your phone with a QR code.
 
-Snap Copy is a C# Universal Windows Platform (UWP) app with a native Explorer menu command. It uploads selected files to Snap Copy and displays a QR code and download link for the successfully uploaded files. The Windows share dialog remains supported.
+[Get Snap Copy from Microsoft Store](https://apps.microsoft.com/detail/9N5R51NHG5RN) · [Privacy policy](https://snapcopy.cc/privacy-policy) · [Contact support](mailto:support@snapcopy.cc)
 
-![Snap Copy showing two uploaded files, the updated scan-to-download message, a QR code, share link, and Privacy & sharing link](docs/images/ready-to-share.png)
+Right-click one or more files and choose **Share with Snap Copy**. Keep the window open while the files upload. When **Ready to share** appears, scan the QR code with your phone or choose **Copy link**.
+
+| [![Snap Copy uploading the first of two files with 45% overall progress](./docs/images/uploading-files.png)](./docs/images/uploading-files.png) | [![Snap Copy showing the QR code and download link for two uploaded files](./docs/images/ready-to-share.png)](./docs/images/ready-to-share.png) |
+| :---------------------------------------------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------------------------------: |
 
 ## Features
 
@@ -15,7 +18,7 @@ Snap Copy is a C# Universal Windows Platform (UWP) app with a native Explorer me
 - Automatically retry each failed file once, then continue uploading the remaining files.
 - See the uploaded file count and any failure details after the progress bar disappears.
 - Share any file type; folders and duplicate filenames are rejected before uploading.
-- Review an upload disclosure before the first transfer and reset the remembered choice through **Privacy & sharing**.
+- Review what the service receives before the first transfer and reset your choice through **Privacy & sharing**.
 
 ## Requirements
 
@@ -25,16 +28,22 @@ Snap Copy is a C# Universal Windows Platform (UWP) app with a native Explorer me
 - Windows 11 provides the modern context menu; Windows 10 uses its classic context menu.
 - Windows **Developer Mode** enabled for local development deployment. Store installations do not require it.
 
+## Install from Microsoft Store
+
+Open [Snap Copy](https://apps.microsoft.com/detail/9N5R51NHG5RN) on your x64 Windows PC and choose **Install**. Windows manages updates. Open File Explorer to start sharing. Launching Snap Copy from Start shows instructions and privacy controls.
+
+The Store app (`SnapCopy.SnapCopy`) and direct download (`SnapCopy.Explorer`) have separate identities and settings. If both are installed, you may see duplicate share commands. Finish any transfers before removing an older copy.
+
 ## Build and deploy
 
 1. Clone the repository:
 
    ```powershell
-   git clone https://github.com/ricardosaracino/snapcopy-explorer.git
-   cd snapcopy-explorer
+   git clone https://github.com/ricardosaracino/snap-copy-windows.git
+   cd snap-copy-windows
    ```
 
-2. Open [SnapCopy.sln](SnapCopy.sln) in Visual Studio and restore NuGet packages.
+2. Open [snap-copy-windows.sln](snap-copy-windows.sln) in Visual Studio and restore NuGet packages.
 3. Select **Debug**, **x64**, and **Local Machine**.
 4. Set **SnapCopy.Package** as the startup project, then build and deploy it to register the app, its Explorer command, and its share target with Windows.
 
@@ -72,23 +81,24 @@ The default build is **unsigned** and must be signed before normal installation 
 
 ## Microsoft Store builds
 
-Follow [the Store submission guide](docs/store/SUBMISSION.md) for Partner Center identity configuration, Release packaging, privacy information, capability justification, and certification.
+The current Store release candidate is **1.2.4.0** for x64. See [the Store submission guide](docs/store/SUBMISSION.md) for packaging, certification and upload steps. On a fresh checkout, copy `Packaging/StoreConfig.example.json` to `Packaging/StoreConfig.json` and confirm the identity, version and policy URL. Forks need their own Partner Center identity.
 
 ```powershell
-# Check Release compilation and packaging using a development-only identity:
+# Optional packaging check with a separate development identity
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Store.ps1 -Development
 
-# After filling in Packaging/StoreConfig.json from the example:
+# Validate the Store configuration and build the submission
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Store.ps1 -ValidateOnly
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Store.ps1
 ```
 
-The second command builds and checks a `.msixupload` under `bin/Store/Submission`. It requires your actual Partner Center identity and published privacy-policy URL. It does not publish the app. The development command exercises the same build with a test identity under `bin/Store/Development`; that test artifact must not be submitted to the Store. See [the listing draft](docs/store/LISTING.md) and [privacy-policy preparation checklist](docs/store/PRIVACY-CHECKLIST.md).
+The submission build produces a checked `.msixupload`, its SHA-256 checksum, a test MSIX with x64 dependencies and a `Listing` folder under `bin/Store/Submission`. The folder includes [listing text and release notes](docs/store/LISTING.md), a desktop screenshot and a 300 × 300 app tile. Only the submission `.msixupload` goes on the Partner Center **Packages** page. The build does not publish anything. Keep the `bin/Store/Development` preview for local testing.
 
 ## Usage
 
 1. Select one or more files in File Explorer.
 2. Right-click and choose **Share with Snap Copy**. Alternatively, open the Windows **Share** dialog from the context menu or toolbar and select **Snap Copy**.
-3. On first use, review the upload disclosure and choose **Upload files**, or **Cancel** to send nothing. Keep the share window open while the files upload.
+3. On first use or after a disclosure update, review the upload notice and choose **Upload files**, or **Cancel** to send nothing. Keep the share window open while the files upload.
 4. Once the QR code appears, scan it with your phone to open the download page, or choose **Copy link**.
 5. Download the files, then choose **Done** to close the share window.
 
@@ -98,7 +108,7 @@ Launching Snap Copy from the Start menu displays usage instructions. Both Explor
 
 Launching the app again keeps an existing transfer screen and its link. Finish and close the current Explorer transfer before sharing another selection; the app prompts you if a transfer window is already open.
 
-**Privacy & sharing** shows how files are transferred and lets you choose **Ask before uploading again**. This resets the saved choice for future transfers; it does not delete existing uploads or cancel an active transfer. **Read the privacy policy** opens [snapcopy.cc](https://snapcopy.cc/); choose **Privacy Statement** from the site's menu.
+**Privacy & sharing** shows how files are transferred and lets you choose **Ask before uploading again**. Resetting applies to future transfers. It leaves existing uploads and active transfers alone. **Read the privacy policy** opens the [Snap Copy privacy policy](https://snapcopy.cc/privacy-policy) directly.
 
 The app requests a **550 × 713** content area in effective pixels, matching the completed upload screen. Startup, uploading, and results use the same window size without resizing between states. Windows adds its title bar and frame and may constrain the size to fit the display. The privacy link stays at the top right on every screen. The progress bar disappears after uploading, and the result remains scrollable when needed.
 
@@ -108,9 +118,11 @@ If an upload fails, Snap Copy retries that file once from the beginning. A secon
 
 - Select individual files, not folders. To share a folder, create a ZIP archive first.
 - Filenames must be unique within a selection, including when compared without regard to letter case.
-- Files are uploaded to `snapcopy.cc`. Treat the download link and QR code as access to the shared files, and share them only with intended recipients.
+- Files go to `snapcopy.cc` over HTTPS. The service can read the files and generate image previews. Anyone with the link or QR code can access the files while available. The service schedules cleanup after about an hour. Keep your own copy and share only with intended recipients.
 
 ## How it works
+
+Snap Copy is a C# Universal Windows Platform (UWP) app with a native File Explorer menu command. It also supports the Windows Share dialog.
 
 Each share operation creates a new UUID and uploads files sequentially from oldest to newest by last-modified time. Files with the same timestamp keep their original selection order. Each file is sent as multipart form data:
 
@@ -127,7 +139,7 @@ https://snapcopy.cc/download/{uuid}
 
 [TransferProgress.cs](TransferProgress.cs) combines confirmed file bytes with the active upload attempt. It ignores repeated percentages and older progress notifications within an attempt. A failed attempt resets the display to the confirmed bytes. Selections containing only empty files use the completed file count. The percentage reaches 100% only after every file has a successful receipt.
 
-The client uses `Microsoft.NETCore.UniversalWindowsPlatform` 6.2.14 and `QRCoder` 1.6.0. The upload and download URLs are defined in [App.xaml.cs](App.xaml.cs); UWP activation contracts are defined in [Package.appxmanifest](Package.appxmanifest), and Explorer registration is owned by [Packaging/Package.appxmanifest](Packaging/Package.appxmanifest).
+The client uses `Microsoft.NETCore.UniversalWindowsPlatform` 6.2.14 and `QRCoder` 1.9.0. [App.xaml.cs](App.xaml.cs) defines the upload and download URLs. [Package.appxmanifest](Package.appxmanifest) declares UWP activation contracts, and [Packaging/Package.appxmanifest](Packaging/Package.appxmanifest) adds Explorer registration.
 
 [ShellExtension/ShareCommand.cpp](ShellExtension/ShareCommand.cpp) implements `IExplorerCommand` in a native C++ DLL hosted by Windows' COM surrogate. It passes the selected shell items to the UWP file activation contract so Windows grants access to those files. A reserved `.snapcopy` association enables that contract without changing associations for common file types. The native command hides itself for folders or mixed file/folder selections. Its menu-state checks inspect shell attributes without opening files or contacting the upload service.
 
@@ -153,13 +165,14 @@ dotnet run --project tests/UploadRetry.Tests
 dotnet run --project tests/ActivationError.Tests
 ```
 
-After deploying, use the .NET 9 SDK to check the installed native command's title, icon, selection rules, and COM activation:
+Use the .NET 9 SDK to check the native command's title, icon and selection rules. The first command loads the DLL from a trusted local build without registering it. The second tests the installed COM registration.
 
 ```powershell
+dotnet run --project tests/ShellExtension.Tests -- --package .\bin\Store\Submission\SnapCopy.Package_1.2.4.0_x64.msixupload
 dotnet run --project tests/ShellExtension.Tests
 ```
 
-Add `-- --invoke` to additionally upload two generated sample files through the installed command. This optional integration check contacts `snapcopy.cc` and retains its temporary sample folder until you remove it after the upload finishes.
+Add `-- --invoke` to the installed-command test to upload two generated sample files. This optional integration check contacts `snapcopy.cc` and retains its temporary sample folder until you remove it after the upload finishes.
 
 These test commands do not upload files unless `--invoke` is supplied. The app itself has no preview or simulated-upload launch modes; use the real share flow for layout checks.
 
@@ -174,7 +187,7 @@ The package icons are derived from [the Snap Copy web app icon](https://github.c
 
 The [Windows icon assets](Assets/README.md) include scaled Start and Store logos, transparent taskbar variants for light and dark themes, and a multi-size ICO shared by the executable and Explorer command.
 
-Packaged dependency notices are included in [Licenses/QRCoder.txt](Licenses/QRCoder.txt), [Licenses/DotNet.txt](Licenses/DotNet.txt), and [Licenses/DotNet-ThirdParty.txt](Licenses/DotNet-ThirdParty.txt). The QRCoder notice comes from the 1.6.0 source commit recorded in its NuGet package; the .NET notices are shipped with the System.Drawing.Common dependency.
+Packaged dependency notices are included in [Licenses/QRCoder.txt](Licenses/QRCoder.txt), [Licenses/DotNet.txt](Licenses/DotNet.txt), and [Licenses/DotNet-ThirdParty.txt](Licenses/DotNet-ThirdParty.txt). The QRCoder notice matches the [1.9.0 source license](https://github.com/Shane32/QRCoder/blob/9bfb5c881abce1ea64145ac14195929468c7fbdd/LICENSE.txt). System.Drawing.Common and System.Text.Encoding.CodePages ship the same .NET notices.
 
 ## License
 
