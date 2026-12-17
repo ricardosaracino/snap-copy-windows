@@ -6,16 +6,23 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+$baseManifest = [xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Packaging\Package.appxmanifest') -Raw -Encoding UTF8)
+$appManifest = [xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Package.appxmanifest') -Raw -Encoding UTF8)
+$sourceVersion = $baseManifest.Package.Identity.Version
+
+if ($appManifest.Package.Identity.Version -cne $sourceVersion) {
+    throw 'The app and packaging manifests must have the same release version.'
+}
+
 if ($Development) {
     # A separate identity prevents a packaging check from replacing the installed app.
-    $baseManifest = [xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Packaging\Package.appxmanifest') -Raw -Encoding UTF8)
-
+    $settings = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'AppSettings.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $config = [pscustomobject]@{
         packageName = 'SnapCopy.StorePreview'
         publisher = 'CN=SnapCopy'
         publisherDisplayName = 'Snap Copy Development'
-        version = $baseManifest.Package.Identity.Version
-        privacyPolicyUrl = 'https://snapcopy.cc/'
+        version = $sourceVersion
+        privacyPolicyUrl = $settings.privacyPolicyUrl
     }
 } else {
     if (!(Test-Path -LiteralPath $ConfigPath)) {
@@ -33,13 +40,18 @@ if ($Development) {
     if ($config.packageName -in @('SnapCopy.Explorer', 'SnapCopy.StorePreview') -or $config.publisher -eq 'CN=SnapCopy') {
         throw 'The local development identity cannot be submitted. Enter the exact identity assigned by Partner Center.'
     }
+}
 
-    $policy = $null
+$policy = $null
 
-    if (![uri]::TryCreate($config.privacyPolicyUrl, [UriKind]::Absolute, [ref]$policy) -or
-        $policy.Scheme -ne 'https' -or $policy.Host -match '(^|\.)example\.(com|org|net)$') {
-        throw 'privacyPolicyUrl must be the public HTTPS URL of your published policy.'
-    }
+if (![uri]::TryCreate($config.privacyPolicyUrl, [UriKind]::Absolute, [ref]$policy) -or
+    $policy.Scheme -ne 'https' -or $policy.IsLoopback -or $policy.UserInfo -or
+    $policy.Host -match '(^|\.)example\.(com|org|net)$') {
+    throw 'privacyPolicyUrl must be the public HTTPS URL of your published policy.'
+}
+
+if ($policy.Host -eq 'snapcopy.cc' -and $policy.AbsolutePath -eq '/') {
+    throw 'Use the direct privacy policy URL https://snapcopy.cc/privacy-policy instead of the homepage.'
 }
 
 if ($config.packageName -notmatch '^[A-Za-z0-9.-]{3,50}$') {
@@ -55,11 +67,15 @@ $version = $null
 if (![version]::TryParse($config.version, [ref]$version) -or $version.Revision -ne 0 -or
     $version.Major -lt 1 -or $version.Major -gt 65535 -or
     $version.Minor -gt 65535 -or $version.Build -lt 0 -or $version.Build -gt 65535) {
-    throw 'Use a four-part package version such as 1.2.1.0. The Store reserves the final component, which must be 0.'
+    throw 'Use a four-part package version. The Store reserves the final component, which must be 0.'
+}
+
+if ($version -lt [version]$sourceVersion) {
+    throw "Store version $version is older than the source release $sourceVersion. Update version in $ConfigPath."
 }
 
 if ($ValidateOnly) {
-    Write-Output 'Configuration syntax is valid. Confirm the identity against Partner Center and review the published policy before submission.'
+    Write-Output "Valid configuration for $($config.packageName) $version ($($config.privacyPolicyUrl))."
 
     return
 }
@@ -119,16 +135,37 @@ if ($LASTEXITCODE) {
     throw "Store packaging failed with exit code $LASTEXITCODE."
 }
 
-$filter = 'SnapCopy.Package_*.msixupload'
-$artifact = Get-ChildItem -LiteralPath $output -Recurse -Filter $filter |
-    Where-Object { $_.LastWriteTime -ge $buildStarted.AddSeconds(-2) } |
-    Sort-Object LastWriteTime -Descending | Select-Object -First 1
-
-if (!$artifact) {
-    throw "The build did not produce a fresh $filter artifact in $output."
+$baseName = "SnapCopy.Package_$($version)_x64"
+$artifact = Join-Path $output "$baseName.msixupload"
+$testPackage = Join-Path $output "$($baseName)_Test\$baseName.msix"
+$expected = @{
+    ExpectedName = $config.packageName
+    ExpectedPublisher = $config.publisher
+    ExpectedVersion = $config.version
+    ExpectedPublisherDisplayName = $config.publisherDisplayName
+    ExpectedPrivacyPolicyUrl = $config.privacyPolicyUrl
+    Development = $Development
 }
 
-& (Join-Path $PSScriptRoot 'Test-StorePackage.ps1') -PackagePath $artifact.FullName -ExpectedName $config.packageName -ExpectedPublisher $config.publisher -ExpectedVersion $config.version -ExpectedPublisherDisplayName $config.publisherDisplayName -ExpectedPrivacyPolicyUrl $config.privacyPolicyUrl -Development:$Development
+foreach ($path in @($artifact, $testPackage)) {
+    if (!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).LastWriteTime -lt $buildStarted.AddSeconds(-2)) {
+        throw "The build did not produce a fresh $path."
+    }
+}
 
-Write-Output ("Built $mode package: " + $artifact.FullName)
+$check = Join-Path $PSScriptRoot 'Test-StorePackage.ps1'
+$dependencies = Join-Path (Split-Path -Parent $testPackage) 'Dependencies\x64'
+& $check -PackagePath $artifact @expected
+& $check -PackagePath $testPackage -DependencyPath $dependencies @expected
+
+if (!$Development) {
+    & (Join-Path $PSScriptRoot 'Packaging\Export-StoreListing.ps1') -OutputDirectory (Join-Path $output 'Listing')
+}
+
+$hash = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash.ToLowerInvariant()
+[IO.File]::WriteAllText("$artifact.sha256", "$hash  $baseName.msixupload" + [char]10)
+
+Write-Output "Built $mode package: $artifact"
+Write-Output "SHA256: $hash"
+Write-Output "Certification test package: $testPackage"
 Write-Output 'Windows App Certification Kit and Partner Center certification have not been run by this build command.'

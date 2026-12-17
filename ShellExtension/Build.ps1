@@ -77,10 +77,36 @@ $header = @(
 [System.IO.File]::WriteAllText((Join-Path $output 'PackageIdentity.h'), $header)
 
 # Embed the supplied multi-size icon, preserving its transparent frames.
-$iconPath = Join-Path $repo 'Assets\SnapCopyExplorer.ico'
+$iconPath = (Join-Path $repo 'Assets\SnapCopyExplorer.ico').Replace('\', '\\')
 $resource = Join-Path $output 'SnapCopy.rc'
-
-[System.IO.File]::WriteAllText($resource, '101 ICON "' + $iconPath.Replace('\', '\\') + '"')
+$version = ([version]$manifest.Package.Identity.Version).ToString(4)
+$versionParts = $version.Replace('.', ',')
+$resourceText = @"
+101 ICON "$iconPath"
+1 VERSIONINFO
+FILEVERSION $versionParts
+PRODUCTVERSION $versionParts
+FILEOS 0x40004
+FILETYPE 0x2
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Snap Copy Explorer command"
+            VALUE "FileVersion", "$version"
+            VALUE "OriginalFilename", "SnapCopy.ShellExtension.dll"
+            VALUE "ProductName", "Snap Copy"
+            VALUE "ProductVersion", "$version"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
+"@
+[System.IO.File]::WriteAllText($resource, $resourceText, [Text.Encoding]::Unicode)
 
 $resourceCompiler = Join-Path $sdk "bin\$sdkVersion\x64\rc.exe"
 

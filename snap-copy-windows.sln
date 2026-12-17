@@ -2,7 +2,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SnapCopy", "SnapCopy.csproj", "{471E2736-3020-4D86-B74A-F3307F4574D1}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "snap-copy-windows", "snap-copy-windows.csproj", "{471E2736-3020-4D86-B74A-F3307F4574D1}"
 EndProject
 Project("{C7167F0D-BC9F-4E6E-AFE1-012C56B48DB5}") = "SnapCopy.Package", "Packaging\SnapCopy.Package.wapproj", "{2D8F8246-A29C-48D6-A5F0-2F93B154D4D3}"
 EndProject

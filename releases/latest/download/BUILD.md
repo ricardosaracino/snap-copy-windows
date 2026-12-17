@@ -109,7 +109,7 @@ For a self-signed build, also attach `SnapCopyExplorer.cer` and clearly state th
 
 Use these stable links on `snapcopy.cc` after publication:
 
-- [Windows download including runtimes](https://github.com/ricardosaracino/snapcopy-explorer/releases/latest/download/SnapCopyExplorer-x64.zip)
-- [Standalone Windows installer](https://github.com/ricardosaracino/snapcopy-explorer/releases/latest/download/SnapCopyExplorer-x64.msix)
+- [Windows download including runtimes](https://github.com/ricardosaracino/snap-copy-windows/releases/latest/download/SnapCopyExplorer-x64.zip)
+- [Standalone Windows installer](https://github.com/ricardosaracino/snap-copy-windows/releases/latest/download/SnapCopyExplorer-x64.msix)
 
 The `/download/` segment is required for a direct release-asset URL. Keep asset filenames unchanged in future releases. See [GitHub's release-link documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases).

@@ -10,7 +10,7 @@
     <TargetPlatformVersion>10.0.19041.0</TargetPlatformVersion>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <DefaultLanguage>en-US</DefaultLanguage>
-    <EntryPointProjectUniqueName>..\SnapCopy.csproj</EntryPointProjectUniqueName>
+    <EntryPointProjectUniqueName>..\snap-copy-windows.csproj</EntryPointProjectUniqueName>
     <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
     <GenerateAppInstallerFile>false</GenerateAppInstallerFile>
     <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
@@ -27,7 +27,7 @@
     <Content Include="..\Assets\LICENSE.txt">
       <Link>Assets\LICENSE.txt</Link>
     </Content>
-    <ProjectReference Include="..\SnapCopy.csproj" />
+    <ProjectReference Include="..\snap-copy-windows.csproj" />
   </ItemGroup>
   <Import Project="$(WapProjPath)Microsoft.DesktopBridge.targets" />
 </Project>

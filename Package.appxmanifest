@@ -3,7 +3,7 @@
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
   IgnorableNamespaces="uap mp">
-  <Identity Name="SnapCopy.Explorer" Publisher="CN=SnapCopy" Version="1.2.3.0" />
+  <Identity Name="SnapCopy.Explorer" Publisher="CN=SnapCopy" Version="1.2.4.0" />
   <mp:PhoneIdentity
     PhoneProductId="471e2736-3020-4d86-b74a-f3307f4574d1"
     PhonePublisherId="00000000-0000-0000-0000-000000000000" />
@@ -26,7 +26,7 @@
     <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="SnapCopy.App">
       <uap:VisualElements
         DisplayName="Snap Copy"
-        Description="Upload files to Snap Copy"
+        Description="Share files from File Explorer with a QR code or download link."
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
