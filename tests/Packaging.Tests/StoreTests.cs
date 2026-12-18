@@ -6,12 +6,21 @@ internal static class StoreTests
     public static void Configuration(string root)
     {
         const string example = "Packaging/StoreConfig.example.json";
-        var source = PackageConfig.Store("--development");
+        var source = PackageConfig.Store("--preview");
         var config = PackageConfig.Store(example);
 
         Check(source.Version == config.Version && source.PrivacyPolicyUrl == config.PrivacyPolicyUrl,
             "Store example matches the source version and privacy URL");
-        Check(source.PackageName == "SnapCopy.StorePreview", "Development uses a separate identity");
+        Check(source.PackageName == "SnapCopy.StorePreview", "Preview uses a separate identity");
+
+        foreach (var package in new[] { source, config })
+        {
+            string target = Combine(root, "generated.appxmanifest");
+            package.WriteManifest("Packaging/Package.appxmanifest", target);
+            var generated = XElement.Load(target);
+            var visual = generated.Descendants(generated.GetNamespaceOfPrefix("uap")! + "VisualElements").Single();
+            Check((string?)visual.Attribute("AppListEntry") == "default", $"{package.PackageName} appears in Start");
+        }
 
         string path = Combine(root, "config.json");
 
@@ -34,6 +43,82 @@ internal static class StoreTests
             File.WriteAllText(path, json.ToJsonString());
             Rejects(() => PackageConfig.Store(path), reason);
         }
+    }
+
+    public static void RuntimeRequirements(string root)
+    {
+        string directory = Directory.CreateDirectory(Combine(root, "runtimes")).FullName;
+        var requirements = XElement.Parse("""
+            <Dependencies>
+                <PackageDependency Name="Test.Runtime" Publisher="CN=StoreTests" MinVersion="2.0.0.0"/>
+            </Dependencies>
+            """);
+
+        foreach (var (name, version, architecture, publisher, valid) in new[]
+        {
+            ("Test.Runtime", 2, "x64", "CN=StoreTests", true),
+            ("Test.Runtime", 3, "neutral", "CN=StoreTests", true),
+            ("Test.Framework", 2, "x64", "CN=StoreTests", false),
+            ("Test.Runtime", 1, "x64", "CN=StoreTests", false),
+            ("Test.Runtime", 2, "x86", "CN=StoreTests", false),
+            ("Test.Runtime", 2, "x64", "CN=Wrong", false)
+        })
+        {
+            WriteEntry(Combine(directory, "renamed.appx"), "AppxManifest.xml", $"""
+                <Package><Identity Name="{name}" Version="{version}.0.0.0" ProcessorArchitecture="{architecture}" Publisher="{publisher}"/></Package>
+                """);
+
+            if (valid)
+                Runtimes.Verify(requirements, directory);
+            else
+                Rejects(() => Runtimes.Verify(requirements, directory), "Missing required runtime: Test.Runtime");
+        }
+    }
+
+    public static void Checksum(string root)
+    {
+        string upload = Combine(root, "sample.msixupload");
+        File.WriteAllText(upload, "abc");
+        Check(Package.Checksum(upload) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  sample.msixupload\n",
+            "Store checksum includes the SHA-256 hash, filename and a single LF");
+    }
+
+    public static void Artwork(string root)
+    {
+        string source = Combine(root, "source"), output = Directory.CreateDirectory(Combine(root, "listing")).FullName;
+        Listing.Export(source);
+        File.WriteAllText(Combine(output, "Desktop.png"), "Previous overview");
+        File.WriteAllText(Combine(output, "AppTile.png"), "Previous tile");
+        Listing.Export(output, source);
+
+        string[] images =
+        [
+            "01-choose-files.png", "02-review-files.png", "03-photo-preview.png", "04-uploading-files.png",
+            "05-ready-to-share.png", "AppTile.png", "snap-copy-super-hero-3840x2160.png"
+        ];
+        Check(Directory.GetFiles(output, "*.png").Select(GetFileName).Order().SequenceEqual(images.Order()),
+            "Listing contains exactly the five screenshots, app tile and hero image");
+
+        foreach (string file in images.Append("LISTING.md"))
+            Check(File.ReadAllBytes(Combine(output, file)).SequenceEqual(File.ReadAllBytes(Combine("docs/store", file))),
+                $"Exported {file} matches the source");
+
+        Check(File.ReadAllBytes(Combine(output, "PRIVACY.md")).SequenceEqual(File.ReadAllBytes("PRIVACY.md")),
+            "Exported privacy notes match the source");
+
+        string tile = Combine(source, "AppTile.png"), hero = Combine(source, images[^1]);
+        File.Copy(tile, hero, true);
+        Rejects(() => Listing.Export(output, source), "3840 x 2160");
+        File.Copy(Combine(source, images[0]), tile, true);
+        Rejects(() => Listing.Export(output, source), "300 x 300");
+        File.Copy(Combine(output, "AppTile.png"), Combine(source, images[0]), true);
+        Rejects(() => Listing.Export(output, source), "1920 x 1080");
+        File.WriteAllText(Combine(source, images[0]), "Invalid image");
+        Rejects(() => Listing.Export(output, source), images[0]);
+        File.Delete(Combine(source, images[0]));
+        Rejects(() => Listing.Export(output, source), images[0]);
+        Check(File.ReadAllBytes(Combine(output, images[0])).SequenceEqual(File.ReadAllBytes(Combine("docs/store", images[0]))),
+            "Invalid artwork leaves the last good listing intact");
     }
 
     public static void Archive(string root, string upload, string configPath)
@@ -107,6 +192,8 @@ internal static class StoreTests
         ChangeManifest(m => m.Element(ns + "Capabilities")!.Add(new XElement(ns + "Capability",
             new XAttribute("Name", "broadFileSystemAccess"))), "reviewed capabilities", config);
         ChangeManifest(m => m.Descendants(ns + "Capability").Single().Remove(), "Internet access", config);
+        ChangeManifest(m => m.Descendants(m.GetNamespaceOfPrefix("uap")! + "VisualElements").Single()
+            .SetAttributeValue("AppListEntry", "none"), "visible in Start", config);
 
         var other = config with { PackageName = "Changed.PackageIdentity" };
         ChangeManifest(m => m.Element(ns + "Identity")!.SetAttributeValue("Name", other.PackageName), "Native command", other);

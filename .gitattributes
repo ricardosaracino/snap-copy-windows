@@ -2,6 +2,7 @@
 .clang-format text eol=lf
 .editorconfig text eol=lf
 .gitattributes text eol=lf
+.gitignore text eol=lf
 .prettierignore text eol=lf
 .prettierrc text eol=lf
 *.appxmanifest text eol=lf
@@ -18,6 +19,3 @@
 *.wapproj text eol=lf
 *.xaml text eol=lf
 Licenses/QRCoder.txt text eol=lf
-
-# Keep release files byte-for-byte intact so checkout preserves their checksums.
-releases/latest/download/** -text !eol

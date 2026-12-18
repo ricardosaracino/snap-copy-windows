@@ -16,8 +16,10 @@ internal static class PackagingTests
 
         try
         {
-            BundleTests.Run(work.FullName);
             StoreTests.Configuration(work.FullName);
+            StoreTests.RuntimeRequirements(work.FullName);
+            StoreTests.Checksum(work.FullName);
+            StoreTests.Artwork(work.FullName);
 
             if (args.Length > 0)
                 StoreTests.Archive(work.FullName, args[0], args.ElementAtOrDefault(1) ?? "Packaging/StoreConfig.json");

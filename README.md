@@ -1,173 +1,67 @@
 # Snap Copy for Windows
 
-Share files from your PC to your phone with a QR code or download link.
+Send files from a Windows PC to a phone or another device. Drop files into Snap Copy or right-click them in File Explorer, review the selection, then share one QR code or download link. No account is required.
 
-[Get Snap Copy from Microsoft Store](https://apps.microsoft.com/detail/9N5R51NHG5RN) · [Privacy policy](https://snapcopy.cc/privacy-policy) · [Contact support](mailto:support@snapcopy.cc)
+[Get Snap Copy from Microsoft Store](https://apps.microsoft.com/detail/9N5R51NHG5RN) · [Install from source](#install-from-source) · [Store build](#microsoft-store-build) · [Privacy](PRIVACY.md) · [Support](mailto:support@snapcopy.cc) · [MIT license](LICENSE)
 
-Open **Snap Copy** from Start and drag in files, or right-click files in Explorer and choose **Share with Snap Copy**. Review the selection and select **Upload**. When **Ready to share** appears, scan the QR code with your phone or choose **Copy link**.
+![A photo preview in Snap Copy beside the QR code and download link for a completed transfer](docs/snap-copy-windows.png)
 
-| Preview a photo | Share by QR code or link |
-| :---: | :---: |
-| [![Hovering over the third thumbnail opens a large preview of Mountain reflections.jpg](docs/images/photo-preview.png)](docs/images/photo-preview.png) | [![Ready to share shows a QR code, a download link and the Copy link and Done buttons](docs/images/ready-to-share.png)](docs/images/ready-to-share.png) |
+The two windows show successive stages of a simulated transfer using [14 sample photos](tests/fixtures/photos/README.md). The example QR code and link are inactive.
 
-The screenshots show a simulated transfer of [14 sample photos](tests/fixtures/photos/README.md). The example QR code and link won’t download files.
+## Share files
 
-## Features
+Install [Snap Copy](https://apps.microsoft.com/detail/9N5R51NHG5RN) on **Windows 10 build 17763 or later, or Windows 11, x64**. The Microsoft Store handles updates. Uploads and downloads require an internet connection.
 
-- Drag files into the app or select **Choose files** to browse for them.
-- Use **Share with Snap Copy** in File Explorer to start a selection or add to an open preview.
-- Review thumbnails, filenames and sizes before uploading. The file count and total size appear in the top right as you add or remove files.
-- Continue using **Share → Snap Copy** from the Windows share dialog or Explorer toolbar.
-- See the current filename and overall upload percentage during transfers.
-- Scan a QR code or copy the download link after uploading.
-- Automatically retry each failed file once, then continue uploading the remaining files.
-- See the uploaded file count and any failure details after the progress bar disappears.
-- Share any file type. Snap Copy skips folders and duplicate filenames and explains what it skipped.
-- Review what the service receives before the first transfer and reset your choice through **Privacy & sharing**.
+| Where you start   | What to do                                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Start → Snap Copy | [Drop files into the window](docs/store/01-choose-files.png) or select **Choose files**.                             |
+| File Explorer     | Right-click files and select **Share with Snap Copy**. Repeat to add files from other folders to the open selection. |
+| Windows Share     | Select **Share → Snap Copy** to review a separate selection.                                                         |
 
-## Requirements
+1. [Check the file count and total size](docs/store/02-review-files.png). Hover over a thumbnail for a [larger photo preview](docs/store/03-photo-preview.png). Select **×** to remove an item from the list. The original stays on disk.
+2. Select **Upload**. If the upload notice appears, review it and choose **Upload** to continue or **Cancel** to return to the list.
+3. Keep the window open and [follow the upload](docs/store/04-uploading-files.png). Snap Copy retries each failed file once and continues with the remaining files.
+4. When [Ready to share](docs/store/05-ready-to-share.png) appears, scan the QR code or choose **Copy link**. Save the link before selecting **Done** to close the window.
 
-- Windows 10, build 17763 or later, or Windows 11, on **x64**.
-- An internet connection for uploads and downloads.
-- To build: Visual Studio 2022 with the UWP C# development tools, Windows Application Packaging Project tools, **MSVC v143 x64/x86 C++ build tools**, and Windows SDK **10.0.19041.0**.
-- The [release packaging tool](Packaging/Tool) and console tests use the **.NET 9 SDK**.
-- Windows 11 provides the modern context menu; Windows 10 uses its classic context menu.
-- Windows **Developer Mode** enabled for local development deployment. Store installations do not require it.
+Choose individual files or compress a folder into a ZIP first. Snap Copy keeps the first file with a given name, ignoring case. Rename a file to include both copies. Once uploading starts, a new selection from Explorer leaves the active transfer and its link in place. Finish the current transfer before starting another.
 
-## Install from Microsoft Store
+If only some files upload, the link covers the successful ones. Check the failure details and share the others again separately. If every file fails, no link appears.
 
-Open [Snap Copy](https://apps.microsoft.com/detail/9N5R51NHG5RN) on your x64 Windows PC and choose **Install**. Windows manages updates. You can launch Snap Copy from Start or share files from File Explorer.
+**Anyone with the link or QR code can download the files.** The service can read uploads and schedules cleanup after about an hour. Keep your originals. To review the notice or reset approval, open **Privacy & sharing** on the selection screen. See [Windows sharing and privacy](PRIVACY.md) and the [service privacy policy](https://snapcopy.cc/privacy-policy).
 
-The Store app (`SnapCopy.SnapCopy`) and direct download (`SnapCopy.Explorer`) have separate identities and settings. If both are installed, you may see duplicate share commands. Finish any transfers before removing an older copy.
+## Install from source
 
-## Build and deploy
+Enable Windows Developer Mode for local registration. Install Visual Studio 2022 or Build Tools with UWP C# tools, Windows Application Packaging Project tools, MSVC v143 x64/x86 and Windows SDK 10.0.19041.0. The Store packaging tool and console tests use the .NET 9 SDK.
 
-1. Clone the repository:
-
-   ```powershell
-   git clone https://github.com/ricardosaracino/snap-copy-windows.git
-   cd snap-copy-windows
-   ```
-
-2. Open [snap-copy-windows.sln](snap-copy-windows.sln) in Visual Studio and restore NuGet packages.
-3. Select **Debug**, **x64**, and **Local Machine**.
-4. Set **SnapCopy.Package** as the startup project, then build and deploy it to register the app, its Explorer command, and its share target with Windows.
-
-To build and redeploy locally from PowerShell:
+From the repository root, run this command in Windows PowerShell.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Run-SnapCopy.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Run-SnapCopy.ps1
 ```
 
-The script registers the latest build and refreshes Explorer's associations. Changed development builds receive a higher local package revision so Windows refreshes the native command registration. Finish any active uploads before redeploying; deployment closes the running app. `-NoLaunch` skips opening the app, and `-SkipBuild` deploys the most recently generated local package.
+[Run-SnapCopy.ps1](Run-SnapCopy.ps1) builds the Debug x64 package, registers it for the current user, refreshes Explorer and launches Snap Copy. Run it again to update. Finish any transfers first because registration closes the running app. Use `-NoLaunch` to skip opening the window or `-SkipBuild` to register the last local build. Keep the registered layout in `bin\x64\Debug\PackagedLocal` in place.
 
-If you installed Snap Copy from an MSIX, Windows can block unpacked development registration with `0x80073CFB`. To keep your app settings, install a [newer signed package](releases/latest/download/BUILD.md#signing) with the same package name and publisher. Check the installed version first with `Get-AppxPackage -Name SnapCopy.Explorer | Select-Object Version`.
+The local app (`SnapCopy.Explorer`) and Store app (`SnapCopy.SnapCopy`) have separate settings. Installing both can show duplicate share commands. Check which build you are testing before sharing files.
 
-You can also build from a Visual Studio Developer PowerShell prompt:
+If Windows reports [`0x80073CFB`](https://learn.microsoft.com/en-us/windows/win32/appxpkg/troubleshooting) during local registration, check `Get-AppxPackage -Name SnapCopy.Explorer | Select-Object Version, IsDevelopmentMode`. A previously installed package with the same identity can block development registration. Finish any transfers and save anything you need before removing that older installation. Uninstalling can clear its local settings.
+
+In Visual Studio, open [snap-copy-windows.sln](snap-copy-windows.sln), select **Debug**, **x64** and **Local Machine**, then deploy **SnapCopy.Package**. To build without registering the app, run this command in Visual Studio 2022 Developer PowerShell.
 
 ```powershell
 msbuild .\Packaging\SnapCopy.Package.wapproj /restore /p:Configuration=Debug /p:Platform=x64
 ```
 
-Building alone does not register either entry point. Complete the deployment step before trying to share files, then open a fresh context menu. The native DLL is compiled and included automatically by [ShellExtension/Build.ps1](ShellExtension/Build.ps1).
+## Development
 
-The packaging project owns the native COM registration and `runFullTrust` capability. Package signing is disabled for local registration and Store upload; independently distributed installable MSIX files need their own signing setup.
+The [UWP app](App.xaml.cs) handles Start, Windows Share and file activation. The [native Explorer command](ShellExtension/ShareCommand.cpp) uses `IExplorerCommand` in a Windows COM surrogate. It checks the selection and passes files to the app through Windows file activation. The reserved `.snapcopy` association enables this without claiming common file types. The [packaging manifest](Packaging/Package.appxmanifest) adds packaged COM registration and `runFullTrust` to the [app contracts](Package.appxmanifest).
 
-## Installer for direct downloads
+[FileSelection.cs](FileSelection.cs) orders files by modification time, oldest first. Ties keep selection order. After [approval](UploadPrivacy.cs), the app sends each file as multipart field `file` to `https://snapcopy.cc/api/upload/{uuid}`. A transfer uses one new UUID. The client requires a successful HTTP response and a nonempty `encFilename` in the JSON receipt.
 
-Build an x64 Release sideload package with its runtime dependencies and installation README:
+[Progress](TransferProgress.cs) combines confirmed bytes and the current attempt. A [retry](UploadRetry.cs) resets unconfirmed progress. Empty selections cannot upload. Transfers containing only empty files use the completed count. After at least one success, QRCoder generates a QR code for `https://snapcopy.cc/download/{uuid}`.
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Sideload.ps1
-```
+### Checks
 
-The installer is written to `releases/latest/download/SnapCopyExplorer-x64.msix`. That folder contains the installer, ZIP with all required runtimes, public test certificate when applicable, license, checksums, and all release documentation: the [installation instructions](releases/latest/download/README.md), [build and signing guide](releases/latest/download/BUILD.md), and [manual upload instructions](releases/latest/download/UPLOAD.md). Each successful build refreshes the download files, preserves the Markdown documents, and removes its temporary build files.
-
-The default build is **unsigned** and must be signed before normal installation or public distribution. Commit the refreshed downloads and checksums together. Runtime packages are distributed inside the ZIP; their loose local copies are ignored by Git. Build metadata and test reports stay local and are excluded from Git and the installation ZIP. Private signing keys remain ignored.
-
-## Microsoft Store builds
-
-The current Store release candidate is **1.2.4.0** for x64. See [the Store submission guide](docs/store/SUBMISSION.md) for packaging, certification and upload steps. On a fresh checkout, copy `Packaging/StoreConfig.example.json` to `Packaging/StoreConfig.json` and confirm the identity, version and policy URL. Forks need their own Partner Center identity.
-
-```powershell
-# Optional packaging check with a separate development identity
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Store.ps1 -Development
-
-# Validate the Store configuration and build the submission
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Store.ps1 -ValidateOnly
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Build-Store.ps1
-```
-
-The submission build produces a checked `.msixupload`, its SHA-256 checksum, a test MSIX with x64 dependencies and a `Listing` folder under `bin/Store/Submission`. The folder includes [listing text and release notes](docs/store/LISTING.md), a desktop screenshot and a 300 × 300 app tile. Only the submission `.msixupload` goes on the Partner Center **Packages** page. The build does not publish anything. Keep the `bin/Store/Development` preview for local testing.
-
-## Usage
-
-1. Open **Snap Copy** from Start. Drop files anywhere in the window or select **Choose files** to browse. You can also start here by choosing **Share with Snap Copy** in File Explorer.
-2. Hover over a thumbnail for a larger preview, filename and size. Move off the thumbnail or scroll to dismiss it. Drop more files anywhere in the window, select **Choose files** or use the Explorer command. Select **×** beside a file to remove it. Your originals stay on disk.
-3. Select **Upload**. The app waits for this step on every transfer. If the upload notice appears, select **Upload** to continue or **Cancel** to return to the preview without sending anything.
-4. Keep the window open while files upload. Scan the QR code or choose **Copy link** when the transfer finishes.
-5. Save the link if you still need it, then select **Done** to close the window. Closing the window leaves the uploaded files on the server.
-
-| Choose files | Review the selection | Track the upload |
-| :---: | :---: | :---: |
-| [![Snap Copy prompts you to drop files anywhere or choose files](docs/images/launch-instructions.png)](docs/images/launch-instructions.png) | [![Thumbnails, sizes and remove buttons for a selection of 14 photos totaling 774.4 KB](docs/images/review-files.png)](docs/images/review-files.png) | [![Snap Copy uploading Breaking waves.jpg, file 6 of 14, at 65% overall progress](docs/images/uploading-files.png)](docs/images/uploading-files.png) |
-
-Windows **Share → Snap Copy** opens a separate preview. You can remove files, cancel, or upload the selection. Use **Done** to close that share window. To combine files from multiple folders, use Start or **Share with Snap Copy**.
-
-Launching the app again keeps the open preview or transfer. Once uploading starts, the Explorer command leaves the transfer and its download link in place. To share more files, select **Done** when the transfer finishes, then reopen Snap Copy or use the Explorer command again.
-
-On the file selection screen, open **Privacy & sharing** below the card to review how files are transferred or choose **Ask before uploading again**. Resetting applies to future transfers. It leaves existing uploads and active transfers alone. Both this dialog and the upload notice link to the [Snap Copy privacy policy](https://snapcopy.cc/privacy-policy).
-
-The app requests a **550 × 713** content area in effective pixels, matching the completed upload screen. Startup, uploading, and results use the same window size without resizing between states. Windows adds its title bar and frame and may constrain the size to fit the display. The progress bar disappears after uploading, and the result remains scrollable when needed.
-
-If an upload fails, Snap Copy retries that file once from the beginning. A second failure appears in the failure details, and the remaining files continue uploading. The final QR code and link include the successfully uploaded files. To retry failed files, save any successful link, select **Done**, then share the failed files again from Explorer. Closing the window does not preserve progress for a later session.
-
-### File selection and sharing
-
-- Select individual files, not folders. To share a folder, create a ZIP archive first.
-- Filenames must be unique, ignoring letter case. Snap Copy keeps the first file and skips later matches. Remove the first file to replace it, or rename one on disk to include both.
-- Files go to `snapcopy.cc` over HTTPS. The service can read the files and generate image previews. Anyone with the link or QR code can access the files while available. The service schedules cleanup after about an hour. Keep your own copy and share only with intended recipients.
-
-## How it works
-
-Snap Copy is a C# Universal Windows Platform (UWP) app with a native File Explorer menu command. It also supports the Windows Share dialog.
-
-Each share operation creates a new UUID and uploads files sequentially from oldest to newest by last-modified time. Files with the same timestamp keep their original selection order. Each file is sent as multipart form data:
-
-```text
-POST https://snapcopy.cc/api/upload/{uuid}
-Multipart field: file
-```
-
-The app requires a successful HTTP response and a JSON receipt with a nonempty `encFilename` to count a file as uploaded. Once all files have been attempted, it uses QRCoder to generate a QR code if at least one upload succeeded:
-
-```text
-https://snapcopy.cc/download/{uuid}
-```
-
-[TransferProgress.cs](TransferProgress.cs) combines confirmed file bytes with the active upload attempt. It ignores repeated percentages and older progress notifications within an attempt. A failed attempt resets the display to the confirmed bytes. Selections containing only empty files use the completed file count. The percentage reaches 100% only after every file has a successful receipt.
-
-The client uses `Microsoft.NETCore.UniversalWindowsPlatform` 6.2.14 and `QRCoder` 1.9.0. [App.xaml.cs](App.xaml.cs) defines the upload and download URLs. [Package.appxmanifest](Package.appxmanifest) declares UWP activation contracts, and [Packaging/Package.appxmanifest](Packaging/Package.appxmanifest) adds Explorer registration.
-
-[ShellExtension/ShareCommand.cpp](ShellExtension/ShareCommand.cpp) implements `IExplorerCommand` in a native C++ DLL hosted by Windows' COM surrogate. It passes the selected shell items to the UWP file activation contract so Windows grants access to those files. A reserved `.snapcopy` association enables that contract without changing associations for common file types. The native command hides itself for folders or mixed file/folder selections. Its menu-state checks inspect shell attributes without opening files or contacting the upload service.
-
-[PreviewView.xaml](PreviewView.xaml) handles the selection screen. [FileSelection.cs](FileSelection.cs) pairs files with their metadata and creates an ordered snapshot for upload. [ShareView.xaml](ShareView.xaml) displays progress and results. [App.xaml.cs](App.xaml.cs) handles activation and transfers, [UploadRetry.cs](UploadRetry.cs) manages retries, and [ActivationError.cs](ActivationError.cs) reports failures through the share host or app window. Console test projects under `tests/` are separate from the packaged app.
-
-## Contributing
-
-Issues and pull requests are welcome. Include your Windows version, reproduction steps, and any error message when reporting a problem.
-
-For changes to the share flow, build and deploy the app, then manually check:
-
-1. Launch from Start and drag files over the window. Check that the fuchsia overlay clears when you leave or drop. Add enough files to scroll using the picker and the Explorer command. Remove a file near the bottom and check that the list keeps its position and the count and size update in the header. Remove the remaining files individually and verify that the totals disappear and an empty selection cannot upload. Repeat with a previous privacy approval.
-2. Share two small files with distinct names through each entry point. Confirm that the preview waits for **Upload**, then check upload progress, scan the QR code and download both files.
-3. Interrupt an upload and confirm it is retried once. If both attempts fail, confirm the failed count increases and the remaining files are attempted.
-4. Hover over the first and last visible thumbnails in a long list. Confirm the preview stays inside the list and leaves the remove buttons accessible. Scroll, resize the window and move quickly between thumbnails to check for stale previews. Confirm that folders show a warning and duplicate filenames are skipped silently.
-5. Check **Copy link** and the layout in a narrow window. After both successful and failed transfers, confirm that **Done** closes the window in the app and in Windows Share. Reopen the app from Start and check that the list is empty. The progress bar should disappear after completion. When all uploads fail, no QR code or share link should appear.
-6. Reset the upload choice through **Privacy & sharing**, start a new transfer, and confirm that **Cancel** sends no files. Repeat and accept the disclosure to confirm uploading resumes normally.
-7. Launch the app again while a transfer is open and confirm its screen remains visible. Share a second selection before closing the first and confirm the existing transfer and link are preserved.
-
-Run the offline checks for file selection, progress, retries, activation errors, Store configuration and sideload bundles with the .NET 9 SDK.
+Follow [AGENTS.md](AGENTS.md) for formatting, lint and build checks. Run the offline suites from the repository root.
 
 ```powershell
 dotnet run --project tests/UploadRetry.Tests
@@ -175,30 +69,24 @@ dotnet run --project tests/ActivationError.Tests
 dotnet run --project tests/Packaging.Tests
 ```
 
-Use the .NET 9 SDK to check the native command's title, icon and selection rules. The first command loads the DLL from a trusted local build without registering it. The second tests the installed COM registration.
+The suites cover selection, photo previews, retry and progress behavior, activation errors, Store configuration, dependencies, checksums and listing files. The [Store guide](docs/store/SUBMISSION.md#validate-and-certify) covers package and Explorer tests.
+
+For UI changes, check drag-and-drop, scrolling, file removal, duplicate names, thumbnail placement near the edges, and narrow windows. Try all three entry points. Confirm that canceling the upload notice preserves the selection and sends nothing. Use non-sensitive samples for any live test.
+
+## Microsoft Store build
+
+Microsoft Store is the distribution channel for Snap Copy. Use a preview to exercise Store packaging with a separate identity and no Partner Center configuration.
 
 ```powershell
-dotnet run --project tests/ShellExtension.Tests -- --package .\bin\Store\Submission\SnapCopy.Package_1.2.4.0_x64.msixupload
-dotnet run --project tests/ShellExtension.Tests
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build-Store.ps1 -Preview
 ```
 
-Add `-- --invoke` to the installed-command test to send two generated sample files to the installed app. This build opens the preview and waits for **Upload**. Older versions may upload immediately. The sample folder is retained for manual cleanup after testing. The other test commands run without uploading files.
+The [packaging tool](Packaging/Tool/Program.cs) verifies the upload archive and companion test package under `bin\Store\Preview`. It leaves the registered app unchanged. For a release, follow the [submission guide](docs/store/SUBMISSION.md) to configure the reserved identity, review the [listing and seven images](docs/store/LISTING.md#listing-assets), build the upload and complete certification checks.
 
-See the [bundle guide](releases/latest/download/BUILD.md#test-bundle-generation) for runtime recovery and archive integrity checks. To test a built submission, pass the upload to the [Store regression checks](docs/store/SUBMISSION.md#validate-and-certify). The [audit record](docs/store/AUDIT.md) lists previous results and their limits.
+## Credits and license
 
-## Related projects and credits
+Snap Copy for Windows works with the [web app](https://github.com/ricardosaracino/snap-copy) and [API](https://github.com/ricardosaracino/snap-copy-api). The [Windows icons](Assets/README.md) derive from the [web app icon](https://github.com/ricardosaracino/snap-copy/blob/main/src/icon.png) under its [MIT license](Assets/LICENSE.txt). The screenshot photos are credited in the [sample photo list](tests/fixtures/photos/README.md).
 
-- [Snap Copy web app](https://github.com/ricardosaracino/snap-copy)
-- [Snap Copy API](https://github.com/ricardosaracino/snap-copy-api)
+The package includes notices for [QRCoder](Licenses/QRCoder.txt), [.NET](Licenses/DotNet.txt) and [third-party components](Licenses/DotNet-ThirdParty.txt).
 
-The [screenshot photos](tests/fixtures/photos/README.md) are covered by the [Unsplash License](https://unsplash.com/license).
-
-The package icons are derived from [the Snap Copy web app icon](https://github.com/ricardosaracino/snap-copy/blob/main/src/icon.png). Their MIT license is included in [Assets/LICENSE.txt](Assets/LICENSE.txt).
-
-The [Windows icon assets](Assets/README.md) include scaled Start and Store logos, transparent taskbar variants for light and dark themes, and a multi-size ICO shared by the executable and Explorer command.
-
-Packaged dependency notices are included in [Licenses/QRCoder.txt](Licenses/QRCoder.txt), [Licenses/DotNet.txt](Licenses/DotNet.txt), and [Licenses/DotNet-ThirdParty.txt](Licenses/DotNet-ThirdParty.txt). The QRCoder notice matches the [1.9.0 source license](https://github.com/Shane32/QRCoder/blob/9bfb5c881abce1ea64145ac14195929468c7fbdd/LICENSE.txt). System.Drawing.Common and System.Text.Encoding.CodePages ship the same .NET notices.
-
-## License
-
-Released under the [MIT License](LICENSE). Copyright (c) 2026 Ricardo Saracino.
+Copyright © 2026 Ricardo Saracino. Licensed under the [MIT License](LICENSE).

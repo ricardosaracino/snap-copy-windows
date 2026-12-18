@@ -1,6 +1,6 @@
 param(
     [string]$ConfigPath,
-    [switch]$Development,
+    [Alias('Development')][switch]$Preview,
     [switch]$ValidateOnly
 )
 
@@ -16,8 +16,8 @@ $action = if ($ValidateOnly) {
     'store'
 }
 
-$config = if ($Development) {
-    '--development'
+$config = if ($Preview) {
+    '--preview'
 } else {
     $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ConfigPath)
 }
