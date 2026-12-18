@@ -4,11 +4,11 @@ English (United States) listing for [Snap Copy in Microsoft Store](https://apps.
 
 ## Short description
 
-Send files from File Explorer to your phone with a QR code.
+Send files from your PC to your phone with a QR code.
 
 ## Description
 
-Right-click one or more files in File Explorer and choose Share with Snap Copy. Keep the window open while the files upload, then scan the QR code with your phone. You can also copy a download link and open it on another device. No account is required.
+Open Snap Copy and drop files into the window or select Choose files. You can also right-click files in File Explorer and choose Share with Snap Copy. Review the list, add or remove files, then select Upload. Keep the window open while the files upload. Scan the QR code with your phone or copy the download link for another device. Select Done to close the window. No account is required.
 
 Watch the progress of the whole transfer and see which file is uploading. Snap Copy retries each failed file once. If only some files upload, you can download those files and try the others again separately.
 
@@ -16,6 +16,7 @@ Snap Copy uses an online service at snapcopy.cc and requires an internet connect
 
 ## What's new in 1.2.4
 
+- Build a selection from Start or File Explorer and review it before every upload.
 - Files upload in order of last modification, oldest first.
 - Progress reflects confirmed uploads and reaches 100% only when every file succeeds.
 - The window keeps its size as the upload finishes and the QR code appears.
@@ -23,7 +24,8 @@ Snap Copy uses an online service at snapcopy.cc and requires an internet connect
 
 ## Features
 
-- Start a transfer from the File Explorer menu or Windows Share.
+- Drag files into Snap Copy, browse for files, or share them from File Explorer or Windows Share.
+- Review filenames, sizes and thumbnails before uploading.
 - Send multiple files with one QR code or link.
 - Track upload progress and see which files need another try.
 - Reset your upload choice in Privacy & sharing.
@@ -47,7 +49,7 @@ Snap Copy uses an online service at snapcopy.cc and requires an internet connect
 
 ## Notes for certification
 
-Launch Snap Copy from Start to see instructions and the privacy controls. No sign-in is required. Test with two small, non-sensitive files with different names. Right-click the files in Explorer and choose Share with Snap Copy. On first use, choose Cancel to verify that no files are sent. Repeat, choose Upload files and keep the window open. Scan the QR code or open the copied link in a browser and confirm both files are available. Select Done. Repeat using Share in File Explorer and choose Snap Copy. To show the notice again, select Privacy & sharing, then Ask before uploading again.
+Launch Snap Copy from Start. No sign-in is required. Use two small, non-sensitive files with different names. Drag one into the window. Right-click the second in Explorer and choose Share with Snap Copy. Remove a file and use Choose files to add it again. Select Upload. On first use, cancel the notice to verify the selection stays in place. Select Upload again, accept the notice and keep the window open. Scan the QR code or open the copied link to confirm both files are available. Select Done and verify the window closes. Repeat using Share in File Explorer and choose Snap Copy. This separate preview allows removal before uploading and closes with Done after the transfer. To show the notice again, open Privacy & sharing on the file selection screen and select Ask before uploading again.
 
 ## Restricted capability justification
 

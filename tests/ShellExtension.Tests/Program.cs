@@ -2,7 +2,7 @@ using System.IO.Compression;
 using System.Runtime.InteropServices;
 
 // By default, exercise the installed COM surrogate. --package tests the candidate DLL before installation.
-// --invoke additionally uploads two generated sample files through the real app.
+// --invoke opens two generated sample files in the installed app. Older builds may upload immediately.
 internal static class Program
 {
     private static readonly Guid CommandId = new("f671511c-2c34-4ef6-bafe-de89cff5cb09");
@@ -41,6 +41,8 @@ internal static class Program
             }
             Check(command.GetTitle(IntPtr.Zero, out string title));
             Assert(title == "Share with Snap Copy", "Menu title");
+            Check(command.GetToolTip(IntPtr.Zero, out string tooltip));
+            Assert(tooltip == "Review the selected files in Snap Copy before uploading.", "Preview before upload tooltip");
             Check(command.GetCanonicalName(out Guid canonical));
             Assert(canonical == CommandId, "Command identity");
             Check(command.GetFlags(out uint flags));
@@ -66,8 +68,8 @@ internal static class Program
             {
                 using var selection = new Selection([first, second]);
                 Check(command.Invoke(selection.Items, IntPtr.Zero));
-                Console.WriteLine("PASS: Activated the uploader with two generated files.");
-                Console.WriteLine("Sample folder retained until the upload finishes: " + directory);
+                Console.WriteLine("PASS: Activated Snap Copy with two generated files.");
+                Console.WriteLine("Sample folder retained for manual cleanup after testing: " + directory);
             }
             return 0;
         }

@@ -5,6 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../FileSelection.cs" Link="FileSelection.cs" />
+    <Compile Include="../../PreviewPlacement.cs" Link="PreviewPlacement.cs" />
     <Compile Include="../../UploadRetry.cs" Link="UploadRetry.cs" />
     <Compile Include="../../TransferProgress.cs" Link="TransferProgress.cs" />
   </ItemGroup>

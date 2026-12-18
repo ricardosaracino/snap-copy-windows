@@ -4,8 +4,9 @@ Use [the Snap Copy privacy policy](https://snapcopy.cc/privacy-policy) in Partne
 
 ## What the Windows client does
 
-- File Explorer and Windows Share give the app the selected files. The Explorer command checks shell attributes before exposing the command. The app requests no broad file system access.
-- [UploadPrivacy.cs](../../UploadPrivacy.cs) requires approval before sending files. Cancel leaves uploads disabled for that transfer. Approval saves a disclosure version in local app settings. Version 2 asks users who accepted version 1 to review the revised notice before their next transfer.
+- Windows gives the app access to files selected through the picker, drag-and-drop, File Explorer or Windows Share. The Explorer command checks shell attributes before exposing the command. The app requests no broad file system access.
+- [PreviewView.xaml.cs](../../PreviewView.xaml.cs) requests file metadata and thumbnails from Windows. Every transfer waits for **Upload**. Removing files from the list leaves the originals on disk.
+- [UploadPrivacy.cs](../../UploadPrivacy.cs) requires approval before sending files. Cancel returns to the preview without sending files. Approval saves a disclosure version in local app settings. Version 2 asks users who accepted version 1 to review the revised notice before their next transfer.
 - [App.xaml.cs](../../App.xaml.cs) sends each selected file with its original name over HTTPS to `https://snapcopy.cc/api/upload/{group}`. A new random identifier groups each selection. A failed file may be sent a second time.
 - The app generates the QR code locally. Choosing **Copy link** writes the link to the Windows clipboard. Treat copied links and screenshots of QR codes as access to the shared files.
 - **Ask before uploading again** clears the remembered approval for future transfers. It leaves active transfers and existing uploads alone. The Windows app has no server-side delete control.
