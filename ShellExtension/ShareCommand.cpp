@@ -53,7 +53,7 @@ public:
             return E_POINTER;
         }
 
-        return SHStrDupW(L"Upload the selected files and get a QR code and download link.", tooltip);
+        return SHStrDupW(L"Review the selected files in Snap Copy before uploading.", tooltip);
     }
 
     IFACEMETHODIMP GetCanonicalName(GUID* name) override {

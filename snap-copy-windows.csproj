@@ -32,6 +32,12 @@
     <Compile Include="App.xaml.cs">
       <DependentUpon>App.xaml</DependentUpon>
     </Compile>
+    <Page Include="PreviewView.xaml" />
+    <Compile Include="PreviewView.xaml.cs">
+      <DependentUpon>PreviewView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="FileSelection.cs" />
+    <Compile Include="PreviewPlacement.cs" />
     <Page Include="ShareView.xaml" />
     <Compile Include="ShareView.xaml.cs">
       <DependentUpon>ShareView.xaml</DependentUpon>

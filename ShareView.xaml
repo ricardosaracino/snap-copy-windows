@@ -4,66 +4,9 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Background="Black"
     Foreground="White">
-    <UserControl.Resources>
-        <Style x:Key="ShareButton" TargetType="Button">
-            <Setter Property="Background" Value="Black" />
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="BorderBrush" Value="#3f3f46" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="MinHeight" Value="48" />
-            <Setter Property="Padding" Value="16,10" />
-            <Setter Property="FontSize" Value="17" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Grid Background="Transparent">
-                            <VisualStateManager.VisualStateGroups>
-                                <VisualStateGroup x:Name="CommonStates">
-                                    <VisualState x:Name="Normal" />
-                                    <VisualState x:Name="PointerOver">
-                                        <VisualState.Setters>
-                                            <Setter Target="ButtonSurface.Opacity" Value="0.85" />
-                                        </VisualState.Setters>
-                                    </VisualState>
-                                    <VisualState x:Name="Pressed">
-                                        <VisualState.Setters>
-                                            <Setter Target="ButtonSurface.Opacity" Value="0.65" />
-                                        </VisualState.Setters>
-                                    </VisualState>
-                                    <VisualState x:Name="Disabled">
-                                        <VisualState.Setters>
-                                            <Setter Target="ButtonSurface.Opacity" Value="0.45" />
-                                        </VisualState.Setters>
-                                    </VisualState>
-                                </VisualStateGroup>
-                            </VisualStateManager.VisualStateGroups>
-                            <ContentPresenter
-                                x:Name="ButtonSurface"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="{TemplateBinding CornerRadius}"
-                                Padding="{TemplateBinding Padding}"
-                                Content="{TemplateBinding Content}"
-                                ContentTemplate="{TemplateBinding ContentTemplate}"
-                                Foreground="{TemplateBinding Foreground}"
-                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </UserControl.Resources>
 
     <Grid Padding="16,24">
         <Border
-            MaxWidth="500"
             Padding="24"
             Background="#18181b"
             BorderBrush="#3f3f46"
@@ -71,10 +14,15 @@
             CornerRadius="20"
             HorizontalAlignment="Stretch">
             <Grid>
-                <StackPanel>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <ContentControl Template="{StaticResource ScreenHeader}" IsTabStop="False" />
+                <StackPanel Grid.Row="1" MaxWidth="{StaticResource TransferControlsMaxWidth}">
                     <StackPanel Spacing="8">
                         <Border
-                            Width="56" Height="56" Margin="0,4,0,8"
+                            Width="56" Height="56"
                             Background="#38203d" CornerRadius="28"
                             HorizontalAlignment="Center">
                             <FontIcon
@@ -94,7 +42,7 @@
 
                     <ProgressBar
                         x:Name="UploadProgress" x:FieldModifier="internal"
-                        IsIndeterminate="True" Foreground="#e879f9" Background="#3f3f46"
+                        Foreground="#e879f9" Background="#3f3f46"
                         Height="6" Margin="0,20,0,0"
                         AutomationProperties.Name="Upload progress" />
                     <Grid x:Name="StatusRow" x:FieldModifier="internal" ColumnSpacing="12" Margin="0,10,0,0">
@@ -114,10 +62,15 @@
                         x:Name="FailureDetails" x:FieldModifier="internal"
                         Visibility="Collapsed" Foreground="#fca5a5" FontSize="13"
                         TextWrapping="Wrap" IsTextSelectionEnabled="True" Margin="0,10,0,0" />
+                    <TextBlock
+                        x:Name="MoreFilesNotice" x:FieldModifier="internal" Visibility="Collapsed"
+                        Text="These files weren’t added. When the transfer finishes, select Done and share them again."
+                        TextWrapping="Wrap" Foreground="#fca5a5" FontSize="14" Margin="0,12,0,0"
+                        AutomationProperties.LiveSetting="Polite" />
 
                     <StackPanel
                         x:Name="ShareContent" x:FieldModifier="internal"
-                        Visibility="Collapsed" Spacing="20" Margin="0,20,0,0">
+                        Visibility="Collapsed" Spacing="16" Margin="0,16,0,0">
                         <StackPanel x:Name="QrSection" x:FieldModifier="internal">
                             <Border
                                 Background="White" CornerRadius="16" Padding="12"
@@ -140,7 +93,7 @@
 
                     <Grid
                         x:Name="Actions" x:FieldModifier="internal"
-                        Visibility="Collapsed" ColumnSpacing="12" Margin="0,20,0,0">
+                        Visibility="Collapsed" ColumnSpacing="12" Margin="0,16,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition x:Name="CopyColumn" x:FieldModifier="internal" Width="*" />
                             <ColumnDefinition Width="*" />
@@ -150,16 +103,10 @@
                             Content="Copy link" TabIndex="1" Style="{StaticResource ShareButton}" />
                         <Button
                             x:Name="DoneButton" x:FieldModifier="internal"
-                            Grid.Column="1" Content="Done"
-                            Background="#e879f9" Foreground="Black" BorderBrush="#e879f9"
-                            TabIndex="0" Style="{StaticResource ShareButton}" />
+                            Grid.Column="1" Content="Done" Padding="8,10"
+                            TabIndex="0" Style="{StaticResource PrimaryButton}" />
                     </Grid>
                 </StackPanel>
-
-                <HyperlinkButton
-                    Content="Privacy &amp; sharing" Click="OnPrivacyClicked"
-                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-12,-6,0"
-                    Foreground="#a1a1aa" FontSize="12" Padding="0" MinHeight="20" TabIndex="2" />
             </Grid>
         </Border>
     </Grid>

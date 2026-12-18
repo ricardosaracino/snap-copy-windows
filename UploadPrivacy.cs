@@ -29,9 +29,9 @@ namespace SnapCopy {
             }
 
             var dialog = new ContentDialog {
-                Title = "Upload files to Snap Copy?",
+                Title = "Upload to Snap Copy?",
                 Content = await CreateContentAsync(),
-                PrimaryButtonText = "Upload files",
+                PrimaryButtonText = "Upload",
                 CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Close
             };
@@ -67,8 +67,8 @@ namespace SnapCopy {
             panel.Children.Add(new TextBlock { Text = Disclosure, TextWrapping = TextWrapping.Wrap });
             panel.Children.Add(new TextBlock {
                 Text =
-                    "Choosing Upload files lets future shares upload automatically on this device. " +
-                    "You can reset this choice in Privacy & sharing. This only affects future transfers.",
+                    "Select Upload to start each transfer. Snap Copy remembers your approval of this " +
+                    "notice on this device. You can ask to see it again in Privacy & sharing.",
                 TextWrapping = TextWrapping.Wrap
             });
 

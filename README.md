@@ -1,23 +1,28 @@
 # Snap Copy for Windows
 
-Share files from Windows File Explorer to your phone with a QR code.
+Share files from your PC to your phone with a QR code or download link.
 
 [Get Snap Copy from Microsoft Store](https://apps.microsoft.com/detail/9N5R51NHG5RN) · [Privacy policy](https://snapcopy.cc/privacy-policy) · [Contact support](mailto:support@snapcopy.cc)
 
-Right-click one or more files and choose **Share with Snap Copy**. Keep the window open while the files upload. When **Ready to share** appears, scan the QR code with your phone or choose **Copy link**.
+Open **Snap Copy** from Start and drag in files, or right-click files in Explorer and choose **Share with Snap Copy**. Review the selection and select **Upload**. When **Ready to share** appears, scan the QR code with your phone or choose **Copy link**.
 
-| [![Snap Copy uploading the first of two files with 45% overall progress](./docs/images/uploading-files.png)](./docs/images/uploading-files.png) | [![Snap Copy showing the QR code and download link for two uploaded files](./docs/images/ready-to-share.png)](./docs/images/ready-to-share.png) |
-| :---------------------------------------------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------------------------------: |
+| Preview a photo | Share by QR code or link |
+| :---: | :---: |
+| [![Hovering over the third thumbnail opens a large preview of Mountain reflections.jpg](docs/images/photo-preview.png)](docs/images/photo-preview.png) | [![Ready to share shows a QR code, a download link and the Copy link and Done buttons](docs/images/ready-to-share.png)](docs/images/ready-to-share.png) |
+
+The screenshots show a simulated transfer of [14 sample photos](tests/fixtures/photos/README.md). The example QR code and link won’t download files.
 
 ## Features
 
-- Right-click one or more files and choose **Share with Snap Copy** directly in the Windows 11 context menu.
+- Drag files into the app or select **Choose files** to browse for them.
+- Use **Share with Snap Copy** in File Explorer to start a selection or add to an open preview.
+- Review thumbnails, filenames and sizes before uploading. The file count and total size appear in the top right as you add or remove files.
 - Continue using **Share → Snap Copy** from the Windows share dialog or Explorer toolbar.
 - See the current filename and overall upload percentage during transfers.
 - Scan a QR code or copy the download link after uploading.
 - Automatically retry each failed file once, then continue uploading the remaining files.
 - See the uploaded file count and any failure details after the progress bar disappears.
-- Share any file type; folders and duplicate filenames are rejected before uploading.
+- Share any file type. Snap Copy skips folders and duplicate filenames and explains what it skipped.
 - Review what the service receives before the first transfer and reset your choice through **Privacy & sharing**.
 
 ## Requirements
@@ -31,7 +36,7 @@ Right-click one or more files and choose **Share with Snap Copy**. Keep the wind
 
 ## Install from Microsoft Store
 
-Open [Snap Copy](https://apps.microsoft.com/detail/9N5R51NHG5RN) on your x64 Windows PC and choose **Install**. Windows manages updates. Open File Explorer to start sharing. Launching Snap Copy from Start shows instructions and privacy controls.
+Open [Snap Copy](https://apps.microsoft.com/detail/9N5R51NHG5RN) on your x64 Windows PC and choose **Install**. Windows manages updates. You can launch Snap Copy from Start or share files from File Explorer.
 
 The Store app (`SnapCopy.SnapCopy`) and direct download (`SnapCopy.Explorer`) have separate identities and settings. If both are installed, you may see duplicate share commands. Finish any transfers before removing an older copy.
 
@@ -54,7 +59,7 @@ To build and redeploy locally from PowerShell:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Run-SnapCopy.ps1
 ```
 
-The script registers the latest build and refreshes Explorer's associations. Changed development builds receive a higher local package revision so Windows refreshes the native command registration. Finish any active uploads before redeploying; deployment closes the running app. `-NoLaunch` skips opening the instructions window, and `-SkipBuild` deploys the most recently generated local package.
+The script registers the latest build and refreshes Explorer's associations. Changed development builds receive a higher local package revision so Windows refreshes the native command registration. Finish any active uploads before redeploying; deployment closes the running app. `-NoLaunch` skips opening the app, and `-SkipBuild` deploys the most recently generated local package.
 
 If you installed Snap Copy from an MSIX, Windows can block unpacked development registration with `0x80073CFB`. To keep your app settings, install a [newer signed package](releases/latest/download/BUILD.md#signing) with the same package name and publisher. Check the installed version first with `Get-AppxPackage -Name SnapCopy.Explorer | Select-Object Version`.
 
@@ -97,28 +102,30 @@ The submission build produces a checked `.msixupload`, its SHA-256 checksum, a t
 
 ## Usage
 
-1. Select one or more files in File Explorer.
-2. Right-click and choose **Share with Snap Copy**. Alternatively, open the Windows **Share** dialog from the context menu or toolbar and select **Snap Copy**.
-3. On first use or after a disclosure update, review the upload notice and choose **Upload files**, or **Cancel** to send nothing. Keep the share window open while the files upload.
-4. Once the QR code appears, scan it with your phone to open the download page, or choose **Copy link**.
-5. Download the files, then choose **Done** to close the share window.
+1. Open **Snap Copy** from Start. Drop files anywhere in the window or select **Choose files** to browse. You can also start here by choosing **Share with Snap Copy** in File Explorer.
+2. Hover over a thumbnail for a larger preview, filename and size. Move off the thumbnail or scroll to dismiss it. Drop more files anywhere in the window, select **Choose files** or use the Explorer command. Select **×** beside a file to remove it. Your originals stay on disk.
+3. Select **Upload**. The app waits for this step on every transfer. If the upload notice appears, select **Upload** to continue or **Cancel** to return to the preview without sending anything.
+4. Keep the window open while files upload. Scan the QR code or choose **Copy link** when the transfer finishes.
+5. Save the link if you still need it, then select **Done** to close the window. Closing the window leaves the uploaded files on the server.
 
-Launching Snap Copy from the Start menu displays usage instructions. Both Explorer entry points use the same upload, retry, progress, and QR-code flow.
+| Choose files | Review the selection | Track the upload |
+| :---: | :---: | :---: |
+| [![Snap Copy prompts you to drop files anywhere or choose files](docs/images/launch-instructions.png)](docs/images/launch-instructions.png) | [![Thumbnails, sizes and remove buttons for a selection of 14 photos totaling 774.4 KB](docs/images/review-files.png)](docs/images/review-files.png) | [![Snap Copy uploading Breaking waves.jpg, file 6 of 14, at 65% overall progress](docs/images/uploading-files.png)](docs/images/uploading-files.png) |
 
-![Snap Copy launch window with File Explorer sharing instructions and Privacy & sharing at the top right](docs/images/launch-instructions.png)
+Windows **Share → Snap Copy** opens a separate preview. You can remove files, cancel, or upload the selection. Use **Done** to close that share window. To combine files from multiple folders, use Start or **Share with Snap Copy**.
 
-Launching the app again keeps an existing transfer screen and its link. Finish and close the current Explorer transfer before sharing another selection; the app prompts you if a transfer window is already open.
+Launching the app again keeps the open preview or transfer. Once uploading starts, the Explorer command leaves the transfer and its download link in place. To share more files, select **Done** when the transfer finishes, then reopen Snap Copy or use the Explorer command again.
 
-**Privacy & sharing** shows how files are transferred and lets you choose **Ask before uploading again**. Resetting applies to future transfers. It leaves existing uploads and active transfers alone. **Read the privacy policy** opens the [Snap Copy privacy policy](https://snapcopy.cc/privacy-policy) directly.
+On the file selection screen, open **Privacy & sharing** below the card to review how files are transferred or choose **Ask before uploading again**. Resetting applies to future transfers. It leaves existing uploads and active transfers alone. Both this dialog and the upload notice link to the [Snap Copy privacy policy](https://snapcopy.cc/privacy-policy).
 
-The app requests a **550 × 713** content area in effective pixels, matching the completed upload screen. Startup, uploading, and results use the same window size without resizing between states. Windows adds its title bar and frame and may constrain the size to fit the display. The privacy link stays at the top right on every screen. The progress bar disappears after uploading, and the result remains scrollable when needed.
+The app requests a **550 × 713** content area in effective pixels, matching the completed upload screen. Startup, uploading, and results use the same window size without resizing between states. Windows adds its title bar and frame and may constrain the size to fit the display. The progress bar disappears after uploading, and the result remains scrollable when needed.
 
-If an upload fails, Snap Copy retries that file once from the beginning. A second failure appears in the failure details, and the remaining files continue uploading. The final QR code and link include the successfully uploaded files. To try failed files again, select them in File Explorer and start a new share. Closing the window does not preserve progress for a later session.
+If an upload fails, Snap Copy retries that file once from the beginning. A second failure appears in the failure details, and the remaining files continue uploading. The final QR code and link include the successfully uploaded files. To retry failed files, save any successful link, select **Done**, then share the failed files again from Explorer. Closing the window does not preserve progress for a later session.
 
 ### File selection and sharing
 
 - Select individual files, not folders. To share a folder, create a ZIP archive first.
-- Filenames must be unique within a selection, including when compared without regard to letter case.
+- Filenames must be unique, ignoring letter case. Snap Copy keeps the first file and skips later matches. Remove the first file to replace it, or rename one on disk to include both.
 - Files go to `snapcopy.cc` over HTTPS. The service can read the files and generate image previews. Anyone with the link or QR code can access the files while available. The service schedules cleanup after about an hour. Keep your own copy and share only with intended recipients.
 
 ## How it works
@@ -144,7 +151,7 @@ The client uses `Microsoft.NETCore.UniversalWindowsPlatform` 6.2.14 and `QRCoder
 
 [ShellExtension/ShareCommand.cpp](ShellExtension/ShareCommand.cpp) implements `IExplorerCommand` in a native C++ DLL hosted by Windows' COM surrogate. It passes the selected shell items to the UWP file activation contract so Windows grants access to those files. A reserved `.snapcopy` association enables that contract without changing associations for common file types. The native command hides itself for folders or mixed file/folder selections. Its menu-state checks inspect shell attributes without opening files or contacting the upload service.
 
-The application UI lives in [ShareView.xaml](ShareView.xaml), activation and transfer handling in [App.xaml.cs](App.xaml.cs), and the two-attempt retry policy in [UploadRetry.cs](UploadRetry.cs). Explorer and Windows Share use the same transfer-view setup. Activation handlers catch failures from setup and awaited uploads; [ActivationError.cs](ActivationError.cs) reports them through the share host or app window, including when either has already closed. Console test projects under `tests/` are separate from the packaged app.
+[PreviewView.xaml](PreviewView.xaml) handles the selection screen. [FileSelection.cs](FileSelection.cs) pairs files with their metadata and creates an ordered snapshot for upload. [ShareView.xaml](ShareView.xaml) displays progress and results. [App.xaml.cs](App.xaml.cs) handles activation and transfers, [UploadRetry.cs](UploadRetry.cs) manages retries, and [ActivationError.cs](ActivationError.cs) reports failures through the share host or app window. Console test projects under `tests/` are separate from the packaged app.
 
 ## Contributing
 
@@ -152,14 +159,15 @@ Issues and pull requests are welcome. Include your Windows version, reproduction
 
 For changes to the share flow, build and deploy the app, then manually check:
 
-1. Share two small files with distinct names through each entry point, confirm upload progress, scan the QR code, and download both files.
-2. Interrupt an upload and confirm it is retried once. If both attempts fail, confirm the failed count increases and the remaining files are attempted.
-3. Confirm that folders and duplicate filenames are rejected before uploading.
-4. Check **Copy link**, **Done**, and the layout in a narrow window. The progress bar should disappear after completion. When all uploads fail, no QR code or share link should appear.
-5. Reset the upload choice through **Privacy & sharing**, start a new transfer, and confirm that **Cancel** sends no files. Repeat and accept the disclosure to confirm uploading resumes normally.
-6. Launch the app again while a transfer is open and confirm its screen remains visible. Share a second selection before closing the first and confirm the existing transfer and link are preserved.
+1. Launch from Start and drag files over the window. Check that the fuchsia overlay clears when you leave or drop. Add enough files to scroll using the picker and the Explorer command. Remove a file near the bottom and check that the list keeps its position and the count and size update in the header. Remove the remaining files individually and verify that the totals disappear and an empty selection cannot upload. Repeat with a previous privacy approval.
+2. Share two small files with distinct names through each entry point. Confirm that the preview waits for **Upload**, then check upload progress, scan the QR code and download both files.
+3. Interrupt an upload and confirm it is retried once. If both attempts fail, confirm the failed count increases and the remaining files are attempted.
+4. Hover over the first and last visible thumbnails in a long list. Confirm the preview stays inside the list and leaves the remove buttons accessible. Scroll, resize the window and move quickly between thumbnails to check for stale previews. Confirm that folders show a warning and duplicate filenames are skipped silently.
+5. Check **Copy link** and the layout in a narrow window. After both successful and failed transfers, confirm that **Done** closes the window in the app and in Windows Share. Reopen the app from Start and check that the list is empty. The progress bar should disappear after completion. When all uploads fail, no QR code or share link should appear.
+6. Reset the upload choice through **Privacy & sharing**, start a new transfer, and confirm that **Cancel** sends no files. Repeat and accept the disclosure to confirm uploading resumes normally.
+7. Launch the app again while a transfer is open and confirm its screen remains visible. Share a second selection before closing the first and confirm the existing transfer and link are preserved.
 
-Run the offline checks for progress, retries, activation errors, Store configuration and sideload bundles with the .NET 9 SDK.
+Run the offline checks for file selection, progress, retries, activation errors, Store configuration and sideload bundles with the .NET 9 SDK.
 
 ```powershell
 dotnet run --project tests/UploadRetry.Tests
@@ -174,9 +182,7 @@ dotnet run --project tests/ShellExtension.Tests -- --package .\bin\Store\Submiss
 dotnet run --project tests/ShellExtension.Tests
 ```
 
-Add `-- --invoke` to the installed-command test to upload two generated sample files. This optional integration check contacts `snapcopy.cc` and retains its temporary sample folder until you remove it after the upload finishes.
-
-These test commands do not upload files unless `--invoke` is supplied. The app itself has no preview or simulated-upload launch modes; use the real share flow for layout checks.
+Add `-- --invoke` to the installed-command test to send two generated sample files to the installed app. This build opens the preview and waits for **Upload**. Older versions may upload immediately. The sample folder is retained for manual cleanup after testing. The other test commands run without uploading files.
 
 See the [bundle guide](releases/latest/download/BUILD.md#test-bundle-generation) for runtime recovery and archive integrity checks. To test a built submission, pass the upload to the [Store regression checks](docs/store/SUBMISSION.md#validate-and-certify). The [audit record](docs/store/AUDIT.md) lists previous results and their limits.
 
@@ -184,6 +190,8 @@ See the [bundle guide](releases/latest/download/BUILD.md#test-bundle-generation)
 
 - [Snap Copy web app](https://github.com/ricardosaracino/snap-copy)
 - [Snap Copy API](https://github.com/ricardosaracino/snap-copy-api)
+
+The [screenshot photos](tests/fixtures/photos/README.md) are covered by the [Unsplash License](https://unsplash.com/license).
 
 The package icons are derived from [the Snap Copy web app icon](https://github.com/ricardosaracino/snap-copy/blob/main/src/icon.png). Their MIT license is included in [Assets/LICENSE.txt](Assets/LICENSE.txt).
 
