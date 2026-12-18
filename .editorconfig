@@ -41,11 +41,3 @@ resharper_csharp_blank_lines_before_control_transfer_statements = 1
 [*.md]
 max_line_length = off
 trim_trailing_whitespace = false
-
-# Leave the checksummed download bundle as built.
-[releases/latest/download/**]
-charset = unset
-end_of_line = unset
-indent_style = unset
-insert_final_newline = unset
-trim_trailing_whitespace = unset

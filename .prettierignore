@@ -6,6 +6,3 @@ BundleArtifacts/
 
 # Preserve test spacing.
 tests/
-
-# The release bundle includes checksummed documentation.
-releases/latest/download/

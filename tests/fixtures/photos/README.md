@@ -2,7 +2,7 @@
 
 The [Snap Copy screenshots](../../../README.md) use these 14 JPEGs from Unsplash. Each original filename preserves the photo’s source ID. The photos are covered by the [Unsplash License](https://unsplash.com/license).
 
-To recreate the selection, copy the JPEGs to a temporary folder and rename the copies as shown below. Snap Copy sorts by last modified time, oldest first. Set the timestamps in table order, then drag the copies into Snap Copy and hover over the third thumbnail for the [mountain preview](../../../docs/images/photo-preview.png).
+To recreate the selection, copy the JPEGs to a temporary folder and rename the copies as shown below. Snap Copy sorts by last modified time, oldest first. Set the timestamps in table order, then drag the copies into Snap Copy and hover over the third thumbnail for the [mountain preview](../../../docs/store/03-photo-preview.png).
 
 The upload and sharing screens were captured offline with simulated progress and a sample link on `snapcopy.example`.
 

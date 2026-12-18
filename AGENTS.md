@@ -5,7 +5,7 @@ Run the applicable checks below after every edit. Work from the repository root 
 ## Before editing
 
 - Read the applicable `.editorconfig` and `.gitattributes` rules. Check `.prettierrc`, `.prettierignore`, and `ShellExtension/.clang-format` for the file types they cover.
-- Keep generated files, build output, and the checksummed files in `releases/latest/download/` out of formatting passes.
+- Keep generated files and build output out of formatting passes. Preserve the local `Packaging/StoreConfig.json`, verified Store uploads and their matching symbols.
 - The UWP app lists source files explicitly in `snap-copy-windows.csproj`. Update the project entries when adding, moving, or removing app code or XAML.
 
 ## Format and lint changed files
@@ -44,6 +44,10 @@ dotnet run --project tests/Packaging.Tests
 ```
 
 For Explorer changes, also run `dotnet run --project tests/ShellExtension.Tests -- --package <path-to-msixupload>` when a trusted local package containing the changes is available. Keep deployment, live uploads, signing, and release builds separate from routine checks.
+
+Use `Run-SnapCopy.ps1` for local development deployment. Microsoft Store is the only distribution channel. Keep PowerShell wrappers short and put Store packaging logic in `Packaging/Tool/`. Follow the [Store guide](docs/store/SUBMISSION.md) for a separate `Build-Store.ps1 -Preview` build and package checks. Preserve the Start entry, Windows Share target and Explorer command across identities.
+
+When regenerating a release, review the [Store images](docs/store/LISTING.md#listing-assets) in `docs/store/` against the current app. Replace outdated screenshots, tile or hero artwork before building. Keep the filenames and screenshot order. Use sample files and a nonfunctional example link. Verify that the output `Listing` folder contains byte-for-byte copies of the seven PNGs and no obsolete `Desktop.png`. Review the README overview and social images under `docs/` when the interface or branding changes.
 
 Fix issues introduced by the change, rerun affected checks, and review the diff. Never weaken rules to get a passing result. Report passes, failures, and skipped checks with reasons. If Windows tools are unavailable, complete the independent checks and identify what remains unverified.
 

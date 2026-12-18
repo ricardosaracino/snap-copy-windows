@@ -52,8 +52,9 @@
     <Content Include="$(SnapCopyAppSettings)">
       <Link>AppSettings.json</Link>
     </Content>
-    <Content Include="Assets\*.png" />
+    <Content Include="Assets\*Logo.*.png;Assets\Splash.png" />
     <None Include="Assets\SnapCopyExplorer.ico" />
+    <None Include="Assets\SnapCopyExplorer.png" />
     <None Include="Assets\SnapCopyExplorer.svg" />
     <Content Include="Assets\LICENSE.txt" />
     <Content Include="LICENSE" />

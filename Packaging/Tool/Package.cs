@@ -48,7 +48,14 @@ internal static class Package {
         return new ZipArchive(packages[0].Open(), ZipArchiveMode.Read);
     }
 
-    public static string[] Verify(string path, PackageConfig expected, string? dependencies = null) {
+    public static string Checksum(string path) {
+
+        using var file = File.OpenRead(path);
+
+        return $"{Convert.ToHexStringLower(SHA256.HashData(file))}  {GetFileName(path)}\n";
+    }
+
+    public static void Verify(string path, PackageConfig expected, string? dependencies = null) {
 
         using var outer = ZipFile.OpenRead(path);
         using var nested = GetExtension(path) == ".msixupload" ? OpenUpload(outer) : null;
@@ -84,11 +91,15 @@ internal static class Package {
             names.Contains("Microsoft.VCLibs.140.00"),
             "Expected Release .NET Native and Visual C++ dependencies.");
 
-        var runtimes = dependencies == null ? [] : Runtimes.Select(manifest, dependencies);
+        if (dependencies != null) {
+            Runtimes.Verify(requirements, dependencies);
+        }
 
         var app = manifest.Descendants(Foundation + "Application").Single();
         Require((string?)app.Attribute("EntryPoint") == "SnapCopy.App" && (string?)app.Attribute("Id") == "App",
             "Unexpected app activation target.");
+        Require((string?)app.Element(Uap + "VisualElements")?.Attribute("AppListEntry") == "default",
+            "Snap Copy must be visible in Start.");
         Entry(zip, (string)app.Attribute("Executable")!);
 
         var extensions = app.Descendants(Uap + "Extension");
@@ -140,8 +151,6 @@ internal static class Package {
 
         VerifyBlocks(zip);
         Console.WriteLine($"Verified {GetFileName(path)}");
-
-        return runtimes;
     }
 
     private static void VerifyBlocks(ZipArchive zip) {

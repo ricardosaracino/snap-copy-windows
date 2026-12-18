@@ -15,13 +15,14 @@
     <GenerateAppInstallerFile>false</GenerateAppInstallerFile>
     <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
     <AppxBundle>Never</AppxBundle>
+    <ProjectAssetsCacheFile>$(BaseIntermediateOutputPath)$(Platform)\$(Configuration)\$(MSBuildProjectName).assets.cache</ProjectAssetsCacheFile>
     <SnapCopyPackageManifest Condition="'$(SnapCopyPackageManifest)' == ''">$(MSBuildProjectDirectory)\Package.appxmanifest</SnapCopyPackageManifest>
   </PropertyGroup>
   <ItemGroup>
     <AppxManifest Include="$(SnapCopyPackageManifest)">
       <Link>Package.appxmanifest</Link>
     </AppxManifest>
-    <Content Include="..\Assets\*.png">
+    <Content Include="..\Assets\*Logo.*.png;..\Assets\Splash.png">
       <Link>Assets\%(Filename)%(Extension)</Link>
     </Content>
     <Content Include="..\Assets\LICENSE.txt">

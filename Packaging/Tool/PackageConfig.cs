@@ -28,7 +28,7 @@ internal sealed record PackageConfig(string PackageName, string Publisher, strin
             throw new InvalidDataException("The app and packaging manifests must have the same release version.");
         }
 
-        if (path == "--development") {
+        if (path == "--preview") {
             var preview = source with { PackageName = Preview, PublisherDisplayName = "Snap Copy Development" };
             preview.Validate();
 
@@ -37,7 +37,7 @@ internal sealed record PackageConfig(string PackageName, string Publisher, strin
 
         if (!File.Exists(path)) {
             throw new FileNotFoundException(
-                $"Copy Packaging/StoreConfig.example.json to {path} and confirm the Partner Center identity, or use -Development.");
+                $"Copy Packaging/StoreConfig.example.json to {path} and confirm the Partner Center identity, or use -Preview.");
         }
 
         var config = JsonSerializer.Deserialize<PackageConfig>(File.ReadAllText(path), JsonSerializerOptions.Web)
@@ -56,13 +56,6 @@ internal sealed record PackageConfig(string PackageName, string Publisher, strin
         }
 
         return config;
-    }
-
-    public static PackageConfig Sideload(string version, string publisher) {
-
-        ValidateVersion(version);
-
-        return Source() with { Version = version, Publisher = publisher };
     }
 
     private static void ValidateVersion(string version) {
@@ -106,6 +99,8 @@ internal sealed record PackageConfig(string PackageName, string Publisher, strin
         identity.SetAttributeValue("Publisher", Publisher);
         identity.SetAttributeValue("Version", Version);
         manifest.Element(Foundation + "Properties")!.SetElementValue(Foundation + "PublisherDisplayName", PublisherDisplayName);
+        manifest.Descendants(manifest.GetNamespaceOfPrefix("uap")! + "VisualElements").Single()
+            .SetAttributeValue("AppListEntry", "default");
         manifest.Save(destination);
     }
 }

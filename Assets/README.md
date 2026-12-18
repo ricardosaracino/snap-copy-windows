@@ -4,9 +4,10 @@ The Windows icon pack comes from `snapcopy-explorer-windows-icons.zip`.
 The artwork uses fuchsia `#E879F9`, with transparency around the sheets,
 between them, and inside the lightning bolt.
 
-Both app projects include the PNG files automatically. Both manifests use
-the logical resource names below; Windows resolves the supplied `.scale-*`
-and `.targetsize-*` files through the package resource index.
+Both projects package the qualified logo PNGs and `Splash.png`. Windows
+resolves the logical resource names in the manifests using the supplied
+`.scale-*` and `.targetsize-*` files. Keep the source preview here and
+the [Store listing artwork](../docs/store/LISTING.md#listing-assets) in `docs/store/`.
 
 | Asset                                                                 | Use                                                                     |
 | --------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -14,7 +15,7 @@ and `.targetsize-*` files through the package resource index.
 | `Square150x150Logo.png`                                               | Medium Start tile                                                       |
 | `Square71x71Logo.png`, `Square310x310Logo.png`, `Wide310x150Logo.png` | Other Start tile sizes                                                  |
 | `StoreLogo.png`                                                       | Package and Store logo                                                  |
-| `SnapCopyExplorer.ico`                                                | App executable and Explorer command DLL; 15 sizes from 16 to 256 pixels |
+| `SnapCopyExplorer.ico`                                                | App executable and Explorer command DLL, 15 sizes from 16 to 256 pixels |
 | `SnapCopyExplorer.svg`                                                | Editable vector source                                                  |
 | `SnapCopyExplorer.png`                                                | 512-pixel source preview                                                |
 | `Splash.png`                                                          | Existing splash screen                                                  |

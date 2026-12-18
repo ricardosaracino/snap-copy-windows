@@ -1,78 +1,60 @@
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 
 internal static class Listing {
 
-    public static void Export() {
+    private const string Source = "docs/store";
+    private const string Tile = "AppTile.png";
+    private const string Hero = "snap-copy-super-hero-3840x2160.png";
+    private static readonly string[] Images = [
+        "01-choose-files.png", "02-review-files.png", "03-photo-preview.png",
+        "04-uploading-files.png", "05-ready-to-share.png", Tile, Hero
+    ];
 
-        const string output = "bin/Store/Submission/Listing";
-        const string tile = "Assets/Square150x150Logo.scale-200.png";
+    public static void Validate(string source = Source) {
 
-        if (BitmapFrame.Create(new Uri(GetFullPath(tile))) is not { PixelWidth: 300, PixelHeight: 300 }) {
-            throw new InvalidDataException("The Store app tile must be 300 x 300 pixels.");
+        foreach (string path in new[] { Combine(source, "LISTING.md"), "PRIVACY.md" }) {
+            if (!File.Exists(path)) {
+                throw new FileNotFoundException($"Missing {path}.");
+            }
         }
 
-        var windows = new StackPanel {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
-        };
+        foreach (string file in Images) {
+            string path = Combine(source, file);
+            using var stream = File.OpenRead(path);
+            var (width, height) = file switch {
+                Tile => (300, 300),
+                Hero => (3840, 2160),
+                _ => (1920, 1080)
+            };
 
-        foreach (string name in new[] { "uploading-files", "ready-to-share" }) {
-            var image = BitmapFrame.Create(new Uri(GetFullPath($"docs/images/{name}.png")));
+            try {
 
-            windows.Children.Add(new Image {
-                Source = image,
-                Width = image.PixelWidth,
-                Height = image.PixelHeight,
-                Margin = new Thickness(32, 0, 32, 0),
-                Effect = new DropShadowEffect { BlurRadius = 36, Direction = 270, ShadowDepth = 12, Opacity = 0.24 }
-            });
-        }
+                var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
 
-        const int width = 1536, height = 864;
-        var desktop = new Grid {
-            Width = width,
-            Height = height,
-            UseLayoutRounding = true,
-            Background = new LinearGradientBrush {
-                StartPoint = new Point(0, 1),
-                EndPoint = new Point(1, 0),
-                GradientStops = {
-                    new GradientStop(Color.FromRgb(182, 202, 240), 0),
-                    new GradientStop(Color.FromRgb(214, 204, 239), 0.5),
-                    new GradientStop(Color.FromRgb(244, 214, 246), 1)
+                if (decoder is PngBitmapDecoder && decoder.Frames[0].PixelWidth == width && decoder.Frames[0].PixelHeight == height) {
+                    continue;
                 }
-            },
-            Children = { windows }
-        };
 
-        windows.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            } catch (Exception error) when (error is FileFormatException or NotSupportedException) {
 
-        if (windows.DesiredSize.Width > width || windows.DesiredSize.Height > height) {
-            throw new InvalidDataException("Window captures no longer fit the listing screenshot at native resolution.");
+                throw new InvalidDataException($"Cannot decode {path} as a PNG.", error);
+            }
+
+            throw new InvalidDataException($"Expected a {width} x {height} PNG at {path}.");
+        }
+    }
+
+    public static void Export(string output, string source = Source) {
+
+        Validate(source);
+        Directory.CreateDirectory(output);
+
+        foreach (string file in Images.Append("LISTING.md")) {
+            File.Copy(Combine(source, file), Combine(output, file), true);
         }
 
-        desktop.Measure(new Size(width, height));
-        desktop.Arrange(new Rect(0, 0, width, height));
-        desktop.UpdateLayout();
-
-        var screen = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-        screen.Render(desktop);
-
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(screen));
-
-        Directory.CreateDirectory(output);
-        using var file = File.Create(Combine(output, "Desktop.png"));
-        encoder.Save(file);
-
-        File.Copy(tile, Combine(output, "AppTile.png"), true);
-        File.Copy("docs/store/LISTING.md", Combine(output, "LISTING.md"), true);
-
+        File.Copy("PRIVACY.md", Combine(output, "PRIVACY.md"), true);
+        File.Delete(Combine(output, "Desktop.png"));
         Console.WriteLine($"Store listing files in {GetFullPath(output)}");
     }
 }
