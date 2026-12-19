@@ -2,7 +2,9 @@
 
 Send files from a Windows PC to a phone or another device. Drop files into Snap Copy or right-click them in File Explorer, review the selection, then share one QR code or download link. No account is required.
 
-[Get Snap Copy from Microsoft Store](https://apps.microsoft.com/detail/9N5R51NHG5RN) · [Install from source](#install-from-source) · [Store build](#microsoft-store-build) · [Privacy](PRIVACY.md) · [Support](mailto:support@snapcopy.cc) · [MIT license](LICENSE)
+**[Download Snap Copy for Windows from the Microsoft Store](https://apps.microsoft.com/detail/9N5R51NHG5RN)**
+
+[Install from source](#install-from-source) · [Store build](#microsoft-store-build) · [Privacy](PRIVACY.md) · [Support](mailto:support@snapcopy.cc) · [MIT license](LICENSE)
 
 ![A photo preview in Snap Copy beside the QR code and download link for a completed transfer](docs/snap-copy-windows.png)
 
