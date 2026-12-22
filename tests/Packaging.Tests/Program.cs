@@ -19,6 +19,7 @@ internal static class PackagingTests
             StoreTests.Configuration(work.FullName);
             StoreTests.RuntimeRequirements(work.FullName);
             StoreTests.Checksum(work.FullName);
+            StoreTests.UploadSymbols(work.FullName);
             StoreTests.Artwork(work.FullName);
 
             if (args.Length > 0)

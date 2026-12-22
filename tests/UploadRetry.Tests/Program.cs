@@ -32,8 +32,8 @@ Check(PreviewPlacement.ForRow(216, 400, 89, textLeft, 36, 39, 44) == null &&
 Check(PreviewPlacement.ForRow(540, 600, 89, 108, 366, 39, 330) is { Left: < 108, Width: > 366 } wider &&
       wider.Left + wider.Width > 474 && wider.Left + wider.Width < 486,
     "The preview covers the text column while it fits within the width limit.");
-Check(PreviewPlacement.ForRow(966, 820, 89, textLeft, 786, 39, 400) is
-          { Left: 102, Top: 157, Width: 400, Height: 486, PointerTop: 390 },
+var wideMiddle = PreviewPlacement.ForRow(966, 820, 89, textLeft, 786, 39, 400);
+Check(wideMiddle is { Left: 102, Top: 157, Width: 400, Height: 486, PointerTop: 390 },
     "A wide window caps the preview at 400 by 486 and keeps it beside the hovered thumbnail.");
 var wideFirst = PreviewPlacement.ForRow(966, 820, 89, textLeft, 786, 39, 44);
 var wideLast = PreviewPlacement.ForRow(966, 820, 89, textLeft, 786, 39, 776);
@@ -85,6 +85,23 @@ Check(selection.Count == 0 && selection.TotalBytes == 0 && selection.TryAdd(olde
 Check(upload.Select(f => f.File).SequenceEqual(new[] { "older", "tie", "different path" }),
     "Only the final reviewed files are in the upload snapshot, independent of later edits.");
 
+var mixed = new FileSelection<int>();
+var unsorted = Enumerable.Range(0, 512)
+    .Select(i => new SelectedFile<int>(i, $"{i}.txt", (ulong)i, modified.AddSeconds((i * 31) % 17)))
+    .ToArray();
+foreach (var file in unsorted)
+{
+    mixed.TryAdd(file);
+}
+Check(mixed.Files.SequenceEqual(unsorted.OrderBy(file => file.DateModified)),
+    "Inserting out of order preserves selection order within every timestamp.");
+var large = new SelectedFile<int>(-1, "large.bin", ulong.MaxValue, modified);
+mixed.TryAdd(large);
+mixed.Remove(large);
+mixed.Remove(large);
+Check(mixed.TotalBytes == unsorted.Sum(file => (double)file.Size),
+    "Removing a large file or an already removed file preserves the exact remaining total.");
+
 int attempts = 0;
 var error = await UploadRetry.RunAsync(attempt =>
 {
@@ -122,6 +139,16 @@ error = await UploadRetry.RunAsync(attempt =>
 });
 Check(error is IOException && attempts == 2,
     "Synchronous file-open failures also obey the retry limit.");
+
+int policyChecks = 0;
+int failedAttempts = 0;
+var permanent = await UploadRetry.RunAsync(_ => throw finalError, () => failedAttempts++, _ =>
+{
+    policyChecks++;
+    return false;
+});
+Check(permanent == finalError && failedAttempts == 1 && policyChecks == 1,
+    "A non-retryable failure resets progress once and returns the original error.");
 
 var recovered = await UploadRetry.RunAsync(attempt => Task.CompletedTask);
 Check(recovered == null, "A failed file does not prevent a subsequent upload.");

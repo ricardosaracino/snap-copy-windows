@@ -1,0 +1,103 @@
+<UserControl
+    x:Class="SnapCopy.SecureKeyView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    FontFamily="{StaticResource ContentControlThemeFontFamily}" Foreground="White">
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#09090b" />
+        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#09090b" />
+        <SolidColorBrush x:Key="TextControlForegroundFocused" Color="White" />
+        <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="White" />
+        <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{StaticResource SnapCopyAccentColor}" />
+        <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#a1a1aa" />
+        <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="Black" />
+        <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="Black" />
+        <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="Black" />
+        <Style x:Key="KeyField" TargetType="PasswordBox">
+            <Setter Property="MinHeight" Value="50" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Padding" Value="12,13,56,13" />
+            <Setter Property="CornerRadius" Value="{StaticResource SnapCopyControlRadius}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="#52525b" />
+            <Setter Property="Background" Value="#09090b" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="SelectionHighlightColor" Value="{StaticResource SnapCopySelectionBrush}" />
+            <Setter Property="PasswordRevealMode" Value="Hidden" />
+        </Style>
+        <Style x:Key="Reveal" TargetType="ToggleButton">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="Width" Value="48" />
+            <Setter Property="Margin" Value="1" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="0,8,8,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#c4c4cc" />
+        </Style>
+    </UserControl.Resources>
+    <Grid Background="{StaticResource SnapCopyWindowBrush}" Padding="16,24">
+        <Border
+            Padding="24"
+            Background="#18181b" BorderBrush="#3f3f46" BorderThickness="1" CornerRadius="{StaticResource SnapCopyCardRadius}">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" IsTabStop="False">
+                <StackPanel MaxWidth="{StaticResource TransferControlsMaxWidth}">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <FontIcon Glyph="&#xE72E;" FontSize="20" Foreground="{StaticResource SnapCopyAccentBrush}" />
+                        <TextBlock Text="Secure Copy" FontSize="24" Style="{StaticResource SemiBoldText}"
+                            AutomationProperties.HeadingLevel="Level1" />
+                    </StackPanel>
+                    <TextBlock
+                        Text="Your key encrypts your files before upload. Your key stays on this device."
+                        TextWrapping="Wrap" LineHeight="23" Margin="0,12,0,0" Foreground="#e4e4e7" />
+                    <TextBlock
+                        Text="Both fields must match and contain at least 4 characters. We recommend 16 or more characters for stronger protection."
+                        TextWrapping="Wrap" LineHeight="23" Margin="0,12,0,0" Foreground="#e4e4e7" />
+                    <Grid Margin="0,22,0,4">
+                        <TextBlock Text="Key" FontSize="16" Style="{StaticResource SemiBoldText}" VerticalAlignment="Center" />
+                        <Button x:Name="GenerateButton" Content="Generate passphrase" Click="OnGenerate"
+                                Background="Transparent" Foreground="{StaticResource SnapCopyAccentBrush}"
+                                Padding="0,6" HorizontalAlignment="Right" />
+                    </Grid>
+                    <Grid>
+                        <PasswordBox x:Name="Key" Style="{StaticResource KeyField}" AutomationProperties.Name="Key"
+                            PasswordChanged="OnChanged" PreviewKeyDown="OnKeyShortcut" />
+                        <ToggleButton x:Name="ShowKey" Click="OnReveal" Style="{StaticResource Reveal}"
+                            AutomationProperties.Name="Show key">
+                            <FontIcon Glyph="&#xE7B3;" FontSize="16" />
+                        </ToggleButton>
+                    </Grid>
+                    <TextBlock Text="Confirm key" FontSize="16" Style="{StaticResource SemiBoldText}" Margin="0,16,0,8" />
+                    <Grid>
+                        <PasswordBox x:Name="Confirmation" Style="{StaticResource KeyField}" AutomationProperties.Name="Confirm key"
+                            PasswordChanged="OnChanged" PreviewKeyDown="OnKeyShortcut" KeyDown="OnConfirmationKeyDown" />
+                        <ToggleButton x:Name="ShowConfirmation" Click="OnReveal" Style="{StaticResource Reveal}"
+                            AutomationProperties.Name="Show confirmation">
+                            <FontIcon Glyph="&#xE7B3;" FontSize="16" />
+                        </ToggleButton>
+                    </Grid>
+                    <TextBlock x:Name="Error" Visibility="Collapsed" Foreground="#fca5a5" TextWrapping="Wrap"
+                        Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite" />
+                    <Grid Margin="0,16,0,0" ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button
+                            x:Name="CancelButton" Content="Cancel" Click="OnCancel"
+                            Style="{StaticResource ShareButton}" Padding="8,10" />
+                        <Button
+                            x:Name="ContinueButton" Grid.Column="1" Click="OnContinue" IsEnabled="False"
+                            Style="{StaticResource PrimaryButton}" Padding="8,10" AutomationProperties.Name="Continue">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <ProgressRing x:Name="Busy" Width="20" Height="20" Visibility="Collapsed" Foreground="Black" />
+                                <TextBlock Text="Continue" Foreground="Black" FontSize="17" Style="{StaticResource SemiBoldText}" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

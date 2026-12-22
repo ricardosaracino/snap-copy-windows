@@ -8,10 +8,12 @@ using Windows.Foundation;
 using Windows.Storage;
 using Windows.Storage.FileProperties;
 using Windows.Storage.Pickers;
+using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media.Imaging;
+using CompositionTarget = Windows.UI.Xaml.Media.CompositionTarget;
 using SelectedFile = SnapCopy.SelectedFile<Windows.Storage.StorageFile>;
 
 namespace SnapCopy {
@@ -25,14 +27,17 @@ namespace SnapCopy {
         private CancellationTokenSource _previewRequest;
         private int _pendingAdds;
         private bool _submitting;
+        private SecureTransfer _secure;
+        private Task _choosingKey;
 
         internal PreviewView(ShareOperation operation) {
 
             InitializeComponent();
-            App.AlignActionButtons(Actions, UploadButton);
             _operation = operation;
             Files.ItemsSource = _selection.Files;
             Loaded += (sender, args) => FocusPrimaryButton();
+            Unloaded += (sender, args) => _secure?.Dispose();
+            TransferSettings.Load();
 
             if (operation == null) {
                 return;
@@ -42,8 +47,102 @@ namespace SnapCopy {
             DropSurface.AllowDrop = false;
             AddButton.Visibility = Visibility.Collapsed;
             CancelButton.Visibility = Visibility.Visible;
+            ReviewModeButton.Visibility = Visibility.Visible;
             EmptyState.Visibility = Visibility.Collapsed;
             ReadingProgress.Visibility = Visibility.Visible;
+        }
+
+        private async void OnSwitchMode(object sender, RoutedEventArgs args) {
+
+            try {
+
+                if (_submitting || _pendingAdds != 0 || _choosingKey != null) {
+                    return;
+                }
+
+                if (_secure != null) {
+                    _secure.Dispose();
+                    _secure = null;
+                    UpdateMode();
+
+                    return;
+                }
+
+                _choosingKey = ShowKeyScreenAsync();
+                await _choosingKey;
+
+            } catch (Exception error) {
+
+                ActivationError.Report(error, null, ShowNotice);
+            }
+        }
+
+        private async Task ShowKeyScreenAsync() {
+
+            HideFilePreview();
+            var screen = new SecureKeyView();
+            var view = ApplicationView.GetForCurrentView();
+            var captureWasEnabled = view.IsScreenCaptureEnabled;
+
+            try {
+
+                view.IsScreenCaptureEnabled = false;
+                Content = screen;
+                _secure = await screen.Result;
+
+            } finally {
+
+                Content = DropSurface;
+
+                if (captureWasEnabled && IsLoaded) {
+                    await WaitForPreviewFrameAsync();
+                }
+
+                view.IsScreenCaptureEnabled = captureWasEnabled;
+                _choosingKey = null;
+                UpdateMode();
+            }
+        }
+
+        private Task WaitForPreviewFrameAsync() {
+
+            // Rendering runs before drawing. Keep the last key frame protected through the first preview draw.
+            var drawn = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var firstFrame = true;
+
+            CompositionTarget.Rendering += OnRendering;
+            Unloaded += OnUnloaded;
+
+            return drawn.Task;
+
+            void OnRendering(object sender, object args) {
+
+                if (firstFrame) {
+                    firstFrame = false;
+
+                    return;
+                }
+
+                Complete();
+            }
+
+            void OnUnloaded(object sender, RoutedEventArgs args) => Complete();
+
+            void Complete() {
+
+                CompositionTarget.Rendering -= OnRendering;
+                Unloaded -= OnUnloaded;
+                drawn.TrySetResult(true);
+            }
+        }
+
+        private void UpdateMode() {
+
+            var secure = _secure != null;
+            ModeLabel.Text = secure ? "Standard Copy" : "Secure Copy";
+            ModeIcon.Glyph = secure ? "\uE785" : "\uE72E";
+            ShareLabel.Text = secure ? "Secure Share" : "Standard Share";
+            UpdateControls();
         }
 
         private async void OnAddFilesClicked(object sender, RoutedEventArgs args) {
@@ -114,7 +213,19 @@ namespace SnapCopy {
             }
         }
 
-        internal Task AddFilesAsync(IReadOnlyList<IStorageItem> items) => ReadFilesAsync(() => Task.FromResult(items));
+        internal async Task AddFilesAsync(IReadOnlyList<IStorageItem> items) {
+
+            if (_choosingKey != null) {
+                await _choosingKey;
+
+                // Don't add files from Explorer to a standard transfer if key setup was canceled.
+                if (_secure == null) {
+                    return;
+                }
+            }
+
+            await ReadFilesAsync(() => Task.FromResult(items));
+        }
 
         private async Task ReadFilesAsync(Func<Task<IReadOnlyList<IStorageItem>>> getItems) {
 
@@ -154,13 +265,15 @@ namespace SnapCopy {
 
         private async Task AddSelectionAsync(IReadOnlyList<IStorageItem> items) {
 
-            var skipped = 0;
-            string reason = null;
+            if (_selection.Count == 0) {
+                RefreshSelection();
+            }
+
+            var reasons = new List<string>();
 
             foreach (var item in items) {
                 if (!(item is StorageFile file)) {
-                    skipped++;
-                    reason = reason ?? "Choose individual files or a ZIP archive instead of a folder.";
+                    reasons.Add("Choose individual files or a ZIP archive instead of a folder.");
 
                     continue;
                 }
@@ -173,16 +286,24 @@ namespace SnapCopy {
                     }
 
                     var info = await file.GetBasicPropertiesAsync();
+                    var reasonToSkip = TransferSettings.Rejection(name, info.Size, _secure != null, TransferSettings.Current);
+
+                    if (reasonToSkip != null) {
+                        reasons.Add($"{name} · {reasonToSkip}");
+
+                        continue;
+                    }
+
                     _selection.TryAdd(new SelectedFile(file, name, info.Size, info.DateModified));
 
                 } catch (Exception) {
 
-                    skipped++;
-                    reason = reason ?? $"Couldn’t read “{file.Name}”. Check that it’s available and try again.";
+                    reasons.Add($"Couldn’t read “{file.Name}”. Check that it’s available and try again.");
                 }
             }
 
-            ShowNotice(skipped > 1 ? $"{skipped} items skipped. {reason}" : reason);
+            var details = string.Join("\n", reasons);
+            ShowNotice(reasons.Count > 1 ? $"{reasons.Count} items skipped. {details}" : details);
         }
 
         private void OnRemoveClicked(object sender, RoutedEventArgs args) {
@@ -200,28 +321,30 @@ namespace SnapCopy {
 
             HideFilePreview();
             var count = _selection.Count;
+            var reading = _pendingAdds > 0;
 
-            Summary.Text = count == 0
-                ? "No files selected."
-                : $"{count} {(count == 1 ? "file" : "files")} · {SelectedFile.FormatSize(_selection.TotalBytes)}";
+            Summary.Text = count > 0
+                ? $"{count} {(count == 1 ? "file" : "files")} · {SelectedFile.FormatSize(_selection.TotalBytes)}"
+                : reading ? "Reading files…" : "No files selected.";
 
-            var empty = count == 0 && _operation == null;
+            var empty = count == 0 && _operation == null && !reading;
 
             EmptyState.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
-            Summary.Visibility = Actions.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
-            Files.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            ReviewModeButton.Visibility = Summary.Visibility = Actions.Visibility = Files.Visibility =
+                empty ? Visibility.Collapsed : Visibility.Visible;
             UpdateControls();
         }
 
         private void UpdateControls() {
 
-            var editable = _pendingAdds == 0 && !_submitting;
+            var editable = _pendingAdds == 0 && !_submitting && _choosingKey == null;
 
             if (!editable) {
                 HideFilePreview();
             }
 
             ReadingProgress.Visibility = _pendingAdds > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ModeButton.IsEnabled = ReviewModeButton.IsEnabled = editable;
             Files.IsEnabled = ChooseButton.IsEnabled = AddButton.IsEnabled = editable;
             PrivacyButton.IsEnabled = CancelButton.IsEnabled = !_submitting;
             UploadButton.IsEnabled = editable && _selection.Count > 0;
@@ -270,10 +393,25 @@ namespace SnapCopy {
             try {
 
                 UpdateControls();
-                var files = _selection.Snapshot();
+                if (await UploadPrivacy.EnsureConsentAsync(_secure != null)) {
+                    var files = _selection.Snapshot();
+                    var secure = _secure;
+                    _secure = null;
+                    try {
 
-                if (await UploadPrivacy.EnsureConsentAsync()) {
-                    await App.ShowTransferAsync(_operation, files);
+                        await App.ShowTransferAsync(_operation, files, secure);
+
+                    } catch {
+
+                        // Keep the selected mode if activation failed before handing over the window.
+                        if (Window.Current?.Content == this) {
+                            _secure = secure;
+                        } else {
+                            secure?.Dispose();
+                        }
+
+                        throw;
+                    }
                 }
 
             } finally {

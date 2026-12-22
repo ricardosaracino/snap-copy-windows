@@ -1,6 +1,6 @@
 # Microsoft Store release
 
-Use the existing [Snap Copy product](https://apps.microsoft.com/detail/9N5R51NHG5RN) in [Partner Center](https://partner.microsoft.com/dashboard). Snap Copy is a UWP app for Windows 10 build 17763 or later and Windows 11 on x64. The current source version is `1.2.4.0`.
+Use the existing [Snap Copy product](https://apps.microsoft.com/detail/9N5R51NHG5RN) in [Partner Center](https://partner.microsoft.com/dashboard). Snap Copy is a UWP app for Windows 10 build 17763 or later and Windows 11 on x64. The current source version is `2.0.0.0`.
 
 | Identity                | Purpose                                                                   |
 | ----------------------- | ------------------------------------------------------------------------- |
@@ -47,21 +47,21 @@ if ($LASTEXITCODE) { throw 'Store build failed' }
 
 Review the [five screenshots, app tile and hero](LISTING.md#listing-assets) under `docs/store/` before regenerating a release. Replace outdated files in place. Keep the numbered order and dimensions. Use [sample photos](../../tests/fixtures/photos/README.md) and simulated progress. Check the file count, thumbnail preview, progress and result against the app. Decode the QR code offline and confirm it matches the displayed `snapcopy.example` link. Keep personal data and real transfer URLs out of the images.
 
-Follow the [Store image guidance](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images). The [README overview](../snap-copy-windows.png), [social banner](../snap-copy-social-1200x630.png) and [square graphic](../snap-copy-square-1080x1080.png) stay outside the Store listing and the installable package. Keep Windows icons in [Assets](../../Assets/README.md).
+Follow the [Store image guidance](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images). When the interface changes, refresh the [README overview](../snap-copy-windows.png) alongside the screenshots. Keep the [GitHub previews, social graphics and alternate Store icons](../README.md) outside the listing and installable package. Check that the [package logos](../../Assets/README.md) match the active Store tile.
 
 Review the [Windows privacy notes](../../PRIVACY.md), [upload notice](../../UploadPrivacy.cs), Store description and Partner Center answers against the [public policy](https://snapcopy.cc/privacy-policy) and [Store privacy requirements](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies#105-personal-information). Confirm the policy opens without signing in and reflects actual hosting, file access, retention, deletion and support practices. Check the direct policy URL in `AppSettings.json` and the Store configuration. If disclosure or data use changes materially, increase `ConsentVersion` and test an upgrade with an earlier approval.
 
 ## Submission files
 
-The [package checks](../../Packaging/Tool/Package.cs) verify the identity, architecture, .NET Native and Visual C++ requirements, Start entry, activation contracts, Explorer command, permissions, assets, licenses, privacy URL and SHA-256 block maps. The companion MSIX also requires matching x64 or neutral dependencies. Keep the .NET Native dependency checks when upgrading the UWP metapackage.
+The [package checks](../../Packaging/Tool/Package.cs) verify the identity, architecture, .NET Native and Visual C++ requirements, Start entry, activation contracts, single Explorer command, permissions, assets, licenses, privacy URL and SHA-256 block maps. The companion MSIX also requires matching x64 or neutral dependencies. Keep the .NET Native dependency checks when upgrading the UWP metapackage.
 
 Find the submission in `bin\Store\Submission`. Preview builds produce the same layout under `bin\Store\Preview` with a separate identity.
 
 | File                                          | Purpose                                                                |
 | --------------------------------------------- | ---------------------------------------------------------------------- |
-| `SnapCopy.Package_1.2.4.0_x64.msixupload`     | Partner Center **Packages** archive with the MSIX and matching symbols |
+| `SnapCopy.Package_2.0.0.0_x64.msixupload`     | Partner Center **Packages** archive with the MSIX and matching symbols |
 | `*.msixupload.sha256`                         | Local archive integrity check                                          |
-| `SnapCopy.Package_1.2.4.0_x64_Test\`          | Local certification MSIX, dependencies and deployment tools            |
+| `SnapCopy.Package_2.0.0.0_x64_Test\`          | Local certification MSIX, dependencies and deployment tools            |
 | `Listing\01-*.png` through `Listing\05-*.png` | Five 1920 × 1080 desktop screenshots                                   |
 | `Listing\AppTile.png`                         | Transparent 300 × 300 tile                                             |
 | `Listing\snap-copy-super-hero-3840x2160.png`  | 3840 × 2160 hero image                                                 |
@@ -137,6 +137,8 @@ Snap Copy registers an x64 IExplorerCommand DLL through packaged COM. Windows ho
 
 ## Notes for certification
 
-Launch Snap Copy from Start. No sign-in is required. Drag one small sample file into the window. Right-click another file with a different name in File Explorer and choose Share with Snap Copy. Remove one file, add it back with Choose files and select Upload. On first use, cancel the notice and verify that the selection remains. Select Upload again, accept the notice and keep the window open. Scan the QR code or open the copied link and check that both files are available. Select Done to close the window.
+Launch Snap Copy from Start. No sign-in is required. Drag one small sample file into the window. Right-click another file with a different name in File Explorer and choose Share with Snap Copy. Remove one file, add it back with Choose files and select Standard Share. On first use, cancel the notice and verify that the selection remains. Select Standard Share again, accept the notice and keep the window open. Scan the QR code or open the copied link and check that both files are available. Select Done to close the window.
 
-Repeat through Share → Snap Copy in File Explorer. This opens a separate preview. Verify removal before upload and close the result with Done. To show the notice again, select Privacy & sharing → Ask before uploading again on the selection screen.
+Right-click a sample file and verify that Share with Snap Copy appears as a single command. Select it, choose Secure Copy and cancel. Verify the file remains selected for Standard Share. Choose Secure Copy again, generate a passphrase, copy it with Ctrl+C and paste it into Confirm key. Save the test key separately. Select Continue and then Secure Share. Open the secure link in the web app and unlock with the separate key. Verify the filename, original and preview, then select Done. During a separate sample upload, select Cancel Upload. Verify that Continue resumes the remaining files. Select Cancel Upload again and confirm that Close exits Snap Copy.
+
+Repeat through Share → Snap Copy in File Explorer. This opens a separate preview. Verify removal before upload and close the result with Done. Select Private by design on the selection screen and verify that Privacy & sharing opens. Check that Read the privacy policy opens https://snapcopy.cc/privacy-policy and that Close leaves approval unchanged. Select the Ask before uploading again link. Reopen the dialog to verify the link is gone, then start a transfer and confirm the notice appears again.

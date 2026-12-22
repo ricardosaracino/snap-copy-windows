@@ -46,9 +46,12 @@ namespace SnapCopy {
         private readonly ObservableCollection<SelectedFile<T>> _files = new ObservableCollection<SelectedFile<T>>();
         private readonly HashSet<string> _names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        // Keep the byte count exact even after removing a very large file.
+        private decimal _totalBytes;
+
         internal IReadOnlyList<SelectedFile<T>> Files => _files;
         internal int Count => _files.Count;
-        internal double TotalBytes => _files.Sum(file => (double)file.Size);
+        internal double TotalBytes => (double)_totalBytes;
 
         internal bool ContainsName(string name) => _names.Contains(name);
 
@@ -58,13 +61,24 @@ namespace SnapCopy {
                 return false;
             }
 
-            // Keep equal timestamps in selection order without replacing the list under the user.
+            // Append ordered batches directly. Otherwise insert after all equal timestamps.
             var index = _files.Count;
 
-            while (index > 0 && _files[index - 1].DateModified > file.DateModified) {
-                index--;
+            if (index > 0 && _files[index - 1].DateModified > file.DateModified) {
+                var low = 0;
+
+                while (low < index) {
+                    var middle = low + (index - low) / 2;
+
+                    if (_files[middle].DateModified <= file.DateModified) {
+                        low = middle + 1;
+                    } else {
+                        index = middle;
+                    }
+                }
             }
 
+            _totalBytes += file.Size;
             _files.Insert(index, file);
 
             return true;
@@ -72,9 +86,15 @@ namespace SnapCopy {
 
         internal void Remove(SelectedFile<T> file) {
 
-            if (_files.Remove(file)) {
-                _names.Remove(file.Name);
+            var index = _files.IndexOf(file);
+
+            if (index < 0) {
+                return;
             }
+
+            _totalBytes -= file.Size;
+            _names.Remove(file.Name);
+            _files.RemoveAt(index);
         }
 
         internal IReadOnlyList<SelectedFile<T>> Snapshot() => _files.ToArray();

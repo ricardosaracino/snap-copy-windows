@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../SecureTransfer.cs" Link="SecureTransfer.cs" />
+    <Compile Include="../../SecureUpload.cs" Link="SecureUpload.cs" />
+    <Compile Include="../../TransferProgress.cs" Link="TransferProgress.cs" />
+    <Compile Include="../../TransferSettings.cs" Link="TransferSettings.cs" />
+    <Compile Include="../../TransferApi.cs" Link="TransferApi.cs" />
+    <Compile Include="../../UploadQueue.cs" Link="UploadQueue.cs" />
+    <Compile Include="../../UploadRetry.cs" Link="UploadRetry.cs" />
+    <Content Include="../../Assets/Splash.png" Link="Splash.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../Assets/English.txt" Link="English.txt" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="libsodium" Version="1.0.22" />
+    <PackageReference Include="Imazen.WebP.NativeRuntime.win-x64" Version="1.6.1" />
+  </ItemGroup>
+</Project>

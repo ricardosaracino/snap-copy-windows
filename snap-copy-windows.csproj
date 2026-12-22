@@ -22,6 +22,9 @@
     <SnapCopyAppManifest Condition="'$(SnapCopyAppManifest)' == ''">$(MSBuildProjectDirectory)\Package.appxmanifest</SnapCopyAppManifest>
     <SnapCopyAppSettings Condition="'$(SnapCopyAppSettings)' == ''">$(MSBuildProjectDirectory)\AppSettings.json</SnapCopyAppSettings>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug' and '$(SnapCopyLocalServer)' == 'true'">
+    <DefineConstants>$(DefineConstants);SNAPCOPY_LOCAL_SERVER</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <Optimize>true</Optimize>
     <DebugType>pdbonly</DebugType>
@@ -32,6 +35,7 @@
     <Compile Include="App.xaml.cs">
       <DependentUpon>App.xaml</DependentUpon>
     </Compile>
+    <Compile Include="ButtonCursor.cs" />
     <Page Include="PreviewView.xaml" />
     <Compile Include="PreviewView.xaml.cs">
       <DependentUpon>PreviewView.xaml</DependentUpon>
@@ -42,6 +46,16 @@
     <Compile Include="ShareView.xaml.cs">
       <DependentUpon>ShareView.xaml</DependentUpon>
     </Compile>
+    <Page Include="SecureKeyView.xaml" />
+    <Compile Include="SecureKeyView.xaml.cs">
+      <DependentUpon>SecureKeyView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="SecureTransfer.cs" />
+    <Compile Include="SecureUpload.cs" />
+    <Compile Include="Transfer.cs" />
+    <Compile Include="TransferApi.cs" />
+    <Compile Include="TransferSettings.cs" />
+    <Compile Include="UploadQueue.cs" />
     <Compile Include="UploadRetry.cs" />
     <Compile Include="TransferProgress.cs" />
     <Compile Include="ActivationError.cs" />
@@ -57,6 +71,8 @@
     <None Include="Assets\SnapCopyExplorer.png" />
     <None Include="Assets\SnapCopyExplorer.svg" />
     <Content Include="Assets\LICENSE.txt" />
+    <Content Include="Assets\English.txt" />
+    <Content Include="Assets\Fonts\OpenSans-Regular.ttf;Assets\Fonts\OpenSans-SemiBold.ttf;Assets\Fonts\OpenSans-Bold.ttf" />
     <Content Include="LICENSE" />
     <Content Include="Licenses\*.txt" />
     <Content Include="Properties\Default.rd.xml" />
@@ -65,6 +81,10 @@
     </Content>
     <!-- 6.2.15 requires newer .NET Native 2.3 runtimes than the ones it supplies. -->
     <PackageReference Include="Microsoft.NETCore.UniversalWindowsPlatform" Version="6.2.14" />
+    <!-- The x64 sodium and WebP binaries import vcruntime140.dll. -->
+    <SDKReference Include="Microsoft.VCLibs.Desktop, Version=14.0" />
+    <PackageReference Include="libsodium" Version="1.0.22" />
+    <PackageReference Include="Imazen.WebP.NativeRuntime.win-x64" Version="1.6.1" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
   </ItemGroup>
   <Import Project="$(MSBuildExtensionsPath32)\Microsoft\WindowsXaml\v$(VisualStudioVersion)\Microsoft.Windows.UI.Xaml.CSharp.targets" />

@@ -4,72 +4,166 @@ using Windows.Data.Json;
 using Windows.Storage;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Documents;
+using Windows.UI.Xaml.Media;
 
 namespace SnapCopy {
     internal static class UploadPrivacy {
 
         // Increase this when the upload disclosure or data use materially changes.
-        private const int ConsentVersion = 2;
+        private const int ConsentVersion = 3;
+        private const string ProductionDestination = "The Microsoft Store app sends selected files to snapcopy.cc over HTTPS.";
+#if SNAPCOPY_LOCAL_SERVER
+        private const string ConsentSetting = "LocalUploadConsentVersion";
+        private const string UploadDestination = "Uploads go to " + TransferApi.Api + " on this PC over HTTP. " +
+            "Download links and QR codes work only on this PC.";
+#else
         private const string ConsentSetting = "UploadConsentVersion";
+        private const string UploadDestination = ProductionDestination;
+#endif
 
         private const string Disclosure =
-            "Snap Copy sends the selected files, their names, sizes and a sharing ID to snapcopy.cc over HTTPS. " +
-            "The service can read the files and creates previews for supported images. " +
-            "Anyone with the link or QR code can see the names and previews and download the files.\n\n" +
-            "Cleanup is scheduled after about an hour. Timing can vary. " +
-            "Closing this window does not delete uploads. Keep your own copies.";
+            "With Standard Copy, the service and anyone with the link or QR code can read files, names and previews.\n\n" +
+            "With Secure Copy, this device encrypts files, names and previews first. The service sees sizes and " +
+            "encryption details. Recipients also need your key. Send it separately. Snap Copy can’t recover it.\n\n" +
+            "Each file expires separately. Closing this window doesn’t delete uploads. Keep your originals.";
 
-        internal static async Task<bool> EnsureConsentAsync() {
+        private static bool HasSavedApproval =>
+            ApplicationData.Current.LocalSettings.Values.TryGetValue(ConsentSetting, out var version) &&
+            version is int accepted && accepted == ConsentVersion;
 
-            var settings = ApplicationData.Current.LocalSettings.Values;
+        internal static async Task<bool> EnsureConsentAsync(bool secure) {
 
-            if (settings.TryGetValue(ConsentSetting, out var version) && version is int accepted &&
-                accepted == ConsentVersion) {
+            if (HasSavedApproval) {
                 return true;
             }
 
-            var dialog = new ContentDialog {
-                Title = "Upload to Snap Copy?",
-                Content = await CreateContentAsync(),
-                PrimaryButtonText = "Upload",
-                CloseButtonText = "Cancel",
-                DefaultButton = ContentDialogButton.Close
-            };
+            // UWP places the primary slot on the left. Only the right-hand Upload button grants consent.
+            var title = secure ? "Upload with Secure Copy?" : "Upload with Standard Copy?";
+            var content = await CreateContentAsync(UploadDestination, new Run {
+                Text = "Select Private by design to review this notice or reset your approval."
+            });
+            var dialog = CreateConfirmationDialog(title, content, "Cancel", "Upload");
 
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary) {
+            if (await dialog.ShowAsync() != ContentDialogResult.Secondary) {
                 return false;
             }
 
-            settings[ConsentSetting] = ConsentVersion;
+            ApplicationData.Current.LocalSettings.Values[ConsentSetting] = ConsentVersion;
 
             return true;
         }
 
         internal static async Task ShowSettingsAsync() {
 
+            var reset = new Hyperlink { Inlines = { new Run { Text = "Ask before uploading again" } } };
+            var action = HasSavedApproval ? (Inline)reset :
+                new Run { Text = "You’ll see this notice before your next upload." };
             var dialog = new ContentDialog {
                 Title = "Privacy & sharing",
-                Content = await CreateContentAsync(),
-                PrimaryButtonText = "Ask before uploading again",
+                Content = await CreateContentAsync(ProductionDestination, action),
                 CloseButtonText = "Close",
-                DefaultButton = ContentDialogButton.Close
+                CloseButtonStyle = (Style)Application.Current.Resources["PrimaryButton"],
+                // UWP replaces the default button's custom style with its own accent style.
+                DefaultButton = ContentDialogButton.None
             };
 
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary) {
+            reset.Click += ResetApproval;
+
+            try {
+                await dialog.ShowAsync();
+            } finally {
+                reset.Click -= ResetApproval;
+            }
+
+            return;
+
+            void ResetApproval(Hyperlink sender, HyperlinkClickEventArgs args) {
+
                 ApplicationData.Current.LocalSettings.Values.Remove(ConsentSetting);
+                dialog.Hide();
             }
         }
 
-        private static async Task<StackPanel> CreateContentAsync() {
+        internal static async Task<bool> AskToContinueAsync(int uploaded, int total) {
+
+            var status = uploaded == 0 ? "No files have finished uploading yet." :
+                $"{uploaded} of {total} {(total == 1 ? "file" : "files")} uploaded.";
+            var panel = CreatePanel();
+            panel.Children.Add(new TextBlock {
+                Text = status + " Files already uploaded stay on the server until they expire.\n\n" +
+                    "Select Close to exit Snap Copy or Continue to finish the upload.",
+                TextWrapping = TextWrapping.Wrap
+            });
+
+            var dialog = CreateConfirmationDialog("Cancel upload?", panel, "Close", "Continue");
+
+            return await dialog.ShowAsync() != ContentDialogResult.Primary;
+        }
+
+        private static ContentDialog CreateConfirmationDialog(string title, StackPanel content,
+            string leftButton, string rightButton) {
+
+            return new ContentDialog {
+                Title = title,
+                Content = content,
+                PrimaryButtonText = leftButton,
+                PrimaryButtonStyle = (Style)Application.Current.Resources["ShareButton"],
+                SecondaryButtonText = rightButton,
+                SecondaryButtonStyle = (Style)Application.Current.Resources["PrimaryButton"],
+                DefaultButton = ContentDialogButton.None
+            };
+        }
+
+        private static StackPanel CreatePanel() {
 
             var panel = new StackPanel { Spacing = 12 };
+            panel.Loaded += OnContentLoaded;
 
-            panel.Children.Add(new TextBlock { Text = Disclosure, TextWrapping = TextWrapping.Wrap });
+            return panel;
+        }
+
+        private static void OnContentLoaded(object sender, RoutedEventArgs args) {
+
+            if (!(VisualTreeHelper.GetParent((StackPanel)sender) is FrameworkElement presenter) ||
+                !(presenter.FindName("CommandSpace") is Grid buttons)) {
+                return;
+            }
+
+            // The CloseVisible state pins Close to the right half. Give it one column and balance its inset.
+            if (presenter.FindName("CloseButton") is Button close && close.Visibility == Visibility.Visible) {
+                buttons.ColumnDefinitions.Clear();
+                buttons.Padding = new Thickness(close.Margin.Right, 0, close.Margin.Left, 0);
+
+                return;
+            }
+
+            // The UWP dialog template already leaves 2 px on each side of the button gap.
+            buttons.ColumnSpacing = 12 - 2 - 2;
+        }
+
+        private static async Task<StackPanel> CreateContentAsync(string destination, Inline action) {
+
+            var panel = CreatePanel();
+
+            var settingsNow = TransferSettings.Current;
+            var retention = settingsNow == null ? "" :
+                $" Files normally stay available for {settingsNow.UploadRetentionMinutes:N0} minutes.";
+
             panel.Children.Add(new TextBlock {
-                Text =
-                    "Select Upload to start each transfer. Snap Copy remembers your approval of this " +
-                    "notice on this device. You can ask to see it again in Privacy & sharing.",
+                Text = $"Snap Copy checks public limits on startup. {destination}\n\n" + Disclosure + retention,
                 TextWrapping = TextWrapping.Wrap
+            });
+
+            panel.Children.Add(new TextBlock {
+                TextWrapping = TextWrapping.Wrap,
+                Inlines = {
+                    new Run {
+                        Text = "Choose Standard Share or Secure Share to start each transfer. " +
+                            "Snap Copy remembers your approval on this device. "
+                    },
+                    action
+                }
             });
 
             var file = await StorageFile.GetFileFromApplicationUriAsync(new Uri("ms-appx:///AppSettings.json"));

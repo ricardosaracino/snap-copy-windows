@@ -62,7 +62,7 @@ internal sealed record PackageConfig(string PackageName, string Publisher, strin
 
         if (!System.Version.TryParse(version, out var v) || v.Revision != 0 || v.ToString() != version ||
             v.Major is < 1 or > 65535 || v.Minor > 65535 || v.Build > 65535) {
-            throw new InvalidDataException("Use a four-part version with a zero final component, such as 1.2.4.0.");
+            throw new InvalidDataException("Use a four-part version with a zero final component, such as 2.0.0.0.");
         }
     }
 

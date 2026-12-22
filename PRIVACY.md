@@ -1,23 +1,60 @@
-# Snap Copy for Windows and your privacy
+# Snap Copy for Windows privacy policy
 
-The [Snap Copy privacy policy](https://snapcopy.cc/privacy-policy) describes the online service, support requests and service providers. This page explains what happens when you share files from Windows.
+Last updated December 22, 2026
+
+This policy covers Snap Copy for Windows 2.0 from the Microsoft Store and its connection to [snapcopy.cc](https://snapcopy.cc). You can share files without an account. The Windows app includes no advertising or analytics SDKs.
+
+**Selecting files keeps them on your PC until you choose to share.** Standard Copy lets anyone with the link read the files. Secure Copy also requires a key that you share separately.
 
 ## Before you upload
 
-Windows gives Snap Copy access to the files you choose in the app, File Explorer or Windows Share. The Explorer command checks whether the selection contains files. The app reads names, sizes, modification times and thumbnails to show your selection. Removing an item from the preview leaves the original on disk.
+On startup, Snap Copy connects to `snapcopy.cc` over HTTPS to check upload limits and how long files stay available. The service and its network providers can see your IP address. This request includes no files, filenames or encryption key.
 
-Every transfer waits for **Upload**. The first time you share, review the upload notice. **Cancel** returns to the selection without sending files. The app remembers your approval in its local settings and asks again if the notice changes. Choose **Privacy & sharing → Ask before uploading again** to reset this choice for future transfers.
+Snap Copy accesses the files you select in the app, drop into the window or share through File Explorer or Windows Share. The Explorer menu checks only file attributes. The app reads names, sizes, modification times and thumbnails to sort and preview your selection. Removing a file from the list leaves the original on your PC.
+
+You choose **Standard Share** or **Secure Share** for each transfer. The first time, the app shows an upload notice. Select **Upload** to proceed or **Cancel** to return to your selection without sending files. Once you approve the notice, choosing a share button starts the next transfer without a second prompt.
+
+## How to reset upload approval
+
+Snap Copy saves the version of the notice you approved in local settings on this device. This approval covers both modes. The app asks again if the notice version changes.
+
+1. Select **Private by design** at the bottom left of the start or review screen.
+2. In **Privacy & sharing**, select **Ask before uploading again**. Snap Copy clears your saved approval and closes the dialog. If the link is absent, the app will already ask before the next upload.
+
+Selecting **Close** keeps your current setting. Resetting approval leaves existing uploads in place. See [both screens in the Windows guide](https://github.com/ricardosaracino/snap-copy-windows#privacy-and-upload-approval).
 
 ## Who can access shared files
 
-Snap Copy sends the selected files, names, sizes and a new sharing identifier to `snapcopy.cc` over HTTPS. A failed transfer can send a file a second time. The service can read the files and generates previews for supported images. Transfers do not use end-to-end encryption.
+The app sends files to `snapcopy.cc` over HTTPS for temporary storage and delivery. In both modes, the service sees a new transfer identifier, upload times, the number of files and the size of each upload.
 
-The app creates the QR code locally. **Copy link** puts the download address on your Windows clipboard. Anyone with the link or QR code can view filenames, see available previews and download the files while they are available. Share links and screenshots only with intended recipients.
+| Sharing mode                | What the service receives                                                                                                                                  | Access with the link or QR code                                                          |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **Standard Copy** (default) | Original files and filenames. The service can read them and generate image previews.                                                                       | Anyone with the link can see filenames and previews and download the files.              |
+| **Secure Copy**             | Your PC encrypts files, filenames and supported image previews before upload. The service also receives encryption settings and an encrypted transfer key. | Anyone with the link can download encrypted data. Reading it requires your separate key. |
+
+Both modes preserve information inside files, such as photo locations or document authors. Recipients can read that information when they open the file.
+
+Snap Copy generates the QR code on your PC. Scanning it opens the same address as **Copy link**. Neither contains your Secure Copy key or the sender token the app holds in memory to authorize uploads. Treat the QR code like the link, including when sharing a screenshot.
+
+## Your key and clipboard
+
+Enter a strong, unique key or use **Generate passphrase** to choose six random words from a list bundled with the app. Generation happens on your PC. The app clears both key fields when you leave the key screen and does not send the key you enter or generate to the service. Save it securely and share it separately from the download link. Snap Copy cannot recover it.
+
+While the key screen is open, Snap Copy asks Windows to block capture of its window, including generated passphrases and revealed keys. Some capture tools may ignore this setting. The app restores the previous capture setting when you return to your files.
+
+- When a key is visible, **Copy key**, **Ctrl+C** and **Ctrl+Insert** copy the entire key. Snap Copy asks Windows to exclude it from clipboard history and sync. Leaving the key screen does not clear the clipboard. Other apps can still read its current contents.
+- **Copy link** replaces the clipboard contents, so save your key first. Your usual Windows clipboard history and sync settings apply to the link.
 
 ## How long files stay available
 
-The service schedules files and previews for cleanup after about an hour. Timing varies and files can disappear sooner. Keep your originals. Closing Snap Copy or resetting your approval leaves existing uploads on the server. The Windows app has no remote delete button. Cleanup cannot recall copies that recipients have saved.
+Each file expires separately, normally one hour after upload. The upload notice shows the current retention period when available. Files may become unavailable sooner, and server cleanup can take longer. Keep your originals.
+
+**Cancel Upload** pauses the transfer. **Continue** resumes with the first unconfirmed file. A retry can send a file again. **Close** exits the app. Files may already be on the server even if you never saw a link.
+
+You cannot delete uploads through the Windows app. Selecting **Done**, closing the app or resetting approval does not remove files the server already received. Expiration cannot remove copies that recipients already saved.
+
+Secure Copy writes one encrypted file at a time to temporary storage on your PC. The app tries to remove each copy after use. Interruptions or cleanup failures can leave encrypted copies behind.
 
 ## Contact
 
-No account is required. The Windows client includes no advertising or analytics SDKs. Send privacy questions to [support@snapcopy.cc](mailto:support@snapcopy.cc). Keep private links and file contents out of public issues.
+The [Snap Copy service privacy policy](https://snapcopy.cc/privacy-policy) covers service providers, browser data and support messages. For privacy questions or requests, email [support@snapcopy.cc](mailto:support@snapcopy.cc). Keep private links, keys and file contents out of public issues.

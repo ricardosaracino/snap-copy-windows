@@ -40,9 +40,12 @@ internal static class Package {
         Require(packages.Length == 1, "Expected one x64 MSIX in the upload archive.");
 
         string symbols = ChangeExtension(packages[0].FullName, ".appxsym");
-        Require(upload.Entries.Count == 2 && upload.GetEntry(symbols) is { Length: > 0 }, "Expected a matching symbols archive.");
 
-        using var pdbs = new ZipArchive(Entry(upload, symbols).Open(), ZipArchiveMode.Read);
+        if (upload.Entries.Count != 2 || upload.GetEntry(symbols) is not { Length: > 0 } entry) {
+            throw new InvalidDataException("Expected a matching symbols archive.");
+        }
+
+        using var pdbs = new ZipArchive(entry.Open(), ZipArchiveMode.Read);
         Entry(pdbs, "SnapCopy.pdb");
 
         return new ZipArchive(packages[0].Open(), ZipArchiveMode.Read);
@@ -88,7 +91,7 @@ internal static class Package {
                 n.Contains("Microsoft.NET.CoreFramework")) &&
             names.Count(n => n.StartsWith("Microsoft.NET.Native.Framework.")) == 1 &&
             names.Count(n => n.StartsWith("Microsoft.NET.Native.Runtime.")) == 1 &&
-            names.Contains("Microsoft.VCLibs.140.00"),
+            names.Contains("Microsoft.VCLibs.140.00") && names.Contains("Microsoft.VCLibs.140.00.UWPDesktop"),
             "Expected Release .NET Native and Visual C++ dependencies.");
 
         if (dependencies != null) {
@@ -116,13 +119,8 @@ internal static class Package {
         Require((string?)capabilities.Element(Restricted + "Capability")?.Attribute("Name") == "runFullTrust" &&
             capabilities.Elements().Count() == 2, "Expected only the two reviewed capabilities.");
 
-        var verb = app.Descendants(Desktop + "ItemType").Where(e => (string?)e.Attribute("Type") == "*")
-            .Elements(Desktop + "Verb").Single(e => (string?)e.Attribute("Id") == "ShareWithSnapCopy");
-        var server = app.Descendants(Com + "Class").Single();
-        Require(verb.Attribute("Clsid") is { } clsid && clsid.Value == (string?)server.Attribute("Id"),
-            "Explorer menu and COM class identifiers differ.");
-
-        using var dll = Entry(zip, (string)server.Attribute("Path")!).Open();
+        VerifyExplorer(app);
+        using var dll = Entry(zip, @"ShellExtension\SnapCopy.ShellExtension.dll").Open();
         using var bytes = new MemoryStream();
         dll.CopyTo(bytes);
         string native = Encoding.Unicode.GetString(bytes.GetBuffer(), 0, (int)bytes.Length);
@@ -140,6 +138,10 @@ internal static class Package {
 
         foreach (string name in new[] {
             "Assets/Splash.png", "LICENSE", "Assets/LICENSE.txt",
+            "Assets/English.txt", "libsodium.dll", "libwebp.dll", "libsharpyuv.dll",
+            "Assets/Fonts/OpenSans-Regular.ttf", "Assets/Fonts/OpenSans-SemiBold.ttf",
+            "Assets/Fonts/OpenSans-Bold.ttf", "Licenses/OpenSans.txt",
+            "Licenses/libsodium.txt", "Licenses/WebP.txt", "Licenses/Bip39.txt",
             "Licenses/QRCoder.txt", "Licenses/DotNet.txt", "Licenses/DotNet-ThirdParty.txt"
         }) {
             Entry(zip, name);
@@ -151,6 +153,20 @@ internal static class Package {
 
         VerifyBlocks(zip);
         Console.WriteLine($"Verified {GetFileName(path)}");
+    }
+
+    internal static void VerifyExplorer(XElement app) {
+
+        const string commandId = "f671511c-2c34-4ef6-bafe-de89cff5cb09";
+        var verbs = app.Descendants(Desktop + "Verb").ToArray();
+        var servers = app.Descendants(Com + "Class").ToArray();
+
+        Require(verbs.Length == 1 && servers.Length == 1, "Expected exactly one Explorer command.");
+        Require(verbs[0].Parent?.Name == Desktop + "ItemType" && (string?)verbs[0].Parent?.Attribute("Type") == "*" &&
+            (string?)verbs[0].Attribute("Id") == "ShareWithSnapCopy" && (string?)verbs[0].Attribute("Clsid") == commandId &&
+            (string?)servers[0].Attribute("Id") == commandId &&
+            (string?)servers[0].Attribute("Path") == @"ShellExtension\SnapCopy.ShellExtension.dll" &&
+            (string?)servers[0].Attribute("ThreadingModel") == "STA", "Invalid Share with Snap Copy command.");
     }
 
     private static void VerifyBlocks(ZipArchive zip) {
