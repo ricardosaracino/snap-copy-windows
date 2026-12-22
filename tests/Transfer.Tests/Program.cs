@@ -1,0 +1,387 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using SnapCopy;
+using Windows.Foundation;
+using Windows.Storage;
+using Windows.Web.Http;
+using Windows.Web.Http.Filters;
+
+await CheckUploadQueueAsync();
+
+int attempts = 0;
+try
+{
+    await UploadRetry.RunAsync(_ =>
+    {
+        attempts++;
+        throw new OperationCanceledException();
+    });
+    throw new Exception("Cancellation should reach the caller.");
+}
+catch (OperationCanceledException)
+{
+    Check(attempts == 1, "Canceled uploads bypass automatic retries.");
+}
+
+var progressEvents = new List<int>();
+var batch = new TransferProgress(2, 1000, progressEvents.Add);
+batch.ResetAttempt();
+batch.Reject(900);
+batch.Confirm(100);
+Check(batch.Uploaded == 1 && progressEvents.SequenceEqual(new[] { 0, 100 }),
+    "A rejected file leaves the progress total without counting as a success.");
+
+using var environment = new TestFilter();
+using var environmentClient = new HttpClient(environment);
+environment.Reply = (method, route, auth, body) =>
+{
+    Check(method == "GET" && route == "/environment" && !auth && body == "", "Fetch public limits without credentials.");
+    return (200, """{"maxFileBytes":100000000,"maxFilesPerTransfer":1000,"maxTransferBytes":1073741824,"uploadRetentionMinutes":60}""");
+};
+var settings = await TransferApi.GetEnvironmentAsync(environmentClient);
+Check(settings is { MaxFilesPerTransfer: 1000, UploadRetentionMinutes: 60 }, "Load public limits and retention.");
+environment.Reply = (_, _, _, _) =>
+    (200, """{"maxFileBytes":1,"maxFilesPerTransfer":0,"maxTransferBytes":2,"uploadRetentionMinutes":60}""");
+Check(await TransferApi.GetEnvironmentAsync(environmentClient) == null, "Ignore invalid environment values.");
+foreach (var (status, code, message) in new[]
+{
+    (400, "FILENAME_TOO_LONG", "too long"), (413, "FILE_TOO_LARGE", "100 MB"),
+    (413, "FILE_COUNT_EXCEEDED", "files"), (413, "TRANSFER_TOO_LARGE", "1 GiB"),
+    (413, "STORAGE_FULL", "storage"), (503, "UPLOAD_LIMIT_REACHED", "uploads"),
+    (503, "TRANSFER_LIMIT_REACHED", "transfers"), (400, "STORAGE_FULL", "Check the file")
+})
+{
+    Check(UploadError.Describe(status, code, settings).Contains(message), $"Use {code} only with its matching HTTP status {status}.");
+}
+Check(TransferSettings.Rejection("a", 100000000, true, settings) == null &&
+        TransferSettings.Rejection("a", 100000001, false, settings).Contains("100 MB"),
+    "Both modes respect the public file limit before encryption.");
+Check(TransferSettings.Rejection("a", 0, true, new TransferSettings(1, 1, 40, 1)) != null &&
+        TransferSettings.Rejection("a", 0, false, new TransferSettings(1, 1, 40, 1)) == null &&
+        TransferSettings.Rejection("a", ulong.MaxValue, true, null) == null,
+    "Allow for secure framing and tolerate an unavailable environment.");
+Check(TransferSettings.Rejection(new string('é', 75) + "a", 1, true, null) == null &&
+        TransferSettings.Rejection(new string('é', 76), 1, true, null) != null &&
+        TransferSettings.Rejection(new string('a', 191), 1, false, null) == null &&
+        TransferSettings.Rejection(new string('a', 192), 1, false, null) != null,
+    "Filename limits count UTF-8 bytes in each mode.");
+foreach (var (key, valid) in new[] { (" 123 ", false), ("abe\u0301", false), ("a🔑b", false),
+    ("a🔑bc", true), (new string('北', 342), false), (new string('a', 1024), true) })
+{
+    Check(SecureTransfer.KeysMatch(key, key) == valid, "Check normalized key length in Unicode code points and UTF-8 bytes.");
+}
+Check(SecureTransfer.KeysMatch("cafe\u0301", "café") && !SecureTransfer.KeysMatch("café", "café ") &&
+        !SecureTransfer.KeysMatch("abcd", "abcd\ud800") && !SecureTransfer.KeysMatch("abcd\ud800", "abcd"),
+    "Match canonically equivalent keys, preserve spaces and tolerate incomplete input in either field.");
+var wordFile = await StorageFile.GetFileFromPathAsync(Path.Combine(AppContext.BaseDirectory, "English.txt"));
+var words = (await FileIO.ReadLinesAsync(wordFile)).ToArray();
+var phrase = SecureTransfer.GeneratePassphrase(words).Split(' ');
+Check(words.Distinct().Count() == 2048 && phrase.Length == 6 && phrase.All(words.Contains),
+    "Generate six words from the shared English list.");
+
+var secret = Encoding.UTF8.GetBytes("fixture words for cafe\u0301".Normalize());
+var id = Guid.NewGuid();
+using var secure = new SecureTransfer(id, secret);
+using var manifest = JsonDocument.Parse(secure.Manifest);
+var json = manifest.RootElement;
+Check(secret.All(b => b == 0) && json.EnumerateObject().Count() == 5 &&
+        json.GetProperty("version").GetInt32() == 2 && json.GetProperty("salt").GetString().Length == 22 &&
+        json.GetProperty("nonce").GetString().Length == 32 && json.GetProperty("wrappedTransferKey").GetString().Length == 64 &&
+        json.GetProperty("kdf").GetProperty("algorithm").GetString() == "Argon2id",
+    "Create a v2 manifest and clear the secret.");
+var filename = secure.EncryptName("résumé 北.txt");
+Check(filename != secure.EncryptName("résumé 北.txt") && !filename.Contains("résumé") &&
+        secure.EncryptName(new string('a', 151)).Length == 255, "Randomize encrypted filename tokens.");
+foreach (int size in new[] { 0, 1, 1048575, 1048576, 1048577, 2097152 })
+{
+    using var input = new MemoryStream(new byte[size]);
+    using var output = new MemoryStream();
+    await secure.EncryptAsync(input, output, filename, false, CancellationToken.None);
+    Check((ulong)output.Length == SecureTransfer.EncryptedSize((ulong)size), $"Frame {size} bytes including a final record.");
+}
+
+var root = Directory.CreateTempSubdirectory("SnapCopy-Transfer-");
+try
+{
+    var path = Path.Combine(root.FullName, "résumé 北.txt");
+    await File.WriteAllTextAsync(path, "local fixture");
+    var file = await StorageFile.GetFileFromPathAsync(path);
+    var folder = await StorageFolder.GetFolderFromPathAsync(root.FullName);
+
+    foreach (bool encrypted in new[] { false, true })
+    {
+        using var filter = new TestFilter();
+        using var client = new HttpClient(filter);
+        var api = new TransferApi(id, encrypted, client);
+        var prefix = encrypted ? "/secure" : "";
+        Check(api.Link == $"https://snapcopy.cc{prefix}/download/{id:D}", "Share only the public web URL.");
+        filter.Reply = (method, route, auth, body) =>
+        {
+            Check(method == "PUT" && route == $"{prefix}/transfer/{id:D}" && !auth && body.Length == 0,
+                "Create with an empty body and no token.");
+            return (201, JsonSerializer.Serialize(new { writeToken = TestFilter.Token, expiresAt = TestFilter.Deadline }));
+        };
+        int publications = 0;
+        if (encrypted)
+        {
+            var create = filter.Reply;
+            filter.Reply = (method, route, auth, body) =>
+            {
+                if (!auth) return create(method, route, auth, body);
+                Check(method == "PUT" && route == $"/secure/manifest/{id:D}" && body == secure.Manifest,
+                    "Publish only the authenticated manifest.");
+                return ++publications == 1 ? (503, "") : (204, "");
+            };
+        }
+        var setup = await UploadRetry.RunAsync(_ => api.InitializeAsync(encrypted ? secure : null, CancellationToken.None),
+            shouldRetry: UploadError.CanRetry);
+        Check(setup == null && api.Ready && api.Deadline > api.Now && publications == (encrypted ? 2 : 0), "Accept a current grant and retry only the manifest.");
+        SecureUpload staged = null;
+        if (encrypted)
+        {
+            await AssertInvalid(() => api.UploadAsync(file, null, default, null), "Never fall back to plaintext for Secure Copy.");
+            staged = new SecureUpload();
+            await staged.PrepareAsync(secure, file, filename, folder, default);
+        }
+        var slug = encrypted ? filename : "cmVzdW1l";
+        filter.Reply = (method, route, auth, body) =>
+        {
+            Check(method == "POST" && route == $"{prefix}/upload/{id:D}" && auth &&
+                    body.Contains("file") && (!encrypted || (body.Contains(filename) && !body.Contains(file.Name) && !body.Contains("local fixture"))),
+                "Authenticate multipart uploads without disclosing secure names.");
+            return (200, JsonSerializer.Serialize(new { slug, filename = encrypted ? slug : file.Name }));
+        };
+        var receipt = await api.UploadAsync(file, staged, CancellationToken.None, new Progress<HttpProgress>());
+        Check(receipt == slug, "Read the file slug from the upload receipt.");
+        filter.Reply = (_, _, _, _) => (200, JsonSerializer.Serialize(new { filename = slug }));
+        await AssertInvalid(() => api.UploadAsync(file, staged, default, null), "Reject a receipt with no slug.");
+        if (encrypted)
+        {
+            filter.Reply = (_, _, _, _) => (200, """{"slug":"other","filename":"other"}""");
+            await AssertInvalid(() => api.UploadAsync(file, staged, default, null), "Reject a mismatched encrypted receipt.");
+            await staged.ClearAsync();
+            Check(Directory.GetFiles(root.FullName).Length == 1, "Remove staged ciphertext after upload.");
+
+            var image = await StorageFile.GetFileFromPathAsync(Path.Combine(AppContext.BaseDirectory, "Splash.png"));
+            var picture = new SecureUpload();
+            await picture.PrepareAsync(secure, image, secure.EncryptName(image.Name), folder, default);
+            Check(picture.Preview is { Length: > 41 } && !Encoding.ASCII.GetString(picture.Preview, 0, 4).Equals("RIFF"),
+                "Encode and encrypt a local WebP preview.");
+            filter.Reply = (method, route, auth, body) =>
+            {
+                Check(method == "POST" && route == $"/secure/upload/{id:D}" && auth &&
+                        body.Contains("thumbnail") && body.Contains(picture.Name) && !body.Contains(image.Name),
+                    "Send the encrypted preview with its matching file.");
+                return (200, JsonSerializer.Serialize(new { slug = picture.Name, filename = picture.Name }));
+            };
+            await api.UploadAsync(image, picture, default, null);
+            await picture.ClearAsync();
+            Check(picture.Preview == null && picture.File == null && Directory.GetFiles(root.FullName).Length == 1,
+                "Release the preview and remove its temporary file.");
+        }
+        filter.Reply = (method, route, auth, body) =>
+        {
+            Check(method == "GET" && route == $"{prefix}/download/{id:D}" && !auth, "List without sender authorization.");
+            var entry = new { slug, filename = encrypted ? slug : file.Name, size = 50, expiresAt = TestFilter.Deadline };
+            return (200, JsonSerializer.Serialize(new { files = new[] { entry } }));
+        };
+        var files = await api.ListAsync(CancellationToken.None);
+        Check(files[receipt] > api.Now, "Match the listed file deadline to the upload receipt by slug.");
+        var now = api.Deadline.AddMinutes(-10);
+        var receipts = new HashSet<string> { receipt, "earlier", "expired", "missing" };
+        files["earlier"] = now.AddMinutes(2);
+        files["expired"] = now;
+        files["unconfirmed"] = now.AddMinutes(1);
+        files[receipt] = api.Deadline.AddMinutes(1);
+        Check(api.GetAvailability(receipts, files, now) == (2, files["earlier"]),
+            "Count only confirmed, unexpired files and ignore unrelated deadlines.");
+        Check(api.GetAvailability(receipts, files, files["earlier"]) == (1, api.Deadline),
+            "Drop files at their expiry and cap the next check at the transfer deadline.");
+        Check(api.GetAvailability(receipts, files, api.Deadline).Count == 0,
+            "Hide even later-dated files when the transfer expires.");
+        filter.Reply = (method, route, auth, body) =>
+        {
+            Check(method == "HEAD" && route == $"{prefix}/transfer/{id:D}" && !auth, "Check transfer access without renewing it.");
+            return (204, "");
+        };
+        await api.CheckAsync(CancellationToken.None);
+        filter.DeadlineHeader = null;
+        await AssertInvalid(() => api.CheckAsync(default), "A HEAD response requires a transfer deadline.");
+        filter.DeadlineHeader = DateTimeOffset.UtcNow.AddMinutes(-1).ToString("O");
+        await AssertInvalid(() => api.CheckAsync(default), "Reject an expired transfer.");
+        filter.DeadlineHeader = TestFilter.Deadline;
+        foreach (int status in new[] { 400, 401, 403, 404, 408, 409, 413, 415, 422, 429, 500, 502, 503, 504 })
+        {
+            int tries = 0;
+            filter.Reply = (_, _, _, _) =>
+            {
+                tries++;
+                return (status, status == 413 ? """{"code":"STORAGE_FULL"}""" : "bad gateway");
+            };
+            var failure = await UploadRetry.RunAsync(_ => api.ListAsync(CancellationToken.None),
+                shouldRetry: UploadError.CanRetry);
+            Check(failure is UploadError error && error.Status == status && tries == (status == 408 || status >= 500 ? 2 : 1) &&
+                    (status != 413 || error.Message.Contains("storage is full")), $"Honor HTTP {status} even without JSON.");
+        }
+        api.Forget();
+        Check(!api.Authorized && !api.Ready, "Closing a transfer clears the sender credentials and upload state.");
+        Check(api.GetAvailability(receipts, files, now).Count == 0, "A closed transfer cannot expose a cached link.");
+        await AssertInvalid(() => api.UploadAsync(file, null, default, null), "Reject uploads after closing a transfer.");
+        filter.Reply = (method, route, auth, _) =>
+        {
+            Check(method == "PUT" && route == $"{prefix}/transfer/{id:D}" && !auth,
+                "A new grant request never reuses the previous sender token.");
+            return (201, JsonSerializer.Serialize(new { writeToken = "invalid", expiresAt = TestFilter.Deadline }));
+        };
+        await AssertInvalid(() => api.InitializeAsync(encrypted ? secure : null, default), "Reject a malformed write token.");
+    }
+}
+finally
+{
+    root.Delete(true);
+}
+
+static async Task CheckUploadQueueAsync()
+{
+    // The dialog opens after cleanup, with a fresh attempt only for the interrupted file.
+    var queue = new UploadQueue();
+    var sent = new List<int>();
+    var confirmed = new List<int>();
+    var decisions = 0;
+    var cleanedUp = false;
+    var progressEvents = new List<int>();
+    var batch = new TransferProgress(3, 300, progressEvents.Add);
+    batch.ResetAttempt();
+    var finished = await queue.RunAsync(3, async (index, token) =>
+    {
+        sent.Add(index);
+        if (index == 1 && decisions < 2)
+        {
+            try
+            {
+                cleanedUp = false;
+                batch.Report(100, 50, 100);
+                await Task.Yield();
+                queue.Cancel();
+                token.ThrowIfCancellationRequested();
+            }
+            finally
+            {
+                cleanedUp = true;
+            }
+        }
+        token.ThrowIfCancellationRequested();
+        confirmed.Add(index);
+        batch.Confirm(100);
+    }, () =>
+    {
+        decisions++;
+        batch.ResetAttempt();
+        Check(cleanedUp && batch.Uploaded == 1 && progressEvents.Last() == 33,
+            "Cancel waits for cleanup and preserves confirmed progress.");
+        return Task.FromResult(true);
+    }, CancellationToken.None);
+    Check(finished && decisions == 2 && sent.SequenceEqual(new[] { 0, 1, 1, 1, 2 }) &&
+            confirmed.SequenceEqual(new[] { 0, 1, 2 }) && progressEvents.Last() == 100,
+        "Continue resumes the interrupted file without resending confirmed files.");
+
+    sent.Clear();
+    finished = await queue.RunAsync(2, (index, token) =>
+    {
+        sent.Add(index);
+        queue.Cancel();
+        token.ThrowIfCancellationRequested();
+        return Task.CompletedTask;
+    }, () => Task.FromResult(false), CancellationToken.None);
+    Check(!finished && sent.SequenceEqual(new[] { 0 }), "Close ends the queue before the first receipt.");
+
+    sent.Clear();
+    finished = await queue.RunAsync(2, (index, _) =>
+    {
+        sent.Add(index);
+        if (index == 0) queue.Cancel();
+        return Task.CompletedTask;
+    }, () => Task.FromResult(true), CancellationToken.None);
+    Check(finished && sent.SequenceEqual(new[] { 0, 1 }), "A receipt arriving during cancellation is counted only once.");
+
+    finished = await queue.RunAsync(1, (_, _) =>
+    {
+        queue.Cancel();
+        return Task.CompletedTask;
+    }, () => throw new Exception("Unexpected prompt after the last receipt."), CancellationToken.None);
+    Check(finished, "A late cancel cannot ask to resume an already completed batch.");
+
+    using var closed = new CancellationTokenSource();
+    try
+    {
+        await queue.RunAsync(1, (_, token) =>
+        {
+            closed.Cancel();
+            token.ThrowIfCancellationRequested();
+            return Task.CompletedTask;
+        }, () => throw new Exception("Unexpected dialog after window closure."), closed.Token);
+        throw new Exception("Closing the window should stop the upload.");
+    }
+    catch (OperationCanceledException)
+    {
+        Check(closed.IsCancellationRequested, "Closing the window cancels the queue without prompting.");
+    }
+}
+
+static async Task AssertInvalid(Func<Task> run, string description)
+{
+    try
+    {
+        await run();
+    }
+    catch (InvalidOperationException)
+    {
+        Check(true, description);
+        return;
+    }
+    throw new Exception(description);
+}
+
+static void Check(bool condition, string description)
+{
+    if (!condition) throw new InvalidOperationException(description);
+    Console.WriteLine("PASS: " + description);
+}
+
+// Use the actual Windows HTTP objects but never forward requests to the network.
+sealed class TestFilter : IHttpFilter
+{
+    public static readonly string Token = new('a', 43);
+    public static readonly string Deadline = DateTimeOffset.UtcNow.AddMinutes(60).ToString("O");
+    public string DeadlineHeader { get; set; } = Deadline;
+    public Func<string, string, bool, string, (int, string)> Reply { get; set; }
+
+    public IAsyncOperationWithProgress<HttpResponseMessage, HttpProgress> SendRequestAsync(HttpRequestMessage request)
+    {
+        return AsyncInfo.Run<HttpResponseMessage, HttpProgress>(async (_, _) =>
+        {
+            var url = request.RequestUri.AbsoluteUri;
+            const string api = "https://snapcopy.cc/api/v2";
+            if (!url.StartsWith(api + "/")) throw new InvalidOperationException("Wrong API URL.");
+            var body = request.Content == null ? "" : Encoding.UTF8.GetString((await request.Content.ReadAsBufferAsync()).ToArray());
+            var auth = request.Headers.Authorization;
+            if (auth != null && auth.ToString() != "Bearer " + Token) throw new InvalidOperationException("Wrong credentials.");
+            var (status, text) = Reply(request.Method.Method, url[api.Length..], auth != null, body);
+            var response = new HttpResponseMessage((HttpStatusCode)status)
+            {
+                Content = new HttpStringContent(text)
+            };
+            if (DeadlineHeader != null) response.Headers.Append("Transfer-Expires-At", DeadlineHeader);
+            return response;
+        });
+    }
+
+    public void Dispose() { }
+}

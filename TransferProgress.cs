@@ -4,8 +4,8 @@ namespace SnapCopy {
     // One instance per selection. Only a successful receipt confirms a file.
     internal sealed class TransferProgress {
 
-        private readonly int _fileCount;
-        private readonly double _totalBytes;
+        private int _fileCount;
+        private double _totalBytes;
         private readonly Action<int> _display;
         private double _confirmedBytes;
         private int _percent = -1;
@@ -36,6 +36,16 @@ namespace SnapCopy {
             Uploaded++;
 
             Update(0);
+        }
+
+        internal void Reject(ulong fileSize) {
+
+            _fileCount--;
+            _totalBytes -= fileSize;
+
+            if (_fileCount > 0) {
+                ResetAttempt();
+            }
         }
 
         internal void ResetAttempt() => Update(0, reset: true);

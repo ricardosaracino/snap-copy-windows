@@ -2,7 +2,8 @@
     x:Class="SnapCopy.ShareView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Background="Black"
+    FontFamily="{StaticResource ContentControlThemeFontFamily}"
+    Background="{StaticResource SnapCopyWindowBrush}"
     Foreground="White">
 
     <Grid Padding="16,24">
@@ -11,7 +12,7 @@
             Background="#18181b"
             BorderBrush="#3f3f46"
             BorderThickness="1"
-            CornerRadius="20"
+            CornerRadius="{StaticResource SnapCopyCardRadius}"
             HorizontalAlignment="Stretch">
             <Grid>
                 <Grid.RowDefinitions>
@@ -23,26 +24,28 @@
                     <StackPanel Spacing="8">
                         <Border
                             Width="56" Height="56"
-                            Background="#38203d" CornerRadius="28"
+                            Background="{StaticResource SnapCopyAccentTintBrush}" CornerRadius="28"
                             HorizontalAlignment="Center">
                             <FontIcon
                                 x:Name="StateIcon" x:FieldModifier="internal"
-                                Glyph="&#xE898;" FontSize="26" Foreground="#e879f9" />
+                                Glyph="&#xE898;" FontSize="26" Foreground="{StaticResource SnapCopyAccentBrush}" />
                         </Border>
                         <TextBlock
                             x:Name="Heading" x:FieldModifier="internal"
-                            Text="Uploading files" FontSize="32" FontWeight="Bold"
+                            Text="Uploading files" FontSize="32" Style="{StaticResource BoldText}"
                             TextAlignment="Center" TextWrapping="Wrap" />
                         <TextBlock
                             x:Name="Subtitle" x:FieldModifier="internal"
                             Text="Keep this window open while we upload."
                             Foreground="#a1a1aa" FontSize="16"
-                            TextAlignment="Center" TextWrapping="Wrap" />
+                            TextAlignment="Center" TextWrapping="Wrap"
+                            SelectionHighlightColor="{StaticResource SnapCopySelectionBrush}"
+                            AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
 
                     <ProgressBar
                         x:Name="UploadProgress" x:FieldModifier="internal"
-                        Foreground="#e879f9" Background="#3f3f46"
+                        Foreground="{StaticResource SnapCopyAccentBrush}" Background="#3f3f46"
                         Height="6" Margin="0,20,0,0"
                         AutomationProperties.Name="Upload progress" />
                     <Grid x:Name="StatusRow" x:FieldModifier="internal" ColumnSpacing="12" Margin="0,10,0,0">
@@ -58,9 +61,13 @@
                             x:Name="Percentage" x:FieldModifier="internal"
                             Grid.Column="1" Foreground="#a1a1aa" FontSize="13" />
                     </Grid>
+                    <Button
+                        x:Name="StopButton" x:FieldModifier="internal" Content="Cancel Upload"
+                        Margin="0,16,0,0" Style="{StaticResource ShareButton}" />
                     <TextBlock
                         x:Name="FailureDetails" x:FieldModifier="internal"
                         Visibility="Collapsed" Foreground="#fca5a5" FontSize="13"
+                        SelectionHighlightColor="{StaticResource SnapCopySelectionBrush}"
                         TextWrapping="Wrap" IsTextSelectionEnabled="True" Margin="0,10,0,0" />
                     <TextBlock
                         x:Name="MoreFilesNotice" x:FieldModifier="internal" Visibility="Collapsed"
@@ -73,7 +80,7 @@
                         Visibility="Collapsed" Spacing="16" Margin="0,16,0,0">
                         <StackPanel x:Name="QrSection" x:FieldModifier="internal">
                             <Border
-                                Background="White" CornerRadius="16" Padding="12"
+                                Background="White" CornerRadius="{StaticResource SnapCopyModalRadius}" Padding="12"
                                 MaxWidth="300" HorizontalAlignment="Stretch">
                                 <Viewbox
                                     x:Name="QrHost" x:FieldModifier="internal"
@@ -83,10 +90,11 @@
                         </StackPanel>
                         <Border
                             Background="Black" BorderBrush="#3f3f46" BorderThickness="1"
-                            CornerRadius="10" Padding="12">
+                            CornerRadius="{StaticResource SnapCopyControlRadius}" Padding="12">
                             <TextBlock
                                 x:Name="ShareLink" x:FieldModifier="internal"
                                 FontSize="14" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                SelectionHighlightColor="{StaticResource SnapCopySelectionBrush}"
                                 AutomationProperties.Name="Share link" />
                         </Border>
                     </StackPanel>

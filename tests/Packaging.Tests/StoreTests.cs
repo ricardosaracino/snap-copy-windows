@@ -18,6 +18,17 @@ internal static class StoreTests
             string target = Combine(root, "generated.appxmanifest");
             package.WriteManifest("Packaging/Package.appxmanifest", target);
             var generated = XElement.Load(target);
+            Package.VerifyExplorer(generated);
+            var verb = generated.Descendants(generated.GetNamespaceOfPrefix("desktop5")! + "Verb").Single();
+            var extra = new XElement(verb);
+            extra.SetAttributeValue("Id", "ExtraShare");
+            verb.AddAfterSelf(extra);
+            Rejects(() => Package.VerifyExplorer(generated), "exactly one Explorer command");
+            extra.Remove();
+            verb.SetAttributeValue("Clsid", Guid.Empty);
+            Rejects(() => Package.VerifyExplorer(generated), "Invalid Share with Snap Copy command");
+            verb.Remove();
+            Rejects(() => Package.VerifyExplorer(generated), "exactly one Explorer command");
             var visual = generated.Descendants(generated.GetNamespaceOfPrefix("uap")! + "VisualElements").Single();
             Check((string?)visual.Attribute("AppListEntry") == "default", $"{package.PackageName} appears in Start");
         }
@@ -83,6 +94,32 @@ internal static class StoreTests
             "Store checksum includes the SHA-256 hash, filename and a single LF");
     }
 
+    public static void UploadSymbols(string root)
+    {
+        var config = PackageConfig.Store("--preview");
+        string path = Combine(root, "symbols.msixupload");
+        WriteEntry(path, "sample.msix", "fixture");
+        Rejects(() => Package.Verify(path, config), "symbols archive");
+
+        WriteEntry(path, "other.appxsym", "unrelated");
+        Rejects(() => Package.Verify(path, config), "symbols archive");
+
+        using (var archive = ZipFile.Open(path, ZipArchiveMode.Update))
+        {
+            archive.GetEntry("other.appxsym")!.Delete();
+            archive.CreateEntry("sample.appxsym");
+        }
+        Rejects(() => Package.Verify(path, config), "symbols archive");
+
+        using (var archive = ZipFile.Open(path, ZipArchiveMode.Update))
+        using (var symbols = new ZipArchive(archive.GetEntry("sample.appxsym")!.Open(), ZipArchiveMode.Create))
+            symbols.CreateEntry("other.pdb");
+
+        Rejects(() => Package.Verify(path, config), "SnapCopy.pdb");
+        WriteEntry(path, "extra.txt", "unexpected");
+        Rejects(() => Package.Verify(path, config), "symbols archive");
+    }
+
     public static void Artwork(string root)
     {
         string source = Combine(root, "source"), output = Directory.CreateDirectory(Combine(root, "listing")).FullName;
@@ -145,7 +182,10 @@ internal static class StoreTests
 
         foreach (string name in new[]
         {
-            "ShellExtension/SnapCopy.ShellExtension.dll", "Assets/StoreLogo.scale-100.png", "Licenses/QRCoder.txt"
+            "ShellExtension/SnapCopy.ShellExtension.dll", "Assets/StoreLogo.scale-100.png", "Licenses/QRCoder.txt",
+            "Assets/Fonts/OpenSans-Regular.ttf", "Assets/Fonts/OpenSans-SemiBold.ttf",
+            "Assets/Fonts/OpenSans-Bold.ttf", "Licenses/OpenSans.txt",
+            "libsodium.dll", "libwebp.dll", "libsharpyuv.dll", "Assets/English.txt"
         })
         {
             File.Copy(original, changed, true);

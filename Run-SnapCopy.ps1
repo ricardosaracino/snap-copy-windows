@@ -1,8 +1,13 @@
-param([switch]$SkipBuild, [switch]$NoLaunch)
+param([switch]$SkipBuild, [switch]$NoLaunch, [switch]$LocalServer)
 
 $ErrorActionPreference = 'Stop'
 
 $packageDir = "$PSScriptRoot\bin\x64\Debug\PackagedLocal"
+
+if ($LocalServer) {
+    # Never reuse the public-service MSIX when running with -SkipBuild.
+    $packageDir += 'Server'
+}
 
 if (!$SkipBuild) {
     $locator = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -13,7 +18,8 @@ if (!$SkipBuild) {
     }
 
     & "$vs\MSBuild\Current\Bin\amd64\MSBuild.exe" "$PSScriptRoot\Packaging\SnapCopy.Package.wapproj" `
-        /restore /p:Configuration=Debug /p:Platform=x64 "/p:AppxPackageDir=$packageDir\" /v:minimal
+        /restore /p:Configuration=Debug /p:Platform=x64 "/p:SnapCopyLocalServer=$($LocalServer.IsPresent)" `
+        "/p:AppxPackageDir=$packageDir\" /v:minimal
 
     if ($LASTEXITCODE) {
         exit $LASTEXITCODE
@@ -49,6 +55,7 @@ if (!$package -or $package.InstallLocation -ne $layout) {
 
         if (!$installed) {
             $name = $dependency.Name.Replace('Microsoft.VCLibs.140.00.Debug', 'Microsoft.VCLibs.x64.Debug.14.00')
+            $name = $name.Replace('.UWPDesktop', '.Desktop')
 
             Add-AppxPackage -Path "$($msix.DirectoryName)\Dependencies\x64\$name.appx"
         }
@@ -72,6 +79,14 @@ if (!$package -or $package.InstallLocation -ne $layout) {
     if (!$package -or $package.InstallLocation -ne $layout) {
         throw 'Windows did not register the latest SnapCopy.Explorer build.'
     }
+}
+
+if ($LocalServer) {
+    & CheckNetIsolation.exe LoopbackExempt -a "-n=$($package.PackageFamilyName)"
+    if ($LASTEXITCODE) {
+        throw 'Windows could not enable localhost access for the development package.'
+    }
+    Write-Output 'Local API http://localhost:3000 and download pages http://localhost:4200'
 }
 
 Add-Type -TypeDefinition @'

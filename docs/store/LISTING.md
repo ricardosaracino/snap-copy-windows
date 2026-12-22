@@ -8,41 +8,41 @@ Send files from your PC to your phone with a QR code or download link.
 
 ## Description
 
-Drop files into Snap Copy, browse with Choose files, or right-click a selection in File Explorer and choose Share with Snap Copy. Check the filenames and sizes, hover over a photo to see it up close, and remove anything you want to leave out. Select Upload when you're ready.
+Drop files into Snap Copy, browse with Choose files, or right-click a selection in File Explorer and choose Share with Snap Copy. Check the filenames and sizes, hover over a photo to see it up close, and remove anything you want to leave out. Choose Standard Share to share by link alone. For encrypted sharing, select Secure Copy before choosing files or while reviewing them. Enter or generate a key, confirm it and select Secure Share.
 
 Keep the window open to follow the transfer. When Ready to share appears, scan the QR code with your phone or copy the link to another device. One link covers all the files that uploaded successfully. No account is required.
 
-Snap Copy uses an online service at snapcopy.cc and requires an internet connection. Anyone with the link or QR code can see filenames and available image previews and download the files. Share only with intended recipients. Cleanup is scheduled after about an hour. Timing varies, so keep your own copies.
+Snap Copy uses an online service at snapcopy.cc and requires an internet connection. Anyone with a Standard link or QR code can read the files. Secure Copy encrypts files, names and image previews on your PC. Save the key and send it separately from the link. Snap Copy cannot recover it. Files normally expire an hour after each upload. Keep your originals.
 
 ## Features
 
 - Start a transfer from Snap Copy, File Explorer or Windows Share
+- Encrypt files with a key or a generated passphrase
 - Review the file count and total size before uploading
 - Preview photos and remove files without changing the originals
-- Follow upload progress and see which files need another try
+- Follow upload progress and choose whether to continue or close Snap Copy when canceling
 - Share multiple files with one QR code or download link
-- Review or reset your upload approval in Privacy & sharing
+- Select Private by design to review or reset your upload approval
 
 ## Keywords
 
 file sharing, file transfer, QR code, send to phone, download link, File Explorer, Windows Share
 
-## What's new in 1.2.4
+## What's new in 2.0.0.0
 
-- Add files from different folders to one selection and review it before uploading.
-- Hover over thumbnails to preview photos and check file sizes.
-- Upload files in order of last modification, oldest first.
-- See progress reach 100% only when every file succeeds.
-- Review the updated upload notice and open the privacy policy directly from the app.
+- Choose Secure Copy before selecting files or while reviewing them, including files added from File Explorer.
+- Enter and confirm a key or generate a six-word passphrase. Files, names and image previews are encrypted before upload. Share your key separately from the link or QR code.
+- See why a file was skipped.
+- Select Cancel Upload to see how many files finished. Continue resumes the upload. Close exits Snap Copy and leaves uploaded files on the server until they expire.
 
 ## Listing assets
 
 Upload the five 1920 × 1080 desktop screenshots in this order. Use the accompanying text as captions.
 
-1. [01-choose-files.png](01-choose-files.png) — Drop files into Snap Copy or choose them from your PC.
-2. [02-review-files.png](02-review-files.png) — Check the total size and remove individual files before uploading.
+1. [01-choose-files.png](01-choose-files.png) — Drop files into Snap Copy, browse your PC or start with Secure Copy.
+2. [02-review-files.png](02-review-files.png) — Review the files and total size, then choose Standard Share or switch to Secure Copy.
 3. [03-photo-preview.png](03-photo-preview.png) — Hover over a thumbnail for a larger photo preview.
-4. [04-uploading-files.png](04-uploading-files.png) — Follow the current file and overall progress as the selection uploads.
+4. [04-uploading-files.png](04-uploading-files.png) — Track upload progress or select Cancel Upload to pause and see how many files finished.
 5. [05-ready-to-share.png](05-ready-to-share.png) — Scan the QR code or copy one link to share the uploaded files.
 
 Use [AppTile.png](AppTile.png) for the transparent 300 × 300 app tile and [snap-copy-super-hero-3840x2160.png](snap-copy-super-hero-3840x2160.png) for the 3840 × 2160 hero image. The screenshots use simulated progress and an inactive sample link.

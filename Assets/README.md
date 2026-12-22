@@ -1,8 +1,7 @@
 # Windows icon assets
 
-The Windows icon pack comes from `snapcopy-explorer-windows-icons.zip`.
-The artwork uses fuchsia `#E879F9`, with transparency around the sheets,
-between them, and inside the lightning bolt.
+The Windows icon pack comes from `snap-copy-windows-ED6AFF.zip`.
+The artwork matches `SnapCopyAccentColor` in [App.xaml](../App.xaml). It uses fuchsia `#ED6AFF` with transparency around the sheets, between them and inside the lightning bolt.
 
 Both projects package the qualified logo PNGs and `Splash.png`. Windows
 resolves the logical resource names in the manifests using the supplied
@@ -11,16 +10,18 @@ the [Store listing artwork](../docs/store/LISTING.md#listing-assets) in `docs/st
 
 | Asset                                                                 | Use                                                                     |
 | --------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `Square44x44Logo.png`                                                 | App list, taskbar, and window switching                                 |
+| `Square44x44Logo.png`                                                 | App header, app list, taskbar and window switching                      |
 | `Square150x150Logo.png`                                               | Medium Start tile                                                       |
 | `Square71x71Logo.png`, `Square310x310Logo.png`, `Wide310x150Logo.png` | Other Start tile sizes                                                  |
 | `StoreLogo.png`                                                       | Package and Store logo                                                  |
 | `SnapCopyExplorer.ico`                                                | App executable and Explorer command DLL, 15 sizes from 16 to 256 pixels |
 | `SnapCopyExplorer.svg`                                                | Editable vector source                                                  |
 | `SnapCopyExplorer.png`                                                | 512-pixel source preview                                                |
-| `Splash.png`                                                          | Existing splash screen                                                  |
+| `Splash.png`                                                          | 620 × 300 transparent splash logo on the app’s `#09090B` background     |
 
-Keep all three target-size variants, even when their image bytes match:
+Each of the six logo families includes scales of 100%, 125%, 150%, 200% and 400%. The [Store tile options](../docs/README.md#store-icons) include matching package logos.
+
+Keep all three target-size variants at each of the 14 shell icon sizes, even when their image bytes match.
 
 - `Square44x44Logo.targetsize-{size}.png`: default shell icon.
 - `Square44x44Logo.targetsize-{size}_altform-unplated.png`: transparent dark-theme icon.

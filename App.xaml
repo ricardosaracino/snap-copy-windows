@@ -4,9 +4,34 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     RequestedTheme="Dark">
     <Application.Resources>
-        <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#e879f9" />
-        <SolidColorBrush x:Key="SystemControlForegroundAccentBrush" Color="#e879f9" />
-        <SolidColorBrush x:Key="SystemControlBackgroundAccentBrush" Color="#e879f9" />
+        <!-- On Windows the web font stack uses Segoe UI for system-ui and Arial for sans-serif. -->
+        <FontFamily x:Key="ContentControlThemeFontFamily">ms-appx:///Assets/Fonts/OpenSans-Regular.ttf#Open Sans, Segoe UI, Arial</FontFamily>
+        <FontFamily x:Key="OpenSansSemiBold">ms-appx:///Assets/Fonts/OpenSans-SemiBold.ttf#Open Sans, Segoe UI, Arial</FontFamily>
+        <FontFamily x:Key="OpenSansBold">ms-appx:///Assets/Fonts/OpenSans-Bold.ttf#Open Sans, Segoe UI, Arial</FontFamily>
+        <Style x:Key="SemiBoldText" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource OpenSansSemiBold}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="BoldText" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource OpenSansBold}" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <!-- Tailwind v4 fuchsia-400 in sRGB, matching the web app. -->
+        <Color x:Key="SnapCopyAccentColor">#ED6AFF</Color>
+        <SolidColorBrush x:Key="SnapCopyAccentBrush" Color="{StaticResource SnapCopyAccentColor}" />
+        <SolidColorBrush x:Key="SnapCopyAccentTintBrush" Color="{StaticResource SnapCopyAccentColor}" Opacity="0.157" />
+        <!-- ConfigureAccentBrushes blends these colors from the shared accent at startup. -->
+        <SolidColorBrush x:Key="SnapCopySelectionBrush" Color="{StaticResource SnapCopyAccentColor}" />
+        <SolidColorBrush x:Key="PrimaryHoverBrush" Color="{StaticResource SnapCopyAccentColor}" />
+        <SolidColorBrush x:Key="SecondaryHoverBorderBrush" Color="#52525b" />
+        <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="{StaticResource SnapCopyAccentColor}" />
+        <SolidColorBrush x:Key="SystemControlForegroundAccentBrush" Color="{StaticResource SnapCopyAccentColor}" />
+        <SolidColorBrush x:Key="SystemControlBackgroundAccentBrush" Color="{StaticResource SnapCopyAccentColor}" />
+        <SolidColorBrush x:Key="SystemControlHyperlinkTextBrush" Color="{StaticResource SnapCopyAccentColor}" />
+        <SolidColorBrush x:Key="SnapCopyWindowBrush" Color="#09090b" />
+        <CornerRadius x:Key="SnapCopyControlRadius">8</CornerRadius>
+        <CornerRadius x:Key="SnapCopyCardRadius">8</CornerRadius>
+        <CornerRadius x:Key="SnapCopyModalRadius">16</CornerRadius>
         <!-- Two 300-pixel buttons and the 12-pixel gap between them. -->
         <x:Double x:Key="TransferControlsMaxWidth">612</x:Double>
         <ControlTemplate x:Key="ScreenHeader" TargetType="ContentControl">
@@ -21,25 +46,38 @@
                     VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                 <Viewbox Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center">
                     <TextBlock
-                        Text="Snap Copy" FontSize="24" FontWeight="Bold" Foreground="White"
+                        Text="Snap Copy" FontSize="24" Style="{StaticResource BoldText}" Foreground="White"
                         AutomationProperties.HeadingLevel="Level1" />
                 </Viewbox>
                 <ContentPresenter Grid.Column="2" Content="{TemplateBinding Content}" VerticalAlignment="Center" />
             </Grid>
         </ControlTemplate>
-        <Style x:Key="PrivacyLink" TargetType="HyperlinkButton">
-            <Setter Property="Content" Value="Privacy &amp; sharing" />
-            <Setter Property="Foreground" Value="#a1a1aa" />
+        <Style x:Key="RoundedButton" TargetType="Button">
+            <Setter Property="CornerRadius" Value="{StaticResource SnapCopyControlRadius}" />
+        </Style>
+        <Style TargetType="Button" BasedOn="{StaticResource RoundedButton}" />
+        <Style TargetType="ContentDialog">
+            <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
+            <Setter Property="CornerRadius" Value="{StaticResource SnapCopyModalRadius}" />
+            <Setter Property="PrimaryButtonStyle" Value="{StaticResource RoundedButton}" />
+            <Setter Property="SecondaryButtonStyle" Value="{StaticResource RoundedButton}" />
+            <Setter Property="CloseButtonStyle" Value="{StaticResource RoundedButton}" />
+        </Style>
+        <Style x:Key="FooterLink" TargetType="HyperlinkButton">
+            <Setter Property="CornerRadius" Value="{StaticResource SnapCopyControlRadius}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="#c4c4cc" />
+            <Setter Property="FontFamily" Value="{StaticResource OpenSansSemiBold}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="MinHeight" Value="28" />
         </Style>
-        <Style x:Key="ShareButton" TargetType="Button">
+        <Style x:Key="ShareButton" TargetType="Button" BasedOn="{StaticResource RoundedButton}">
             <Setter Property="Background" Value="Black" />
             <Setter Property="Foreground" Value="White" />
             <Setter Property="BorderBrush" Value="#3f3f46" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="10" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -47,22 +85,32 @@
             <Setter Property="MinHeight" Value="48" />
             <Setter Property="Padding" Value="16,10" />
             <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontFamily" Value="{StaticResource OpenSansSemiBold}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Grid Background="Transparent">
+                        <ContentPresenter
+                            x:Name="ButtonSurface"
+                            Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}" Foreground="{TemplateBinding Foreground}"
+                            Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
                                     <VisualState x:Name="Normal" />
                                     <VisualState x:Name="PointerOver">
                                         <VisualState.Setters>
-                                            <Setter Target="ButtonSurface.Opacity" Value="0.85" />
+                                            <Setter Target="ButtonSurface.Background" Value="{StaticResource SnapCopyWindowBrush}" />
+                                            <Setter Target="ButtonSurface.BorderBrush" Value="{StaticResource SecondaryHoverBorderBrush}" />
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="Pressed">
                                         <VisualState.Setters>
-                                            <Setter Target="ButtonSurface.Opacity" Value="0.65" />
+                                            <Setter Target="ButtonSurface.Background" Value="{StaticResource SnapCopyWindowBrush}" />
+                                            <Setter Target="ButtonSurface.BorderBrush" Value="{StaticResource SecondaryHoverBorderBrush}" />
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="Disabled">
@@ -72,27 +120,52 @@
                                     </VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
-                            <ContentPresenter
-                                x:Name="ButtonSurface"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="{TemplateBinding CornerRadius}"
-                                Padding="{TemplateBinding Padding}"
-                                Content="{TemplateBinding Content}"
-                                ContentTemplate="{TemplateBinding ContentTemplate}"
-                                Foreground="{TemplateBinding Foreground}"
-                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-                        </Grid>
+                        </ContentPresenter>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
         <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource ShareButton}">
-            <Setter Property="Background" Value="#e879f9" />
+            <Setter Property="Background" Value="{StaticResource SnapCopyAccentBrush}" />
             <Setter Property="Foreground" Value="Black" />
-            <Setter Property="BorderBrush" Value="#e879f9" />
+            <Setter Property="BorderBrush" Value="{StaticResource SnapCopyAccentBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <ContentPresenter
+                            x:Name="ButtonSurface"
+                            Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}" Foreground="{TemplateBinding Foreground}"
+                            Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="ButtonSurface.Background" Value="{StaticResource PrimaryHoverBrush}" />
+                                            <Setter Target="ButtonSurface.BorderBrush" Value="{StaticResource PrimaryHoverBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="ButtonSurface.Background" Value="{StaticResource PrimaryHoverBrush}" />
+                                            <Setter Target="ButtonSurface.BorderBrush" Value="{StaticResource PrimaryHoverBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="ButtonSurface.Opacity" Value="0.45" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                        </ContentPresenter>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Application.Resources>
 </Application>
