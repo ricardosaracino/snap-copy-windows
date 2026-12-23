@@ -48,7 +48,7 @@ Install [Snap Copy](https://apps.microsoft.com/detail/9N5R51NHG5RN) on **Windows
 
 | Where you start   | What to do                                                                               |
 | ----------------- | ---------------------------------------------------------------------------------------- |
-| Start → Snap Copy | [Drop files into the window](docs/store/01-choose-files.png) or select **Choose files**. |
+| Start → Snap Copy | [Drop files into the window](docs/store/01-choose-files.png) or select **Choose Files**. |
 | File Explorer     | Choose **Share with Snap Copy**. Repeat to add files from other folders.                 |
 | Windows Share     | Select **Share → Snap Copy** to review a separate selection.                             |
 
@@ -61,7 +61,7 @@ Choose individual files or compress a folder into a ZIP first. Snap Copy lists f
 | **Standard Copy** (default) | A link or QR code                             | The service and anyone with the link or QR code |
 | **Secure Copy**             | A link or QR code, plus a key sent separately | Recipients with both the link and key           |
 
-Select **Secure Copy** beside **Choose files** or at the bottom right of the review screen. Enter your own key or select **Generate passphrase**. Snap Copy encrypts the files, names and supported image previews on your PC before upload.
+Select **Secure Copy** beside **Choose Files** or at the bottom right of the review screen. Enter your own key or select **Generate Passphrase**. Snap Copy encrypts the files, names and supported image previews on your PC before upload.
 
 **Save the key before copying the link.** With the key visible, press **Ctrl+C** or choose **Copy key**. Paste it into **Confirm key** and select **Continue**. Copying the link replaces the key on the clipboard. Snap Copy cannot recover a lost key. Switching back to **Standard Copy** discards the key and keeps your selection.
 
@@ -70,7 +70,7 @@ Select **Secure Copy** beside **Choose files** or at the bottom right of the rev
 1. [Check the file count and total size](docs/store/02-review-files.png). Hover over a thumbnail for a [larger photo preview](docs/store/03-photo-preview.png). Select **×** to remove an item from the list. The original stays on disk.
 2. Select **Standard Share** or **Secure Share**. If the upload notice appears, review it and choose **Upload** to continue or **Cancel** to return to the list.
 3. Keep the window open and [follow the upload](docs/store/04-uploading-files.png). Snap Copy retries temporary failures once. Select **Cancel Upload** to see how many files finished. Choose **Continue** to resume with the interrupted file or **Close** to exit Snap Copy. Files already uploaded stay on the server until they expire.
-4. When [Ready to share](docs/store/05-ready-to-share.png) appears, scan the QR code or choose **Copy link**. For Secure Copy, send the key separately. Select **Done** to close the window.
+4. When [Ready to share](docs/store/05-ready-to-share.png) appears, scan the QR code or choose **Copy Link**. For Secure Copy, send the key separately. Select **Done** to close the window.
 
 ### Check the result
 
@@ -80,14 +80,14 @@ Select **Secure Copy** beside **Choose files** or at the bottom right of the rev
 
 ### Privacy and upload approval
 
-1. Select **Private by design** at the bottom left of the start or review screen.
+1. Select **Private by Design** at the bottom left of the start or review screen.
 2. In **Privacy & sharing**, select **Ask before uploading again** to restore the notice for both modes. This link appears only when you have saved approval. Choose **Close** to keep your current setting.
 
 <table>
   <tr>
     <td>
       <a href="docs/privacy-start.png">
-        <img src="docs/privacy-start.png" width="340" alt="Snap Copy start screen with Private by design at the bottom left" />
+        <img src="docs/privacy-start.png" width="340" alt="Snap Copy start screen with Private by Design at the bottom left" />
       </a>
     </td>
     <td>

@@ -71,11 +71,17 @@ Use `Run-SnapCopy.ps1` for local development deployment. Microsoft Store is the 
 
 You may always close or restart local Snap Copy for Windows test sessions without asking, even when doing so clears the current file selection.
 
-Keep the default window tall enough for each standard screen to fit without a vertical scrollbar. After layout changes, check that **Ready to share** shows the QR code, a two-line link, **Copy link** and **Done** together in both sharing modes. Preserve scrolling for long file lists, smaller windows and extra messages.
-
 When regenerating a release, review the [Store images](docs/store/LISTING.md#listing-assets) in `docs/store/` against the current app. Replace outdated screenshots, tile or hero artwork before building. Keep the filenames and screenshot order. Use sample files and a nonfunctional example link. Verify that the output `Listing` folder contains byte-for-byte copies of the seven PNGs and no obsolete `Desktop.png`. Review the README overview and social images under `docs/` when the interface or branding changes.
 
 Fix issues introduced by the change, rerun affected checks, and review the diff. Never weaken rules to get a passing result. Report passes, failures, and skipped checks with reasons. If Windows tools are unavailable, complete the independent checks and identify what remains unverified.
+
+## UI consistency
+
+- Reuse the shared typography, colors, spacing and control styles in [App.xaml](App.xaml). Compare related screens at the same window size after UI changes.
+- Align the icons, 32 px headings and 16 px supporting text on **Drop files anywhere**, **Uploading files** and **No files shared**. Keep 52 px above their action buttons.
+- Use title case for action buttons such as **Choose Files** and **Copy Link**. Keep screen headings in sentence case. Treat links, menu items and field labels separately when editing buttons.
+- Match **Generate Passphrase** and the **Secure Copy** footer action in size, weight, fuchsia color and hover behavior. Keep **Private by Design** the same size with muted text.
+- Keep the default window tall enough for each standard screen to fit without a vertical scrollbar. Verify that **Ready to share** shows the QR code, a two-line link, **Copy Link** and **Done** together in both sharing modes. Preserve scrolling for long file lists, smaller windows and extra messages.
 
 ## README screenshots and architecture
 

@@ -7,6 +7,20 @@
     Foreground="White">
 
     <Grid Padding="16,24">
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="TransferStatus" />
+                <!-- Leave room for the QR code and a two-line link at the default window height. -->
+                <VisualState x:Name="ReadyToShare">
+                    <VisualState.Setters>
+                        <Setter Target="IconSlot.Height" Value="56" />
+                        <Setter Target="IconSlot.Margin" Value="0" />
+                        <Setter Target="Heading.Margin" Value="0,8" />
+                        <Setter Target="Actions.Margin" Value="0,16,0,0" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
         <Border
             Padding="24"
             Background="#18181b"
@@ -21,7 +35,7 @@
                 </Grid.RowDefinitions>
                 <ContentControl Template="{StaticResource ScreenHeader}" IsTabStop="False" />
                 <StackPanel Grid.Row="1" MaxWidth="{StaticResource TransferControlsMaxWidth}">
-                    <StackPanel Spacing="8">
+                    <Grid x:Name="IconSlot" Height="{StaticResource ScreenIconHeight}" Margin="{StaticResource ScreenIconMargin}">
                         <Border
                             Width="56" Height="56"
                             Background="{StaticResource SnapCopyAccentTintBrush}" CornerRadius="28"
@@ -30,18 +44,16 @@
                                 x:Name="StateIcon" x:FieldModifier="internal"
                                 Glyph="&#xE898;" FontSize="26" Foreground="{StaticResource SnapCopyAccentBrush}" />
                         </Border>
-                        <TextBlock
-                            x:Name="Heading" x:FieldModifier="internal"
-                            Text="Uploading files" FontSize="32" Style="{StaticResource BoldText}"
-                            TextAlignment="Center" TextWrapping="Wrap" />
-                        <TextBlock
-                            x:Name="Subtitle" x:FieldModifier="internal"
-                            Text="Keep this window open while we upload."
-                            Foreground="#a1a1aa" FontSize="16"
-                            TextAlignment="Center" TextWrapping="Wrap"
-                            SelectionHighlightColor="{StaticResource SnapCopySelectionBrush}"
-                            AutomationProperties.LiveSetting="Polite" />
-                    </StackPanel>
+                    </Grid>
+                    <TextBlock
+                        x:Name="Heading" x:FieldModifier="internal"
+                        Text="Uploading files" Style="{StaticResource ScreenHeading}"
+                        Margin="{StaticResource ScreenHeadingMargin}" TextWrapping="Wrap" />
+                    <TextBlock
+                        x:Name="Subtitle" x:FieldModifier="internal"
+                        Text="Keep this window open while we upload." Style="{StaticResource ScreenSubtitle}"
+                        SelectionHighlightColor="{StaticResource SnapCopySelectionBrush}"
+                        AutomationProperties.LiveSetting="Polite" />
 
                     <ProgressBar
                         x:Name="UploadProgress" x:FieldModifier="internal"
@@ -63,7 +75,7 @@
                     </Grid>
                     <Button
                         x:Name="StopButton" x:FieldModifier="internal" Content="Cancel Upload"
-                        Margin="0,16,0,0" Style="{StaticResource ShareButton}" />
+                        Margin="{StaticResource ScreenActionMargin}" Style="{StaticResource ShareButton}" />
                     <TextBlock
                         x:Name="FailureDetails" x:FieldModifier="internal"
                         Visibility="Collapsed" Foreground="#fca5a5" FontSize="13"
@@ -101,14 +113,14 @@
 
                     <Grid
                         x:Name="Actions" x:FieldModifier="internal"
-                        Visibility="Collapsed" ColumnSpacing="12" Margin="0,16,0,0">
+                        Visibility="Collapsed" ColumnSpacing="12" Margin="{StaticResource ScreenActionMargin}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition x:Name="CopyColumn" x:FieldModifier="internal" Width="*" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Button
                             x:Name="CopyLinkButton" x:FieldModifier="internal"
-                            Content="Copy link" TabIndex="1" Style="{StaticResource ShareButton}" />
+                            Content="Copy Link" TabIndex="1" Style="{StaticResource ShareButton}" />
                         <Button
                             x:Name="DoneButton" x:FieldModifier="internal"
                             Grid.Column="1" Content="Done" Padding="8,10"

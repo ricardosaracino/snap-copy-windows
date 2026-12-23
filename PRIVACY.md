@@ -18,7 +18,7 @@ You choose **Standard Share** or **Secure Share** for each transfer. The first t
 
 Snap Copy saves the version of the notice you approved in local settings on this device. This approval covers both modes. The app asks again if the notice version changes.
 
-1. Select **Private by design** at the bottom left of the start or review screen.
+1. Select **Private by Design** at the bottom left of the start or review screen.
 2. In **Privacy & sharing**, select **Ask before uploading again**. Snap Copy clears your saved approval and closes the dialog. If the link is absent, the app will already ask before the next upload.
 
 Selecting **Close** keeps your current setting. Resetting approval leaves existing uploads in place. See [both screens in the Windows guide](https://github.com/ricardosaracino/snap-copy-windows#privacy-and-upload-approval).
@@ -34,16 +34,16 @@ The app sends files to `snapcopy.cc` over HTTPS for temporary storage and delive
 
 Both modes preserve information inside files, such as photo locations or document authors. Recipients can read that information when they open the file.
 
-Snap Copy generates the QR code on your PC. Scanning it opens the same address as **Copy link**. Neither contains your Secure Copy key or the sender token the app holds in memory to authorize uploads. Treat the QR code like the link, including when sharing a screenshot.
+Snap Copy generates the QR code on your PC. Scanning it opens the same address as **Copy Link**. Neither contains your Secure Copy key or the sender token the app holds in memory to authorize uploads. Treat the QR code like the link, including when sharing a screenshot.
 
 ## Your key and clipboard
 
-Enter a strong, unique key or use **Generate passphrase** to choose six random words from a list bundled with the app. Generation happens on your PC. The app clears both key fields when you leave the key screen and does not send the key you enter or generate to the service. Save it securely and share it separately from the download link. Snap Copy cannot recover it.
+Enter a strong, unique key or use **Generate Passphrase** to choose six random words from a list bundled with the app. Generation happens on your PC. The app clears both key fields when you leave the key screen and does not send the key you enter or generate to the service. Save it securely and share it separately from the download link. Snap Copy cannot recover it.
 
 While the key screen is open, Snap Copy asks Windows to block capture of its window, including generated passphrases and revealed keys. Some capture tools may ignore this setting. The app restores the previous capture setting when you return to your files.
 
 - When a key is visible, **Copy key**, **Ctrl+C** and **Ctrl+Insert** copy the entire key. Snap Copy asks Windows to exclude it from clipboard history and sync. Leaving the key screen does not clear the clipboard. Other apps can still read its current contents.
-- **Copy link** replaces the clipboard contents, so save your key first. Your usual Windows clipboard history and sync settings apply to the link.
+- **Copy Link** replaces the clipboard contents, so save your key first. Your usual Windows clipboard history and sync settings apply to the link.
 
 ## How long files stay available
 

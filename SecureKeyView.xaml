@@ -56,9 +56,16 @@
                         TextWrapping="Wrap" LineHeight="23" Margin="0,12,0,0" Foreground="#e4e4e7" />
                     <Grid Margin="0,22,0,4">
                         <TextBlock Text="Key" FontSize="16" Style="{StaticResource SemiBoldText}" VerticalAlignment="Center" />
-                        <Button x:Name="GenerateButton" Content="Generate passphrase" Click="OnGenerate"
-                                Background="Transparent" Foreground="{StaticResource SnapCopyAccentBrush}"
-                                Padding="0,6" HorizontalAlignment="Right" />
+                        <HyperlinkButton
+                            x:Name="GenerateButton" Click="OnGenerate" Style="{StaticResource TextAction}"
+                            MinHeight="36" HorizontalAlignment="Right"
+                            AutomationProperties.Name="{Binding Text, ElementName=GenerateLabel}">
+                            <HyperlinkButton.Resources>
+                                <SolidColorBrush x:Key="HyperlinkButtonForegroundPointerOver" Color="{StaticResource TextActionHoverColor}" />
+                                <SolidColorBrush x:Key="HyperlinkButtonForegroundPressed" Color="{StaticResource TextActionHoverColor}" />
+                            </HyperlinkButton.Resources>
+                            <TextBlock x:Name="GenerateLabel" Text="Generate Passphrase" />
+                        </HyperlinkButton>
                     </Grid>
                     <Grid>
                         <PasswordBox x:Name="Key" Style="{StaticResource KeyField}" AutomationProperties.Name="Key"

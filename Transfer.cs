@@ -89,7 +89,7 @@ namespace SnapCopy {
 
                 } catch (Exception) {
 
-                    View.CopyLinkButton.Content = "Try copying again";
+                    View.CopyLinkButton.Content = "Try Again";
                     SetStatus("Couldn’t copy the link. Select the share link to copy it manually.");
                 }
             };
@@ -355,6 +355,7 @@ namespace SnapCopy {
             var ready = count > 0;
             var updatingLink = ready && View.ShareContent.Visibility == Visibility.Visible;
 
+            VisualStateManager.GoToState(View, ready ? "ReadyToShare" : "TransferStatus", false);
             View.Heading.Text = ready ? "Ready to share" : issue != null ? "Check transfer" :
                 _saved.Count > 0 ? "Files unavailable" : "No files shared";
             View.Subtitle.Text = ready
@@ -376,7 +377,7 @@ namespace SnapCopy {
                 View.FailureDetails.Text = string.Join("\n", _failures);
                 View.FailureDetails.Visibility = _failures.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
                 View.ShareLink.Text = _api.Link;
-                View.CopyLinkButton.Content = "Copy link";
+                View.CopyLinkButton.Content = "Copy Link";
 
                 try {
 

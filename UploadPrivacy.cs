@@ -41,7 +41,7 @@ namespace SnapCopy {
             // UWP places the primary slot on the left. Only the right-hand Upload button grants consent.
             var title = secure ? "Upload with Secure Copy?" : "Upload with Standard Copy?";
             var content = await CreateContentAsync(UploadDestination, new Run {
-                Text = "Select Private by design to review this notice or reset your approval."
+                Text = "Select Private by Design to review this notice or reset your approval."
             });
             var dialog = CreateConfirmationDialog(title, content, "Cancel", "Upload");
 

@@ -2,20 +2,16 @@
 
 ## Unreleased
 
-- Keep Standard and Secure Copy compatible with the updated sharing service.
-- The Windows guide shows how to share files and reset upload approval.
-- Snap Copy updates large file selections more efficiently and uses less memory for encrypted photo previews.
-- Cancel Upload shows how many files finished. Continue resumes and Close exits. A finished transfer no longer asks you to resume.
-- Snap Copy uses Open Sans, rounded corners, a near-black background and fuchsia accents.
-- Share with Snap Copy opens File Explorer selections directly in review.
-- Buttons stay centered on resize and show a hand on hover. Share icons match the web app.
-- The file list has a slim fuchsia scrollbar. Both footer links brighten on hover.
-- The QR code, link and buttons fit without scrolling. Keyboard focus and the copy confirmation stay in place as files expire.
+## [2.0.1.0] - Draft
+
+- Choose Secure Copy to encrypt files, filenames and photo previews on your PC. Generate a six-word passphrase or enter your own key. Share it separately from the link or QR code.
+- Copy and paste your key to confirm it. Snap Copy asks Windows to block screenshots while you set the key. Fixed a crash when reopening Secure Copy after revealing a key.
+- Share with Snap Copy opens your File Explorer selection directly in review. Large selections update faster, and encrypted photo previews use less memory.
+- Select Cancel Upload to see how many files finished. Continue resumes the transfer. Close exits Snap Copy and leaves uploaded files available until they expire.
 - See the latest file warning during upload and all errors when it finishes.
-- Private by design opens privacy settings with a centered Close button and a link to reset approval. The privacy policy explains file access, copied keys and expiry.
-- Secure Copy explains key requirements. Copy and paste a passphrase to confirm it. The form fits the window and no longer flashes on Continue.
-- Snap Copy asks Windows to block screenshots on the key screen.
-- Fixed a crash when reopening Secure Copy after revealing a key.
+- The start, upload and error screens now use consistent spacing, larger text and clearer buttons. The QR code, link and buttons fit without scrolling at the default window size.
+- Keyboard focus and the copy confirmation stay in place as files expire. Try Again fits in narrow windows.
+- Select Private by Design to review the privacy notice or reset upload approval. The Windows guide shows both steps.
 
 ## [2.0.0.0] - Draft
 
