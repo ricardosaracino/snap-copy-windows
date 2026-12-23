@@ -7,7 +7,7 @@ The app and Windows icons use Tailwind v4 fuchsia `#ED6AFF`. The [Windows icon g
 | Use                   | Artwork                                                                                                                              | Size in pixels |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
 | README                | [Photo preview and sharing result](snap-copy-windows.png)                                                                            | 1440 × 810     |
-| Windows privacy guide | [Private by design](privacy-start.png) and [Privacy & sharing](privacy-and-sharing.png)                                              | 550 × 761      |
+| Windows privacy guide | [Private by Design](privacy-start.png) and [Privacy & sharing](privacy-and-sharing.png)                                              | 550 × 761      |
 | Microsoft Store       | [Five screenshots in listing order](store/LISTING.md#listing-assets)                                                                 | 1920 × 1080    |
 | Microsoft Store       | [Hero](store/snap-copy-super-hero-3840x2160.png)                                                                                     | 3840 × 2160    |
 | GitHub                | [Windows title](github/snap-copy-windows-github-1280x640.png) or [logo only](github/snap-copy-windows-github-logo-only-1280x640.png) | 1280 × 640     |

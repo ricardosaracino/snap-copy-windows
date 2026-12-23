@@ -1,6 +1,6 @@
 # Microsoft Store release
 
-Use the existing [Snap Copy product](https://apps.microsoft.com/detail/9N5R51NHG5RN) in [Partner Center](https://partner.microsoft.com/dashboard). Snap Copy is a UWP app for Windows 10 build 17763 or later and Windows 11 on x64. The current source version is `2.0.0.0`.
+Use the existing [Snap Copy product](https://apps.microsoft.com/detail/9N5R51NHG5RN) in [Partner Center](https://partner.microsoft.com/dashboard). Snap Copy is a UWP app for Windows 10 build 17763 or later and Windows 11 on x64. The current source version is `2.0.1.0`.
 
 | Identity                | Purpose                                                                   |
 | ----------------------- | ------------------------------------------------------------------------- |
@@ -59,9 +59,9 @@ Find the submission in `bin\Store\Submission`. Preview builds produce the same l
 
 | File                                          | Purpose                                                                |
 | --------------------------------------------- | ---------------------------------------------------------------------- |
-| `SnapCopy.Package_2.0.0.0_x64.msixupload`     | Partner Center **Packages** archive with the MSIX and matching symbols |
+| `SnapCopy.Package_2.0.1.0_x64.msixupload`     | Partner Center **Packages** archive with the MSIX and matching symbols |
 | `*.msixupload.sha256`                         | Local archive integrity check                                          |
-| `SnapCopy.Package_2.0.0.0_x64_Test\`          | Local certification MSIX, dependencies and deployment tools            |
+| `SnapCopy.Package_2.0.1.0_x64_Test\`          | Local certification MSIX, dependencies and deployment tools            |
 | `Listing\01-*.png` through `Listing\05-*.png` | Five 1920 × 1080 desktop screenshots                                   |
 | `Listing\AppTile.png`                         | Transparent 300 × 300 tile                                             |
 | `Listing\snap-copy-super-hero-3840x2160.png`  | 3840 × 2160 hero image                                                 |
@@ -137,8 +137,8 @@ Snap Copy registers an x64 IExplorerCommand DLL through packaged COM. Windows ho
 
 ## Notes for certification
 
-Launch Snap Copy from Start. No sign-in is required. Drag one small sample file into the window. Right-click another file with a different name in File Explorer and choose Share with Snap Copy. Remove one file, add it back with Choose files and select Standard Share. On first use, cancel the notice and verify that the selection remains. Select Standard Share again, accept the notice and keep the window open. Scan the QR code or open the copied link and check that both files are available. Select Done to close the window.
+Launch Snap Copy from Start. No sign-in is required. Drag one small sample file into the window. Right-click another file with a different name in File Explorer and choose Share with Snap Copy. Remove one file, add it back with Choose Files and select Standard Share. On first use, cancel the notice and verify that the selection remains. Select Standard Share again, accept the notice and keep the window open. Scan the QR code or open the copied link and check that both files are available. Select Done to close the window.
 
 Right-click a sample file and verify that Share with Snap Copy appears as a single command. Select it, choose Secure Copy and cancel. Verify the file remains selected for Standard Share. Choose Secure Copy again, generate a passphrase, copy it with Ctrl+C and paste it into Confirm key. Save the test key separately. Select Continue and then Secure Share. Open the secure link in the web app and unlock with the separate key. Verify the filename, original and preview, then select Done. During a separate sample upload, select Cancel Upload. Verify that Continue resumes the remaining files. Select Cancel Upload again and confirm that Close exits Snap Copy.
 
-Repeat through Share → Snap Copy in File Explorer. This opens a separate preview. Verify removal before upload and close the result with Done. Select Private by design on the selection screen and verify that Privacy & sharing opens. Check that Read the privacy policy opens https://snapcopy.cc/privacy-policy and that Close leaves approval unchanged. Select the Ask before uploading again link. Reopen the dialog to verify the link is gone, then start a transfer and confirm the notice appears again.
+Repeat through Share → Snap Copy in File Explorer. This opens a separate preview. Verify removal before upload and close the result with Done. Select Private by Design on the selection screen and verify that Privacy & sharing opens. Check that Read the privacy policy opens https://snapcopy.cc/privacy-policy and that Close leaves approval unchanged. Select the Ask before uploading again link. Reopen the dialog to verify the link is gone, then start a transfer and confirm the notice appears again.

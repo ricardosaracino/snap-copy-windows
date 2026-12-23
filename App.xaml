@@ -16,6 +16,20 @@
             <Setter Property="FontFamily" Value="{StaticResource OpenSansBold}" />
             <Setter Property="FontWeight" Value="Bold" />
         </Style>
+        <Style x:Key="ScreenHeading" TargetType="TextBlock" BasedOn="{StaticResource BoldText}">
+            <Setter Property="FontSize" Value="32" />
+            <Setter Property="TextAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="ScreenSubtitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Foreground" Value="#a1a1aa" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <x:Double x:Key="ScreenIconHeight">82</x:Double>
+        <Thickness x:Key="ScreenIconMargin">0,18,0,0</Thickness>
+        <Thickness x:Key="ScreenHeadingMargin">0,24,0,30</Thickness>
+        <Thickness x:Key="ScreenActionMargin">0,52,0,0</Thickness>
         <!-- Tailwind v4 fuchsia-400 in sRGB, matching the web app. -->
         <Color x:Key="SnapCopyAccentColor">#ED6AFF</Color>
         <SolidColorBrush x:Key="SnapCopyAccentBrush" Color="{StaticResource SnapCopyAccentColor}" />
@@ -63,13 +77,14 @@
             <Setter Property="SecondaryButtonStyle" Value="{StaticResource RoundedButton}" />
             <Setter Property="CloseButtonStyle" Value="{StaticResource RoundedButton}" />
         </Style>
-        <Style x:Key="FooterLink" TargetType="HyperlinkButton">
+        <Color x:Key="TextActionHoverColor">#f4a6ff</Color>
+        <Style x:Key="TextAction" TargetType="HyperlinkButton">
             <Setter Property="CornerRadius" Value="{StaticResource SnapCopyControlRadius}" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Foreground" Value="#c4c4cc" />
+            <Setter Property="Foreground" Value="{StaticResource SnapCopyAccentBrush}" />
             <Setter Property="FontFamily" Value="{StaticResource OpenSansSemiBold}" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="14" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="MinHeight" Value="28" />
         </Style>

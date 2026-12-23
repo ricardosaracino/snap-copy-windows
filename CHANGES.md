@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [2.0.1.0] - Draft
+
 ### Added
 
 - Add an inline Mermaid diagram and API route table to the README showing Windows entry points, public limits, upload components and both sharing modes.
@@ -17,16 +19,18 @@
 - Show a pointing hand over enabled buttons, including file actions, key visibility toggles and dialog buttons. Match the web app’s lighter primary and secondary button colors on hover and press without fading text or icons.
 - Match the web app’s Tailwind v4 fuchsia (`#ED6AFF`) on primary controls, the privacy policy link, key selection, focus borders and progress bars. Use the same translucent accent for the drop area and transfer status badge.
 - Update the Windows icons, splash screen and Microsoft Store artwork to match the app accent. Refresh the five Store screenshots and README overview with the current sharing controls. Display all five screenshots in Store order in the README, each linked to the full-size image. Add GitHub previews and alternate Store tiles.
-- Center the two equal-width buttons on the start and review screens with a fixed 12-pixel gap, even in wide windows. Keep **Choose files** on the left and the primary action on the right. Use the web app’s share icon for both **Standard Share** and **Secure Share**.
-- Show a lock and **Private by design** on the left of the start and review screens and a fuchsia mode switch on the right during review. Brighten both links on hover and press without adding an outline. In the upload notice, place **Cancel** and **Upload** 12 pixels apart.
+- Use title case for action buttons, including **Choose Files** and **Copy Link**. Center the two equal-width buttons on the start and review screens with a fixed 12-pixel gap, even in wide windows. Keep the primary action on the right. Use the web app’s share icon for both **Standard Share** and **Secure Share**.
+- Show a lock and **Private by Design** on the left of the start and review screens. Use 14 px semibold text for both footer actions and **Generate Passphrase**. Match the fuchsia color and hover behavior of **Generate Passphrase** and the review mode switch. In the upload notice, place **Cancel** and **Upload** 12 pixels apart.
+- Align the start, upload and no-files screens with 32 px headings, 16 px supporting text and 52 px above the action buttons. Keep the sharing result compact so the QR code and link fit together.
 - Give the file list a 4 px fuchsia scrollbar with a transparent track. Keep the wider drag area.
 - Show the latest file warning during upload and the full list when the batch finishes. Show transfer errors once in muted, centered text below the heading when no files are available.
 - Center the single **Close** button in **Privacy & sharing**. Show **Ask before uploading again** as a link only when upload approval is saved. Open the production privacy policy in all builds, including local development builds.
-- Let the Secure Copy card expand with the window. Use matching black buttons for **Cancel** and **Choose files**. Keep key fields dark while focused and fit the reveal buttons to their rounded edges.
+- Let the Secure Copy card expand with the window. Use matching black buttons for **Cancel** and **Choose Files**. Keep key fields dark while focused and fit the reveal buttons to their rounded edges.
 - Explain that Secure Copy encrypts files before upload and the key stays on the device. Show the four-character minimum and matching key requirement above the fields. Recommend 16 or more characters for stronger protection. Keep **Continue** disabled until both keys are valid and match, without showing warnings while typing.
 
 ### Fixed
 
+- Keep the link-copy retry button readable at the minimum window width by shortening its label to **Try Again**.
 - Skip the resume prompt when the final file finishes as you cancel. Keep keyboard focus and the copied-link confirmation in place as individual files expire.
 - Increase the default window height by 15 px so the QR code, a two-line share link and both buttons fit without scrolling.
 - Prevent the key fields from flashing empty and gray when returning to file selection or review. Clear both fields when the key screen closes and show a progress indicator only if setup takes longer than 250 ms.
@@ -44,9 +48,9 @@
 
 ### Technical Changes
 
-- Match upload receipts to listed files by `slug` in Standard and Secure Copy. Count available files and find the next expiry in one pass, ignoring unrelated entries. The API must return `slug` in both responses before this client is deployed.
+- Match upload receipts to listed files by `slug` in Standard and Secure Copy. Count available files and find the next expiry in one pass, ignoring unrelated entries. Before distributing this release, deploy the v2 API and compatible download pages. Verify that `GET /api/v2/environment` returns the public limits and both listing responses include `slug`.
 - Wait for approval before copying the selection. Reuse the bundled word list while the key screen is open and validate matching keys after a single normalization of each field.
-- Open the verified symbols entry directly during Store package validation. Test missing, mismatched and empty symbols archives, missing debug symbols and unexpected files without a release build.
+- Open the verified symbols entry directly during Store package validation. Test missing, mismatched and empty symbols archives, missing debug symbols and unexpected files without a release build. Keep temporary archives open while copying and editing them so other processes cannot interrupt the tests by locking a copy.
 - Remove unused file and transfer deletion requests from the Windows client. Share the retry logic across attempts and the button setup across upload confirmation dialogs.
 - Expand offline tests for selection order and totals, retry decisions, late cancellation, key confirmation, encrypted preview uploads, expiry and sender credential cleanup.
 - Add `Run-SnapCopy.ps1 -LocalServer` for Debug deployments that use the API on localhost port 3000 and the web app on port 4200. Keep upload approval separate from the public service.

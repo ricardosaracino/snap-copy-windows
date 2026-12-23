@@ -60,8 +60,10 @@
             <ScrollViewer
                 x:Name="EmptyState" Grid.Row="1" Grid.Column="1" TabIndex="0" IsTabStop="False"
                 HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
-                <StackPanel Margin="0,18,0,0">
-                    <Canvas Width="80" Height="82" HorizontalAlignment="Center" IsHitTestVisible="False">
+                <StackPanel>
+                    <Canvas
+                        Width="80" Height="{StaticResource ScreenIconHeight}" Margin="{StaticResource ScreenIconMargin}"
+                        HorizontalAlignment="Center" IsHitTestVisible="False">
                         <Path
                             Data="M11,59 Q2,59 2,50 V11 Q2,2 11,2 H39 Q48,2 48,11"
                             Stroke="{StaticResource SnapCopyAccentBrush}" StrokeThickness="3"
@@ -76,24 +78,23 @@
                             Data="M52,50 L76,68 L65,69 L71,79 L65,81 L59,71 L52,78 Z"
                             Fill="White" Stroke="Black" StrokeThickness="2.5" StrokeLineJoin="Round" />
                     </Canvas>
-                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center" Margin="0,24,0,0">
-                        <TextBlock Text="Drop files anywhere" FontSize="32" Style="{StaticResource SemiBoldText}" />
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center" Margin="{StaticResource ScreenHeadingMargin}">
+                        <TextBlock Text="Drop files anywhere" Style="{StaticResource ScreenHeading}" />
                     </Viewbox>
-                    <TextBlock
-                        TextWrapping="Wrap" TextAlignment="Center" MaxWidth="380" Margin="0,30,0,0"
-                        FontSize="14" Foreground="#a1a1aa">
+                    <TextBlock Style="{StaticResource ScreenSubtitle}">
                         You can also right-click files in File Explorer and choose
                         <LineBreak />
                         <Run FontFamily="{StaticResource OpenSansSemiBold}" FontWeight="SemiBold"
                             Foreground="#e4e4e7" Text="Share with Snap Copy." />
                     </TextBlock>
-                    <Grid Margin="0,52,0,0" ColumnSpacing="12" MaxWidth="{StaticResource TransferControlsMaxWidth}">
+                    <Grid Margin="{StaticResource ScreenActionMargin}" ColumnSpacing="12"
+                        MaxWidth="{StaticResource TransferControlsMaxWidth}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Button
-                            x:Name="ChooseButton" Click="OnAddFilesClicked" Content="Choose files"
+                            x:Name="ChooseButton" Click="OnAddFilesClicked" Content="Choose Files"
                             Style="{StaticResource ShareButton}" Padding="8,10" TabIndex="0" />
                         <Button
                             x:Name="ModeButton" Grid.Column="1" Click="OnSwitchMode"
@@ -239,7 +240,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Button
-                    x:Name="AddButton" Grid.Column="0" Click="OnAddFilesClicked" Content="Choose files"
+                    x:Name="AddButton" Grid.Column="0" Click="OnAddFilesClicked" Content="Choose Files"
                     Style="{StaticResource ShareButton}" Padding="8,10" />
                 <Button
                     x:Name="CancelButton" Grid.Column="0" Click="OnCancelClicked" Content="Cancel"
@@ -270,12 +271,12 @@
         </Grid>
         <Grid x:Name="Footer" Grid.Row="1" Margin="41,0,41,4" ColumnSpacing="12">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <HyperlinkButton
                 x:Name="PrivacyButton" HorizontalAlignment="Left"
-                Style="{StaticResource FooterLink}" Click="OnPrivacyClicked" TabIndex="5"
+                Style="{StaticResource TextAction}" Foreground="#c4c4cc" Click="OnPrivacyClicked" TabIndex="5"
                 AutomationProperties.Name="{Binding Text, ElementName=PrivacyLabel}"
                 AutomationProperties.HelpText="Open Privacy &amp; sharing"
                 ToolTipService.ToolTip="Privacy &amp; sharing">
@@ -286,17 +287,16 @@
                 <StackPanel Orientation="Horizontal" Spacing="5">
                     <FontIcon Glyph="&#xE72E;" FontSize="12" Opacity="0.82"
                         VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-                    <TextBlock x:Name="PrivacyLabel" Text="Private by design" VerticalAlignment="Center" />
+                    <TextBlock x:Name="PrivacyLabel" Text="Private by Design" VerticalAlignment="Center" />
                 </StackPanel>
             </HyperlinkButton>
             <HyperlinkButton
                 x:Name="ReviewModeButton" Grid.Column="1" HorizontalAlignment="Right"
-                Style="{StaticResource FooterLink}" Click="OnSwitchMode" TabIndex="6"
-                Foreground="{StaticResource SnapCopyAccentBrush}"
+                Style="{StaticResource TextAction}" Click="OnSwitchMode" TabIndex="6"
                 Visibility="Collapsed" AutomationProperties.Name="{Binding Text, ElementName=ModeLabel}">
                 <HyperlinkButton.Resources>
-                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPointerOver" Color="#f4a6ff" />
-                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPressed" Color="#f4a6ff" />
+                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPointerOver" Color="{StaticResource TextActionHoverColor}" />
+                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPressed" Color="{StaticResource TextActionHoverColor}" />
                 </HyperlinkButton.Resources>
                 <TextBlock Text="{Binding Text, ElementName=ModeLabel}" VerticalAlignment="Center" />
             </HyperlinkButton>

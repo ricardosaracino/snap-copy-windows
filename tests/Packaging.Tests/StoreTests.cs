@@ -158,6 +158,18 @@ internal static class StoreTests
             "Invalid artwork leaves the last good listing intact");
     }
 
+    private static void EditArchiveCopy(string source, string destination, Action<ZipArchive> edit)
+    {
+        // Keep the copy open so another process cannot lock it before the edit.
+        using var copy = File.Create(destination);
+        using (var input = File.OpenRead(source))
+            input.CopyTo(copy);
+
+        copy.Position = 0;
+        using var zip = new ZipArchive(copy, ZipArchiveMode.Update);
+        edit(zip);
+    }
+
     public static void Archive(string root, string upload, string configPath)
     {
         var config = PackageConfig.Store(configPath);
@@ -169,10 +181,7 @@ internal static class StoreTests
         using (var outer = ZipFile.OpenRead(upload))
             outer.Entries.Single(e => e.Name.EndsWith(".msix")).ExtractToFile(original);
 
-        File.Copy(upload, noSymbols);
-
-        using (var outer = ZipFile.Open(noSymbols, ZipArchiveMode.Update))
-            outer.Entries.Single(e => e.Name.EndsWith(".appxsym")).Delete();
+        EditArchiveCopy(upload, noSymbols, outer => outer.Entries.Single(e => e.Name.EndsWith(".appxsym")).Delete());
 
         Rejects(() => Package.Verify(noSymbols, config), "symbols archive");
         Rejects(() => Package.Verify(original, config with { PackageName = "Wrong.Identity" }), "Package identity");
@@ -188,24 +197,18 @@ internal static class StoreTests
             "libsodium.dll", "libwebp.dll", "libsharpyuv.dll", "Assets/English.txt"
         })
         {
-            File.Copy(original, changed, true);
-
-            using (var zip = ZipFile.Open(changed, ZipArchiveMode.Update))
-                zip.GetEntry(name)!.Delete();
-
+            EditArchiveCopy(original, changed, zip => zip.GetEntry(name)!.Delete());
             Rejects(() => Package.Verify(changed, config), name);
         }
 
-        File.Copy(original, changed, true);
-
-        using (var zip = ZipFile.Open(changed, ZipArchiveMode.Update))
-        using (var exe = zip.GetEntry("SnapCopy.exe")!.Open())
+        EditArchiveCopy(original, changed, zip =>
         {
+            using var exe = zip.GetEntry("SnapCopy.exe")!.Open();
             exe.Position = 65536;
             int value = exe.ReadByte();
             exe.Position--;
             exe.WriteByte((byte)(value ^ 1));
-        }
+        });
 
         Rejects(() => Package.Verify(changed, config), "Block map hash mismatch");
 
@@ -224,8 +227,12 @@ internal static class StoreTests
         {
             var copy = new XElement(manifest);
             mutate(copy);
-            File.Copy(original, changed, true);
-            WriteEntry(changed, "AppxManifest.xml", copy.ToString());
+            EditArchiveCopy(original, changed, zip =>
+            {
+                using var stream = zip.GetEntry("AppxManifest.xml")!.Open();
+                stream.SetLength(0);
+                copy.Save(stream);
+            });
             Rejects(() => Package.Verify(changed, expected), reason);
         }
 
