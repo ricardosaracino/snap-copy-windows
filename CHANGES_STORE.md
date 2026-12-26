@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## [2.0.3.0] - Draft
+
+- Use Secure Copy to encrypt files, names and photo previews on your PC. Generate a six-word passphrase or enter your own key and send it separately.
+- Choose whether to keep the current transfer or review a new selection from File Explorer. Starting a new transfer leaves previous uploads in place.
+- Pause with Cancel Upload and choose whether to continue. Files that finished uploading stay available until they expire.
+- See how to share files again when they’re no longer available. The app uses less memory to draw QR codes.
+- Review the updated upload notice or reset your approval under Private by Design. Dialogs now match the main cards.
+
+## [2.0.2.0] - Draft
+
+- Dialogs now match the dark background of the main cards.
+- When you share more files from File Explorer, choose whether to keep the current transfer or start a new one.
+
 ## [2.0.1.0] - Draft
 
 - Choose Secure Copy to encrypt files, filenames and photo previews on your PC. Generate a six-word passphrase or enter your own key. Share it separately from the link or QR code.

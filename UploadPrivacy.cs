@@ -26,7 +26,8 @@ namespace SnapCopy {
             "With Standard Copy, the service and anyone with the link or QR code can read files, names and previews.\n\n" +
             "With Secure Copy, this device encrypts files, names and previews first. The service sees sizes and " +
             "encryption details. Recipients also need your key. Send it separately. Snap Copy can’t recover it.\n\n" +
-            "Each file expires separately. Closing this window doesn’t delete uploads. Keep your originals.";
+            "Each file expires separately. Closing Snap Copy or starting a new transfer leaves uploads in place. " +
+            "Keep your originals.";
 
         private static bool HasSavedApproval =>
             ApplicationData.Current.LocalSettings.Values.TryGetValue(ConsentSetting, out var version) &&
@@ -71,8 +72,11 @@ namespace SnapCopy {
             reset.Click += ResetApproval;
 
             try {
+
                 await dialog.ShowAsync();
+
             } finally {
+
                 reset.Click -= ResetApproval;
             }
 
@@ -89,16 +93,23 @@ namespace SnapCopy {
 
             var status = uploaded == 0 ? "No files have finished uploading yet." :
                 $"{uploaded} of {total} {(total == 1 ? "file" : "files")} uploaded.";
-            var panel = CreatePanel();
-            panel.Children.Add(new TextBlock {
-                Text = status + " Files already uploaded stay on the server until they expire.\n\n" +
-                    "Select Close to exit Snap Copy or Continue to finish the upload.",
-                TextWrapping = TextWrapping.Wrap
-            });
-
-            var dialog = CreateConfirmationDialog("Cancel upload?", panel, "Close", "Continue");
+            var message = status + " Files already uploaded stay on the server until they expire.\n\n" +
+                "Select Close to exit Snap Copy or Continue to finish the upload.";
+            var dialog = CreateConfirmationDialog("Cancel upload?", CreatePanel(message), "Close", "Continue");
 
             return await dialog.ShowAsync() != ContentDialogResult.Primary;
+        }
+
+        internal static async Task<bool> AskToStartNewTransferAsync(bool linkVisible) {
+
+            var message = linkVisible
+                ? "Continuing will close this screen and open the new files for review. " +
+                    "Select Cancel if you need to copy the current link first."
+                : "Continuing will stop any upload in progress and open the new files for review. " +
+                    "Files already uploaded stay on the server until they expire.";
+            var dialog = CreateConfirmationDialog("Start a new transfer?", CreatePanel(message), "Cancel", "Continue");
+
+            return await dialog.ShowAsync() == ContentDialogResult.Secondary;
         }
 
         private static ContentDialog CreateConfirmationDialog(string title, StackPanel content,
@@ -115,10 +126,11 @@ namespace SnapCopy {
             };
         }
 
-        private static StackPanel CreatePanel() {
+        private static StackPanel CreatePanel(string message) {
 
             var panel = new StackPanel { Spacing = 12 };
             panel.Loaded += OnContentLoaded;
+            panel.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
 
             return panel;
         }
@@ -144,16 +156,11 @@ namespace SnapCopy {
 
         private static async Task<StackPanel> CreateContentAsync(string destination, Inline action) {
 
-            var panel = CreatePanel();
-
             var settingsNow = TransferSettings.Current;
             var retention = settingsNow == null ? "" :
+                settingsNow.UploadRetentionMinutes == 1 ? " Files normally stay available for 1 minute." :
                 $" Files normally stay available for {settingsNow.UploadRetentionMinutes:N0} minutes.";
-
-            panel.Children.Add(new TextBlock {
-                Text = $"Snap Copy checks public limits on startup. {destination}\n\n" + Disclosure + retention,
-                TextWrapping = TextWrapping.Wrap
-            });
+            var panel = CreatePanel($"Snap Copy checks public limits on startup. {destination}\n\n" + Disclosure + retention);
 
             panel.Children.Add(new TextBlock {
                 TextWrapping = TextWrapping.Wrap,

@@ -28,16 +28,13 @@ Snap Copy uses an online service at snapcopy.cc and requires an internet connect
 
 file sharing, file transfer, QR code, send to phone, download link, File Explorer, Windows Share
 
-## What's new in 2.0.1.0
+## What's new in 2.0.3.0
 
-- Choose Secure Copy to encrypt files, filenames and photo previews on your PC. Generate a six-word passphrase or enter your own key. Share it separately from the link or QR code.
-- Copy and paste your key to confirm it. Snap Copy asks Windows to block screenshots while you set the key. Fixed a crash when reopening Secure Copy after revealing a key.
-- Share with Snap Copy opens your File Explorer selection directly in review. Large selections update faster, and encrypted photo previews use less memory.
-- Select Cancel Upload to see how many files finished. Continue resumes the transfer. Close exits Snap Copy and leaves uploaded files available until they expire.
-- See the latest file warning during upload and all errors when it finishes.
-- The start, upload and error screens now use consistent spacing, larger text and clearer buttons. The QR code, link and buttons fit without scrolling at the default window size.
-- Keyboard focus and the copy confirmation stay in place as files expire. Try Again fits in narrow windows.
-- Select Private by Design to review the privacy notice or reset upload approval. The Windows guide shows both steps.
+- Use Secure Copy to encrypt files, names and photo previews on your PC. Generate a six-word passphrase or enter your own key and send it separately.
+- Choose whether to keep the current transfer or review a new selection from File Explorer. Starting a new transfer leaves previous uploads in place.
+- Pause with Cancel Upload and choose whether to continue. Files that finished uploading stay available until they expire.
+- See how to share files again when they’re no longer available. The app uses less memory to draw QR codes.
+- Review the updated upload notice or reset your approval under Private by Design. Dialogs now match the main cards.
 
 ## Listing assets
 

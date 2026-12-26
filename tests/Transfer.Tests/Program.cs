@@ -186,6 +186,9 @@ try
             Check(picture.Preview == null && picture.File == null && Directory.GetFiles(root.FullName).Length == 1,
                 "Release the preview and remove its temporary file.");
         }
+        api.FinishUploads();
+        Check(api.Ready && !api.Authorized, "Release sender credentials before showing the download link.");
+        await AssertInvalid(() => api.UploadAsync(file, staged, default, null), "Block writes after finishing uploads.");
         filter.Reply = (method, route, auth, body) =>
         {
             Check(method == "GET" && route == $"{prefix}/download/{id:D}" && !auth, "List without sender authorization.");
@@ -231,7 +234,7 @@ try
                     (status != 413 || error.Message.Contains("storage is full")), $"Honor HTTP {status} even without JSON.");
         }
         api.Forget();
-        Check(!api.Authorized && !api.Ready, "Closing a transfer clears the sender credentials and upload state.");
+        Check(!api.Authorized && !api.Ready && api.Deadline == default, "Closing a transfer clears the sender credentials, deadline and upload state.");
         Check(api.GetAvailability(receipts, files, now).Count == 0, "A closed transfer cannot expose a cached link.");
         await AssertInvalid(() => api.UploadAsync(file, null, default, null), "Reject uploads after closing a transfer.");
         filter.Reply = (method, route, auth, _) =>

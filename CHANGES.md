@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+## [2.0.3.0] - Draft
+
+### Improved
+
+- Reuse the reviewed selection’s byte total when starting an upload. Draw QR codes one row at a time to avoid allocating a second full-size bitmap.
+- Explain how to share the originals again when no files remain available and there is no other error to display.
+- Clarify in the upload notice and Windows privacy policy that starting another transfer leaves existing uploads in place. Document the File Explorer confirmation with a screenshot and refresh the upload, result, overview and privacy images.
+
+### Security
+
+- Release the sender token as soon as the upload queue finishes. Continue checking file availability and expiry without write credentials.
+
+### Technical Changes
+
+- Share the app’s neutral colors, error text colors and dialog styling across the selection, key and transfer screens. Reuse the dialog content builder and remove redundant transfer state.
+- Detach progress callbacks after each upload attempt and reuse the download address throughout the transfer.
+- Rebuild the Explorer command when its manifest or native inputs change. Avoid recompiling it for repeated packaging steps with the same inputs.
+- Check that each MSIX payload appears exactly once in the block map. Test omitted entries, duplicate files and repeated map entries on copies of the release packages.
+
+## [2.0.2.0] - Draft
+
+### Improved
+
+- Use the same charcoal background (`#18181B`) for all dialogs and main cards.
+- Ask **Start a new transfer?** when File Explorer sends files during an upload or while its result is open. **Cancel** keeps the current transfer. **Continue** stops any unfinished upload and opens the new files for review. Remove the inline warning that stayed above the QR code.
+
 ## [2.0.1.0] - Draft
 
 ### Added

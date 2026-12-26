@@ -212,6 +212,21 @@ internal static class StoreTests
 
         Rejects(() => Package.Verify(changed, config), "Block map hash mismatch");
 
+        EditArchiveCopy(original, changed, zip => zip.CreateEntry("missing-from-map.txt"));
+        Rejects(() => Package.Verify(changed, config), "Missing block map entry");
+        EditArchiveCopy(original, changed, zip => zip.CreateEntry("LICENSE"));
+        Rejects(() => Package.Verify(changed, config), "Duplicate package file");
+        EditArchiveCopy(original, changed, zip =>
+        {
+            var map = Package.ReadXml(zip, "AppxBlockMap.xml");
+            var file = map.Elements().First();
+            file.AddAfterSelf(new XElement(file));
+            using var stream = zip.GetEntry("AppxBlockMap.xml")!.Open();
+            stream.SetLength(0);
+            map.Save(stream);
+        });
+        Rejects(() => Package.Verify(changed, config), "Duplicate or unexpected block map file");
+
         XElement manifest;
         using (var zip = ZipFile.OpenRead(original))
             manifest = Package.ReadXml(zip);

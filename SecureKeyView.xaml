@@ -20,7 +20,7 @@
             <Setter Property="CornerRadius" Value="{StaticResource SnapCopyControlRadius}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="BorderBrush" Value="#52525b" />
-            <Setter Property="Background" Value="#09090b" />
+            <Setter Property="Background" Value="{StaticResource SnapCopyWindowBrush}" />
             <Setter Property="Foreground" Value="White" />
             <Setter Property="SelectionHighlightColor" Value="{StaticResource SnapCopySelectionBrush}" />
             <Setter Property="PasswordRevealMode" Value="Hidden" />
@@ -34,13 +34,14 @@
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="CornerRadius" Value="0,8,8,0" />
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="#c4c4cc" />
+            <Setter Property="Foreground" Value="{StaticResource SnapCopySecondaryTextBrush}" />
         </Style>
     </UserControl.Resources>
     <Grid Background="{StaticResource SnapCopyWindowBrush}" Padding="16,24">
         <Border
             Padding="24"
-            Background="#18181b" BorderBrush="#3f3f46" BorderThickness="1" CornerRadius="{StaticResource SnapCopyCardRadius}">
+            Background="{StaticResource SnapCopyCardBrush}" BorderBrush="{StaticResource SnapCopyBorderBrush}" BorderThickness="1"
+            CornerRadius="{StaticResource SnapCopyCardRadius}">
             <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" IsTabStop="False">
                 <StackPanel MaxWidth="{StaticResource TransferControlsMaxWidth}">
                     <StackPanel Orientation="Horizontal" Spacing="10">
@@ -50,10 +51,10 @@
                     </StackPanel>
                     <TextBlock
                         Text="Your key encrypts your files before upload. Your key stays on this device."
-                        TextWrapping="Wrap" LineHeight="23" Margin="0,12,0,0" Foreground="#e4e4e7" />
+                        TextWrapping="Wrap" LineHeight="23" Margin="0,12,0,0" Foreground="{StaticResource SnapCopyBodyBrush}" />
                     <TextBlock
                         Text="Both fields must match and contain at least 4 characters. We recommend 16 or more characters for stronger protection."
-                        TextWrapping="Wrap" LineHeight="23" Margin="0,12,0,0" Foreground="#e4e4e7" />
+                        TextWrapping="Wrap" LineHeight="23" Margin="0,12,0,0" Foreground="{StaticResource SnapCopyBodyBrush}" />
                     <Grid Margin="0,22,0,4">
                         <TextBlock Text="Key" FontSize="16" Style="{StaticResource SemiBoldText}" VerticalAlignment="Center" />
                         <HyperlinkButton
@@ -84,7 +85,7 @@
                             <FontIcon Glyph="&#xE7B3;" FontSize="16" />
                         </ToggleButton>
                     </Grid>
-                    <TextBlock x:Name="Error" Visibility="Collapsed" Foreground="#fca5a5" TextWrapping="Wrap"
+                    <TextBlock x:Name="Error" Visibility="Collapsed" Foreground="{StaticResource SnapCopyErrorBrush}" TextWrapping="Wrap"
                         Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite" />
                     <Grid Margin="0,16,0,0" ColumnSpacing="12">
                         <Grid.ColumnDefinitions>

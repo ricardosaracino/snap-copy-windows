@@ -9,6 +9,10 @@ namespace SnapCopy {
         // Fetch once without blocking activation. Missing settings leave validation to the API.
         private static readonly Lazy<Task<TransferSettings>> Settings =
             new Lazy<Task<TransferSettings>>(() => Task.Run(() => TransferApi.GetEnvironmentAsync()));
+        private static readonly (ulong Bytes, string Unit)[] Units = {
+            (1073741824, "GiB"), (1000000000, "GB"), (1048576, "MiB"),
+            (1000000, "MB"), (1024, "KiB"), (1000, "kB")
+        };
 
         internal static void Load() => _ = Settings.Value;
         internal static TransferSettings Current => Settings.IsValueCreated && Settings.Value.Status == TaskStatus.RanToCompletion
@@ -58,14 +62,9 @@ namespace SnapCopy {
 
         internal static string FormatLimit(ulong bytes) {
 
-            var units = new[] {
-                (1073741824UL, "GiB"), (1000000000UL, "GB"), (1048576UL, "MiB"),
-                (1000000UL, "MB"), (1024UL, "KiB"), (1000UL, "kB")
-            };
-
-            foreach (var unit in units) {
-                if (bytes % unit.Item1 == 0) {
-                    return $"{bytes / unit.Item1} {unit.Item2}";
+            foreach (var unit in Units) {
+                if (bytes % unit.Bytes == 0) {
+                    return $"{bytes / unit.Bytes} {unit.Unit}";
                 }
             }
 

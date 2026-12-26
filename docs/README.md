@@ -18,6 +18,8 @@ The [README](../README.md) displays all five Store screenshots in listing order.
 
 The [privacy walkthrough](../README.md#privacy-and-upload-approval) shows the empty start screen and the dialog with approval saved. Capture only the app window. Keep the two walkthrough images here, outside the Store listing directory.
 
+The [new transfer prompt](new-transfer.png) shows what happens when File Explorer sends another selection while a download link is open. Capture the dialog without a real link or QR code. Keep this image outside the Store listing too.
+
 ## Store icons
 
 The [active 300 × 300 tile](store/AppTile.png) and five `Assets/StoreLogo.scale-*.png` files use the transparent set. [Compare both backgrounds](store-icons/compare.png) at full and reduced sizes.

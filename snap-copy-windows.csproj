@@ -21,6 +21,7 @@
     <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
     <SnapCopyAppManifest Condition="'$(SnapCopyAppManifest)' == ''">$(MSBuildProjectDirectory)\Package.appxmanifest</SnapCopyAppManifest>
     <SnapCopyAppSettings Condition="'$(SnapCopyAppSettings)' == ''">$(MSBuildProjectDirectory)\AppSettings.json</SnapCopyAppSettings>
+    <ExplorerOutput>$(MSBuildProjectDirectory)\obj\$(Platform)\$(Configuration)\ShellExtension</ExplorerOutput>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Debug' and '$(SnapCopyLocalServer)' == 'true'">
     <DefineConstants>$(DefineConstants);SNAPCOPY_LOCAL_SERVER</DefineConstants>
@@ -76,7 +77,7 @@
     <Content Include="LICENSE" />
     <Content Include="Licenses\*.txt" />
     <Content Include="Properties\Default.rd.xml" />
-    <Content Include="obj\$(Platform)\$(Configuration)\ShellExtension\SnapCopy.ShellExtension.dll">
+    <Content Include="$(ExplorerOutput)\SnapCopy.ShellExtension.dll">
       <Link>ShellExtension\SnapCopy.ShellExtension.dll</Link>
     </Content>
     <!-- 6.2.15 requires newer .NET Native 2.3 runtimes than the ones it supplies. -->
@@ -111,7 +112,17 @@
       <Output TaskParameter="OutputFile" ItemName="FileWrites" />
     </WriteCodeFragment>
   </Target>
-  <Target Name="BuildExplorerCommand" BeforeTargets="PrepareForBuild">
-    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\ShellExtension\Build.ps1&quot; -Platform &quot;$(Platform)&quot; -ManifestPath &quot;$(SnapCopyAppManifest)&quot; -OutputDirectory &quot;$(MSBuildProjectDirectory)\obj\$(Platform)\$(Configuration)\ShellExtension&quot;" />
+  <!-- WAP can build the app several times. Track identity changes even when switching to an older manifest. -->
+  <Target Name="TrackExplorerManifest">
+    <MakeDir Directories="$(ExplorerOutput)" />
+    <GetFileHash Files="$(SnapCopyAppManifest)">
+      <Output TaskParameter="Hash" PropertyName="ExplorerManifestHash" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(ExplorerOutput)\manifest.hash" Lines="$(ExplorerManifestHash)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+  <Target Name="BuildExplorerCommand" BeforeTargets="PrepareForBuild" DependsOnTargets="TrackExplorerManifest"
+      Inputs="$(ExplorerOutput)\manifest.hash;$(MSBuildProjectFullPath);ShellExtension\Build.ps1;ShellExtension\ShareCommand.cpp;ShellExtension\SnapCopy.ShellExtension.def;ShellExtension\SnapCopy.rc;Assets\SnapCopyExplorer.ico"
+      Outputs="$(ExplorerOutput)\SnapCopy.ShellExtension.dll">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\ShellExtension\Build.ps1&quot; -Platform &quot;$(Platform)&quot; -ManifestPath &quot;$(SnapCopyAppManifest)&quot; -OutputDirectory &quot;$(ExplorerOutput)&quot;" />
   </Target>
 </Project>

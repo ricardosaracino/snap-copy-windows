@@ -46,11 +46,11 @@ The screenshots show a [simulated transfer](docs/snap-copy-windows.png) of [14 s
 
 Install [Snap Copy](https://apps.microsoft.com/detail/9N5R51NHG5RN) on **Windows 10 build 17763 or later, or Windows 11, x64**. The Microsoft Store handles updates. Uploads and downloads require an internet connection.
 
-| Where you start   | What to do                                                                               |
-| ----------------- | ---------------------------------------------------------------------------------------- |
-| Start → Snap Copy | [Drop files into the window](docs/store/01-choose-files.png) or select **Choose Files**. |
-| File Explorer     | Choose **Share with Snap Copy**. Repeat to add files from other folders.                 |
-| Windows Share     | Select **Share → Snap Copy** to review a separate selection.                             |
+| Where you start   | What to do                                                                                |
+| ----------------- | ----------------------------------------------------------------------------------------- |
+| Start → Snap Copy | [Drop files into the window](docs/store/01-choose-files.png) or select **Choose Files**.  |
+| File Explorer     | Choose **Share with Snap Copy**. Repeat before uploading to add files from other folders. |
+| Windows Share     | Select **Share → Snap Copy** to review a separate selection.                              |
 
 Choose individual files or compress a folder into a ZIP first. Snap Copy lists files from oldest to newest by modification time. It keeps the first file with a given name, ignoring capitalization. Rename one to include both copies.
 
@@ -72,9 +72,20 @@ Select **Secure Copy** beside **Choose Files** or at the bottom right of the rev
 3. Keep the window open and [follow the upload](docs/store/04-uploading-files.png). Snap Copy retries temporary failures once. Select **Cancel Upload** to see how many files finished. Choose **Continue** to resume with the interrupted file or **Close** to exit Snap Copy. Files already uploaded stay on the server until they expire.
 4. When [Ready to share](docs/store/05-ready-to-share.png) appears, scan the QR code or choose **Copy Link**. For Secure Copy, send the key separately. Select **Done** to close the window.
 
+### Start another transfer from File Explorer
+
+If you choose **Share with Snap Copy** while an upload or its result is open, Snap Copy asks **Start a new transfer?**
+
+- **Cancel** keeps the current transfer open. Choose this if you need to copy its link.
+- **Continue** stops any unfinished upload and opens the new files for review. Choose the sharing mode again before uploading them.
+
+The next transfer gets its own link. Files already uploaded remain available through the previous link until they expire.
+
+[See the confirmation dialog](docs/new-transfer.png)
+
 ### Check the result
 
-- **Some files failed.** Check the file count and the list of errors. Start another transfer for the missing files. Once uploading starts, new selections from Explorer leave the current transfer in place.
+- **Some files failed.** Check the file count and the list of errors. Start another transfer for the missing files.
 - **No files shared** or **Check transfer**. Read the message under the heading. Snap Copy shows a link only when it can match at least one upload receipt to an available file.
 - **Files unavailable.** Files expire individually, normally after an hour. If a recipient still needs a file, share it again from the original.
 
@@ -102,7 +113,9 @@ Resetting approval changes future prompts and leaves existing uploads in place. 
 
 ## Architecture
 
-[`App`](App.xaml.cs) opens [`PreviewView`](PreviewView.xaml.cs) from Start, the [Explorer command](ShellExtension/ShareCommand.cpp) or Windows Share. The preview loads [public limits](TransferSettings.cs) and maintains the [file selection](FileSelection.cs). After [approval](UploadPrivacy.cs), the app passes a snapshot to [`Transfer`](Transfer.cs), which runs the [queue](UploadQueue.cs) and updates [`ShareView`](ShareView.xaml).
+[`App`](App.xaml.cs) opens [`PreviewView`](PreviewView.xaml.cs) from Start, the [Explorer command](ShellExtension/ShareCommand.cpp) or Windows Share. The preview loads [public limits](TransferSettings.cs) and maintains the [file selection](FileSelection.cs). After [approval](UploadPrivacy.cs), the app passes the reviewed files and their total size to [`Transfer`](Transfer.cs). It runs the [queue](UploadQueue.cs), tracks [progress](TransferProgress.cs) and updates [`ShareView`](ShareView.xaml).
+
+When File Explorer sends another selection during a transfer, [`ShareView`](ShareView.xaml.cs) asks for confirmation. Only **Continue** replaces the transfer with a fresh preview. Unloading the transfer stops any unfinished upload.
 
 Dashed arrows mark the Secure Copy path. Both modes use [`TransferApi`](TransferApi.cs) to check which uploaded files remain available.
 
@@ -113,6 +126,9 @@ flowchart TD
   command -->|ActivateForFile| App
   share[Windows Share] --> App
   App --> preview[PreviewView]
+  App -->|New selection during transfer| replace{Start a new transfer?}
+  replace -->|Cancel| ShareView
+  replace -->|Continue| preview
   preview --> FileSelection
   preview --> settings[TransferSettings]
   settings -->|Public limits| api[TransferApi]
@@ -123,6 +139,7 @@ flowchart TD
   transfer -.-> session
   transfer --> ShareView
   transfer --> UploadQueue
+  transfer --> TransferProgress
   transfer --> api
   transfer -.-> secure[SecureUpload]
   secure -.-> session
@@ -144,7 +161,7 @@ Production requests use `https://snapcopy.cc/api/v2`. The initial `GET /environm
 | List available files        | `GET /download/{uuid}`  | `GET /secure/download/{uuid}`  |
 | Recheck the deadline        | `HEAD /transfer/{uuid}` | `HEAD /secure/transfer/{uuid}` |
 
-The client keeps the sender token in memory and sends it with manifest and upload requests. It matches each upload receipt to a listing by `slug` and checks both the file expiry and transfer deadline. The QR code contains the public web URL at `/download/{uuid}` or `/secure/download/{uuid}`, without the API prefix, sender token or key.
+The client sends the sender token only with manifest and upload requests. It releases the token when uploads finish. Public checks match each receipt to a listing by `slug` and check both the file expiry and transfer deadline. The app draws the QR code locally from the same public web address used by **Copy Link**, either `/download/{uuid}` or `/secure/download/{uuid}`. Neither includes the API prefix, sender token or key.
 
 ## Install from source
 
@@ -180,7 +197,7 @@ msbuild .\Packaging\SnapCopy.Package.wapproj /restore /p:Configuration=Debug /p:
 
 ## Development
 
-- The Explorer command uses `IExplorerCommand` in a Windows COM surrogate. The reserved `.snapcopy` association enables activation without claiming common file types. The [packaging manifest](Packaging/Package.appxmanifest) adds packaged COM registration and `runFullTrust` to the [app contracts](Package.appxmanifest).
+- The Explorer command uses `IExplorerCommand` in a Windows COM surrogate. The reserved `.snapcopy` association enables activation without claiming common file types. The [packaging manifest](Packaging/Package.appxmanifest) adds packaged COM registration and `runFullTrust` to the [app contracts](Package.appxmanifest). The [app project](snap-copy-windows.csproj) tracks the manifest content and native build inputs so repeated packaging steps can reuse the command safely across builds.
 - Both modes share [progress tracking](TransferProgress.cs) and a [single retry for temporary failures](UploadRetry.cs). Uploads use a multipart `file` field and an optional encrypted `thumbnail`.
 - Secure Copy uses libsodium to wrap a random transfer key with Argon2id and XChaCha20-Poly1305, encrypt filenames and stream 1 MiB records. It publishes the v2 manifest before uploading files.
 

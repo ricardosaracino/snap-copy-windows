@@ -399,7 +399,7 @@ namespace SnapCopy {
                     _secure = null;
                     try {
 
-                        await App.ShowTransferAsync(_operation, files, secure);
+                        await App.ShowTransferAsync(_operation, files, _selection.TotalBytes, secure);
 
                     } catch {
 
@@ -475,8 +475,10 @@ namespace SnapCopy {
                     return;
                 }
 
-                using (var thumbnail = await file.File.GetScaledImageAsThumbnailAsync(
-                           ThumbnailMode.SingleItem, 400, ThumbnailOptions.UseCurrentScale).AsTask(token)) {
+                var request = file.File.GetScaledImageAsThumbnailAsync(ThumbnailMode.SingleItem, 400,
+                    ThumbnailOptions.UseCurrentScale);
+
+                using (var thumbnail = await request.AsTask(token)) {
                     if (thumbnail == null || token.IsCancellationRequested) {
                         return;
                     }
@@ -614,8 +616,9 @@ namespace SnapCopy {
                     return;
                 }
 
-                using (var thumbnail = await selected.File.GetThumbnailAsync(
-                           ThumbnailMode.SingleItem, 96, ThumbnailOptions.UseCurrentScale)) {
+                var request = selected.File.GetThumbnailAsync(ThumbnailMode.SingleItem, 96, ThumbnailOptions.UseCurrentScale);
+
+                using (var thumbnail = await request) {
                     if (thumbnail == null || host.DataContext != selected) {
                         return;
                     }
