@@ -94,10 +94,16 @@ Fix issues introduced by the change, rerun affected checks, and review the diff.
 - Never create or amend a Git commit.
 - Leave all changes uncommitted for manual review.
 - Always provide a suggested commit message after completing changes.
+- Always suggest one commit message after completing changes. Cover all pending changes in this
+  repository, including work from earlier tasks and other contributors, unless the user requests
+  a narrower scope.
+- Review staged and unstaged changes with `git diff --cached` and `git diff`. Check
+  `git status --short --untracked-files=all` for new files. Summarize the net changes against
+  `HEAD` with `git diff HEAD` and include untracked project files. Omit edits that cancel each other out.
 - For similar changes across Snap Copy projects, follow the user's example or a recent matching
   commit in a repository authorized for the current task. Reuse the title, bullet wording, and
   order for shared changes.
-- Adapt only the version and project-specific details. Include only changes made during this task.
+- Adapt the version and project-specific details to match the pending changes.
 - Start with a concise, descriptive title summarizing the overall changes.
 - Separate the title from the bullet points with a blank line.
 - Format supporting details as bullet points using `-`.

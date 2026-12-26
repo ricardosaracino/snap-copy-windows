@@ -3,7 +3,7 @@
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
   IgnorableNamespaces="uap mp">
-  <Identity Name="SnapCopy.Explorer" Publisher="CN=SnapCopy" Version="2.0.1.0" />
+  <Identity Name="SnapCopy.Explorer" Publisher="CN=SnapCopy" Version="2.0.3.0" />
   <mp:PhoneIdentity
     PhoneProductId="471e2736-3020-4d86-b74a-f3307f4574d1"
     PhonePublisherId="00000000-0000-0000-0000-000000000000" />

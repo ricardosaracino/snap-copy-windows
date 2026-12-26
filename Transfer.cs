@@ -29,7 +29,6 @@ namespace SnapCopy {
         private string _encryptedName;
         private CancellationTokenSource _request;
         private bool _closed;
-        private bool _ended;
 
         internal ShareView View { get; } = new ShareView();
 
@@ -95,12 +94,12 @@ namespace SnapCopy {
             };
         }
 
-        internal async Task UploadAsync(IReadOnlyList<SelectedFile> files) {
+        internal async Task UploadAsync(IReadOnlyList<SelectedFile> files, double totalBytes) {
 
             View.Heading.Text = _api.Secure ? "Secure Copy" : "Uploading files";
             View.StateIcon.Glyph = _api.Secure ? "\uE72E" : "\uE898";
             SetStatus("Preparing transfer…");
-            var progress = new TransferProgress(files.Count, files.Sum(file => (double)file.Size), value => {
+            var progress = new TransferProgress(files.Count, totalBytes, value => {
                 View.UploadProgress.Value = value;
                 View.Percentage.Text = $"{value}%";
             });
@@ -129,7 +128,10 @@ namespace SnapCopy {
                 } catch (Exception error) {
 
                     _failures.Add(error.Message);
-                    _ended = error is UploadError apiError && (apiError.Unavailable || apiError.Rejected);
+
+                    if (error is UploadError apiError && (apiError.Unavailable || apiError.Rejected)) {
+                        _api.Forget();
+                    }
 
                 } finally {
 
@@ -155,6 +157,7 @@ namespace SnapCopy {
                 return;
             }
 
+            _api.FinishUploads();
             View.StopButton.Visibility = View.UploadProgress.Visibility = View.Percentage.Visibility = Visibility.Collapsed;
             _secure?.Dispose();
             await RefreshAsync();
@@ -203,14 +206,13 @@ namespace SnapCopy {
         private async Task<Exception> SendFileAsync(SelectedFile selected, int number, int total,
             TransferProgress progress, CancellationToken cancellation) {
 
-            SecureUpload staged = null;
+            var staged = _secure == null ? null : new SecureUpload();
 
             try {
 
-                if (_secure != null) {
+                if (staged != null) {
                     // Keep the same encrypted filename if this file is interrupted and continued.
                     _encryptedName = _encryptedName ?? _secure.EncryptName(selected.Name);
-                    staged = new SecureUpload();
                     SetStatus($"Encrypting {number} of {total} · {selected.Name}");
                     var folder = ApplicationData.Current.TemporaryFolder;
                     await Task.Run(() => staged.PrepareAsync(_secure, selected.File, _encryptedName, folder, cancellation),
@@ -242,26 +244,28 @@ namespace SnapCopy {
                 SetStatus(attempt == 0 ? $"Uploading {number} of {total} · {selected.Name}"
                     : $"Retrying {selected.Name} · retry 1 of 1");
 
-                // Progress notifications can arrive after the response, cancellation or a retry.
-                using (var lifetime = new CancellationTokenSource()) {
-                    var token = lifetime.Token;
-                    var updates = new Progress<HttpProgress>(p => {
-                        if (!token.IsCancellationRequested && !_closed && !cancellation.IsCancellationRequested) {
-                            progress.Report(selected.Size, p.BytesSent, p.TotalBytesToSend);
-                        }
-                    });
+                var updates = new Progress<HttpProgress>();
+                updates.ProgressChanged += OnProgress;
 
-                    try {
+                try {
 
-                        var receipt = await _api.UploadAsync(selected.File, staged, cancellation, updates);
-                        _saved.Add(receipt);
+                    var receipt = await _api.UploadAsync(selected.File, staged, cancellation, updates);
+                    _saved.Add(receipt);
 
-                    } finally {
+                } finally {
 
-                        lifetime.Cancel();
-                    }
+                    // Ignore queued callbacks once this attempt ends, including on retry or cancellation.
+                    updates.ProgressChanged -= OnProgress;
                 }
+
             }, progress.ResetAttempt, UploadError.CanRetry);
+
+            void OnProgress(object sender, HttpProgress update) {
+
+                if (!cancellation.IsCancellationRequested) {
+                    progress.Report(selected.Size, update.BytesSent, update.TotalBytesToSend);
+                }
+            }
         }
 
         private async Task RefreshAsync() {
@@ -270,7 +274,7 @@ namespace SnapCopy {
                 return;
             }
 
-            if (_ended || _saved.Count == 0) {
+            if (!_api.Ready || _saved.Count == 0) {
                 Release();
                 ShowResult();
 
@@ -283,7 +287,7 @@ namespace SnapCopy {
             using (_request = new CancellationTokenSource()) {
                 try {
 
-                    if (_api.Authorized && _api.Deadline <= _api.Now) {
+                    if (_api.Deadline <= _api.Now) {
                         await _api.CheckAsync(_request.Token);
                     }
 
@@ -299,8 +303,13 @@ namespace SnapCopy {
                 } catch (Exception error) {
 
                     _expiry.Clear();
-                    _ended = error is UploadError api && api.Unavailable;
-                    issue = _ended ? error.Message : "Couldn’t verify available files. " + error.Message;
+
+                    if (error is UploadError api && api.Unavailable) {
+                        _api.Forget();
+                        issue = error.Message;
+                    } else {
+                        issue = "Couldn’t verify available files. " + error.Message;
+                    }
 
                 } finally {
 
@@ -308,8 +317,10 @@ namespace SnapCopy {
                 }
             }
 
-            if (_closed || _ended) {
+            if (_closed) {
                 Release();
+
+                return;
             }
 
             ShowResult(issue);
@@ -346,10 +357,6 @@ namespace SnapCopy {
 
         private void ShowResult(string issue = null) {
 
-            if (_closed) {
-                return;
-            }
-
             var now = _api.Now;
             var (count, next) = _api.GetAvailability(_saved, _expiry, now);
             var ready = count > 0;
@@ -361,7 +368,12 @@ namespace SnapCopy {
             View.Subtitle.Text = ready
                 ? $"{count} {(count == 1 ? "file" : "files")} available. " +
                     (_api.Secure ? "Send the key separately." : "Scan the QR code to download.")
-                : string.Join("\n", new[] { issue }.Concat(_failures).Where(message => !string.IsNullOrEmpty(message)));
+                : string.Join("\n", issue == null ? _failures : _failures.Prepend(issue));
+
+            if (!ready && View.Subtitle.Text.Length == 0 && _saved.Count > 0) {
+                View.Subtitle.Text = "Share the original files again to create a new link.";
+            }
+
             View.Subtitle.Visibility = View.Subtitle.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             View.Subtitle.IsTextSelectionEnabled = !ready;
             View.StateIcon.Glyph = ready ? "\uE73E" : "\uE7BA";
@@ -395,7 +407,7 @@ namespace SnapCopy {
                 View.Subtitle.Text = _api.Secure ? "Copy the link and send the key separately." : "Copy the link to share.";
             }
 
-            if (_api.Authorized && issue == null && next > now) {
+            if (_api.Ready && issue == null && next > now) {
                 _timer.Interval = next - now + TimeSpan.FromMilliseconds(50);
                 _timer.Start();
             }
@@ -410,6 +422,10 @@ namespace SnapCopy {
             try {
 
                 _timer.Stop();
+
+                if (_closed || _request != null) {
+                    return;
+                }
 
                 if (_api.Now >= _api.Deadline) {
                     await RefreshAsync();
@@ -430,22 +446,29 @@ namespace SnapCopy {
                 const int scale = 6;
                 var modules = data.ModuleMatrix;
                 var size = modules.Count * scale;
-                var pixels = new byte[size * size * 4];
-
-                for (var y = 0; y < size; y++) {
-                    for (var x = 0; x < size; x++) {
-                        var shade = modules[y / scale][x / scale] ? (byte)0 : (byte)255;
-                        var offset = (y * size + x) * 4;
-
-                        pixels[offset] = pixels[offset + 1] = pixels[offset + 2] = shade;
-                        pixels[offset + 3] = 255;
-                    }
-                }
-
                 var bitmap = new WriteableBitmap(size, size);
+                var row = new byte[size * 4];
 
+                // Render each module row once and repeat it directly into the bitmap.
                 using (var output = bitmap.PixelBuffer.AsStream()) {
-                    output.Write(pixels, 0, pixels.Length);
+                    foreach (var modulesRow in modules) {
+                        var offset = 0;
+
+                        for (var x = 0; x < modules.Count; x++) {
+                            var shade = modulesRow[x] ? (byte)0 : (byte)255;
+
+                            for (var pixel = 0; pixel < scale; pixel++) {
+                                row[offset++] = shade;
+                                row[offset++] = shade;
+                                row[offset++] = shade;
+                                row[offset++] = 255;
+                            }
+                        }
+
+                        for (var y = 0; y < scale; y++) {
+                            output.Write(row, 0, row.Length);
+                        }
+                    }
                 }
 
                 bitmap.Invalidate();

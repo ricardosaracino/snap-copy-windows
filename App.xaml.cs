@@ -75,7 +75,7 @@ namespace SnapCopy {
         }
 
         internal static Task ShowTransferAsync(ShareOperation operation, IReadOnlyList<SelectedFile<StorageFile>> files,
-            SecureTransfer secure) {
+            double totalBytes, SecureTransfer secure) {
 
             var transfer = new Transfer(operation, secure);
 
@@ -89,21 +89,22 @@ namespace SnapCopy {
             };
             Window.Current.Activate();
 
-            return transfer.UploadAsync(files);
+            return transfer.UploadAsync(files, totalBytes);
         }
 
         protected override async void OnFileActivated(FileActivatedEventArgs args) {
 
             try {
 
-                // Preserve the active upload and its download link on another Explorer activation.
                 if (Window.Current.Content is ScrollViewer viewer && viewer.Content is ShareView transfer) {
-                    transfer.MoreFilesNotice.Visibility = Visibility.Visible;
                     Window.Current.Activate();
 
-                    return;
+                    if (!await transfer.ConfirmNewTransferAsync()) {
+                        return;
+                    }
                 }
 
+                // Replacing ShareView stops any unfinished upload through its Unloaded handler.
                 var preview = Window.Current.Content as PreviewView ?? CreatePreview();
 
                 // Enter file review before the first frame, without waiting for file metadata.

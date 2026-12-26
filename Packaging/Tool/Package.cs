@@ -176,26 +176,42 @@ internal static class Package {
         Require((string?)map.Attribute("HashMethod") == "http://www.w3.org/2001/04/xmlenc#sha256" && map.Elements(ns + "File").Any(),
             "Missing SHA-256 block map.");
 
+        // Package metadata is outside the block map. Every payload must appear exactly once.
+        var remaining = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var entry in zip.Entries) {
+            if (entry.FullName is not ("AppxBlockMap.xml" or "[Content_Types].xml" or "AppxSignature.p7x")) {
+                Require(remaining.Add(entry.FullName), $"Duplicate package file: {entry.FullName}.");
+            }
+        }
+
         // MSIX hashes uncompressed blocks of up to 64 KiB. A single stream read can be short.
         byte[] buffer = new byte[65536];
+        Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
 
         foreach (var file in map.Elements(ns + "File")) {
-            string name = (string)file.Attribute("Name")!;
-            var entry = zip.GetEntry(name.Replace('\\', '/'));
+            string name = ((string)file.Attribute("Name")!).Replace('\\', '/');
+            var entry = zip.GetEntry(name);
 
             if (entry == null || entry.Length != (long?)file.Attribute("Size")) {
                 throw new InvalidDataException($"Block map size mismatch for {name}.");
             }
 
+            Require(remaining.Remove(name), $"Duplicate or unexpected block map file: {name}.");
             using var stream = entry.Open();
 
             foreach (var block in file.Elements(ns + "Block")) {
                 int size = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
-                string hash = Convert.ToBase64String(SHA256.HashData(buffer.AsSpan(0, size)));
-                Require(hash == (string?)block.Attribute("Hash"), $"Block map hash mismatch for {name}.");
+                SHA256.HashData(buffer.AsSpan(0, size), digest);
+                Require(size > 0 && Convert.ToBase64String(digest) == (string?)block.Attribute("Hash"),
+                    $"Block map hash mismatch for {name}.");
             }
 
             Require(stream.ReadByte() == -1, $"Incomplete block map for {name}.");
+        }
+
+        if (remaining.Count > 0) {
+            throw new InvalidDataException($"Missing block map entry for {remaining.First()}.");
         }
     }
 }

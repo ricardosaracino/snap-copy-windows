@@ -1,6 +1,6 @@
 # Snap Copy for Windows privacy policy
 
-Last updated December 22, 2026
+Last updated December 25, 2026
 
 This policy covers Snap Copy for Windows 2.0 from the Microsoft Store and its connection to [snapcopy.cc](https://snapcopy.cc). You can share files without an account. The Windows app includes no advertising or analytics SDKs.
 
@@ -10,7 +10,7 @@ This policy covers Snap Copy for Windows 2.0 from the Microsoft Store and its co
 
 On startup, Snap Copy connects to `snapcopy.cc` over HTTPS to check upload limits and how long files stay available. The service and its network providers can see your IP address. This request includes no files, filenames or encryption key.
 
-Snap Copy accesses the files you select in the app, drop into the window or share through File Explorer or Windows Share. The Explorer menu checks only file attributes. The app reads names, sizes, modification times and thumbnails to sort and preview your selection. Removing a file from the list leaves the original on your PC.
+Snap Copy accesses the files you select in the app, drop into the window or share through File Explorer or Windows Share. The Explorer menu checks only file attributes. The app reads names, sizes, modification times and thumbnails to sort and preview your selection. It uses modification times locally for sorting. Removing a file from the list leaves the original on your PC.
 
 You choose **Standard Share** or **Secure Share** for each transfer. The first time, the app shows an upload notice. Select **Upload** to proceed or **Cancel** to return to your selection without sending files. Once you approve the notice, choosing a share button starts the next transfer without a second prompt.
 
@@ -25,7 +25,7 @@ Selecting **Close** keeps your current setting. Resetting approval leaves existi
 
 ## Who can access shared files
 
-The app sends files to `snapcopy.cc` over HTTPS for temporary storage and delivery. In both modes, the service sees a new transfer identifier, upload times, the number of files and the size of each upload.
+The app sends files to `snapcopy.cc` over HTTPS for temporary storage and delivery. In both modes, the service sees the transfer identifier, request times, file count, stored sizes, expiration times and which files have previews.
 
 | Sharing mode                | What the service receives                                                                                                                                  | Access with the link or QR code                                                          |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -34,7 +34,9 @@ The app sends files to `snapcopy.cc` over HTTPS for temporary storage and delive
 
 Both modes preserve information inside files, such as photo locations or document authors. Recipients can read that information when they open the file.
 
-Snap Copy generates the QR code on your PC. Scanning it opens the same address as **Copy Link**. Neither contains your Secure Copy key or the sender token the app holds in memory to authorize uploads. Treat the QR code like the link, including when sharing a screenshot.
+Snap Copy generates the QR code on your PC. Scanning it opens the same address as **Copy Link**. Treat a screenshot of the QR code like a copy of the link.
+
+The link and QR code contain neither your Secure Copy key nor the sender token that authorizes uploads. The app holds that token in memory while uploading and releases it before checking which files are available to download.
 
 ## Your key and clipboard
 
@@ -47,11 +49,13 @@ While the key screen is open, Snap Copy asks Windows to block capture of its win
 
 ## How long files stay available
 
-Each file expires separately, normally one hour after upload. The upload notice shows the current retention period when available. Files may become unavailable sooner, and server cleanup can take longer. Keep your originals.
+Each file expires separately, normally one hour after it finishes uploading. The upload notice shows the current retention period when available. Adding or downloading files does not extend earlier deadlines. A download already in progress can finish after expiry. Server cleanup can take longer. Keep your originals.
 
 **Cancel Upload** pauses the transfer. **Continue** resumes with the first unconfirmed file. A retry can send a file again. **Close** exits the app. Files may already be on the server even if you never saw a link.
 
-You cannot delete uploads through the Windows app. Selecting **Done**, closing the app or resetting approval does not remove files the server already received. Expiration cannot remove copies that recipients already saved.
+If you use **Share with Snap Copy** again while an upload or its result is open, **Cancel** keeps the current transfer. **Continue** stops any unfinished upload and opens a new selection for review. The new files stay on your PC until you choose to share. The next transfer gets a separate link. Anyone with the previous link can still access available files under the same conditions as before.
+
+You cannot delete uploads through the Windows app. Selecting **Done**, closing the app, starting another transfer or resetting approval leaves files the server already received in place. Expiration cannot remove copies that recipients already saved.
 
 Secure Copy writes one encrypted file at a time to temporary storage on your PC. The app tries to remove each copy after use. Interruptions or cleanup failures can leave encrypted copies behind.
 

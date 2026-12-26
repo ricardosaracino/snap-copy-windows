@@ -26,7 +26,7 @@ namespace SnapCopy {
 #endif
         private const string DeadlineHeader = "Transfer-Expires-At";
         private static readonly HttpClient Client = CreateClient();
-        private readonly string _prefix;
+        private readonly string _baseUrl;
         private readonly Guid _id;
         private readonly HttpClient _client;
         private string _writeToken;
@@ -37,13 +37,15 @@ namespace SnapCopy {
         internal bool Ready { get; private set; }
         internal DateTimeOffset Deadline { get; private set; }
         internal DateTimeOffset Now => DateTimeOffset.UtcNow + _clockOffset;
-        internal string Link => $"{Site}{_prefix}/download/{_id:D}";
+        internal string Link { get; }
 
         internal TransferApi(Guid id, bool secure, HttpClient client = null) {
 
             _id = id;
             Secure = secure;
-            _prefix = secure ? "/secure" : "";
+            var prefix = secure ? "/secure" : "";
+            _baseUrl = Api + prefix;
+            Link = $"{Site}{prefix}/download/{id:D}";
             _client = client ?? Client;
         }
 
@@ -86,7 +88,12 @@ namespace SnapCopy {
                 throw new InvalidOperationException("Invalid transfer mode or key.");
             }
 
+            if (Ready) {
+                return;
+            }
+
             if (!Authorized) {
+                Deadline = default;
                 using (var request = Request(HttpMethod.Put, "transfer")) {
                     var grant = await SendAsync(request, cancellation, 201);
                     var token = grant.GetNamedString("writeToken", "");
@@ -106,7 +113,7 @@ namespace SnapCopy {
             }
 
             // Retry the exact same manifest with the original grant. Never upload plaintext as a fallback.
-            if (secure != null && !Ready) {
+            if (secure != null) {
                 using (var request = Request(HttpMethod.Put, "manifest", write: true)) {
                     request.Content = new HttpStringContent(secure.Manifest, UnicodeEncoding.Utf8, "application/json");
                     await SendAsync(request, cancellation, 201, manifest: true);
@@ -119,7 +126,7 @@ namespace SnapCopy {
         internal async Task<string> UploadAsync(StorageFile original, SecureUpload encrypted,
             CancellationToken cancellation, IProgress<HttpProgress> progress) {
 
-            if (!Ready || (Secure ? encrypted?.Id != _id || encrypted.File == null : encrypted != null)) {
+            if (!Ready || !Authorized || (Secure ? encrypted?.Id != _id || encrypted.File == null : encrypted != null)) {
                 throw new InvalidOperationException("The transfer isn’t ready.");
             }
 
@@ -152,9 +159,10 @@ namespace SnapCopy {
 
             using (var request = Request(HttpMethod.Get, "download")) {
                 var data = await SendAsync(request, cancellation, 200);
-                var files = new Dictionary<string, DateTimeOffset>();
+                var entries = data.GetNamedArray("files");
+                var files = new Dictionary<string, DateTimeOffset>(entries.Count);
 
-                foreach (var item in data.GetNamedArray("files")) {
+                foreach (var item in entries) {
                     var file = item.GetObject();
                     var slug = file.GetNamedString("slug");
                     var name = file.GetNamedString("filename");
@@ -206,15 +214,19 @@ namespace SnapCopy {
             return (count, next);
         }
 
+        // Only writes need the sender token. Public availability checks continue while the result is open.
+        internal void FinishUploads() => _writeToken = null;
+
         internal void Forget() {
 
-            _writeToken = null;
+            FinishUploads();
             Ready = false;
+            Deadline = default;
         }
 
         private HttpRequestMessage Request(HttpMethod method, string route, bool write = false) {
 
-            var request = new HttpRequestMessage(method, new Uri($"{Api}{_prefix}/{route}/{_id:D}"));
+            var request = new HttpRequestMessage(method, new Uri($"{_baseUrl}/{route}/{_id:D}"));
 
             if (write) {
                 request.Headers.Authorization = new HttpCredentialsHeaderValue("Bearer",

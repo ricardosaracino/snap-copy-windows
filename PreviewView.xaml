@@ -37,7 +37,8 @@
 
         <Grid
             x:Name="PreviewPanel" Margin="16,24,16,0" Padding="0,24,0,36"
-            Background="#18181b" BorderBrush="#3f3f46" BorderThickness="1" CornerRadius="{StaticResource SnapCopyCardRadius}">
+            Background="{StaticResource SnapCopyCardBrush}" BorderBrush="{StaticResource SnapCopyBorderBrush}" BorderThickness="1"
+            CornerRadius="{StaticResource SnapCopyCardRadius}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="LeftInset" Width="24" />
                 <ColumnDefinition Width="*" />
@@ -52,7 +53,7 @@
             </Grid.RowDefinitions>
             <ContentControl Grid.Column="1" Template="{StaticResource ScreenHeader}" IsTabStop="False">
                 <TextBlock
-                    x:Name="Summary" Visibility="Collapsed" FontSize="14" Foreground="#c4c4cc"
+                    x:Name="Summary" Visibility="Collapsed" FontSize="14" Foreground="{StaticResource SnapCopySecondaryTextBrush}"
                     TextAlignment="Right" VerticalAlignment="Center" TextWrapping="Wrap"
                     AutomationProperties.LiveSetting="Polite" />
             </ContentControl>
@@ -85,7 +86,7 @@
                         You can also right-click files in File Explorer and choose
                         <LineBreak />
                         <Run FontFamily="{StaticResource OpenSansSemiBold}" FontWeight="SemiBold"
-                            Foreground="#e4e4e7" Text="Share with Snap Copy." />
+                            Foreground="{StaticResource SnapCopyBodyBrush}" Text="Share with Snap Copy." />
                     </TextBlock>
                     <Grid Margin="{StaticResource ScreenActionMargin}" ColumnSpacing="12"
                         MaxWidth="{StaticResource TransferControlsMaxWidth}">
@@ -177,11 +178,11 @@
                                 <TextBlock
                                     Text="{Binding Name}" ToolTipService.ToolTip="{Binding Name}"
                                     Style="{StaticResource SemiBoldText}" FontSize="15" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding DisplaySize}" Foreground="#a1a1aa" FontSize="13" />
+                                <TextBlock Text="{Binding DisplaySize}" Foreground="{StaticResource SnapCopyMutedBrush}" FontSize="13" />
                             </StackPanel>
                             <Button
                                 Grid.Column="2" Width="36" Height="36" Padding="0"
-                                Background="Transparent" Foreground="#c4c4cc" Click="OnRemoveClicked"
+                                Background="Transparent" Foreground="{StaticResource SnapCopySecondaryTextBrush}" Click="OnRemoveClicked"
                                 AutomationProperties.Name="{Binding RemoveLabel}"
                                 ToolTipService.ToolTip="{Binding RemoveLabel}">
                                 <FontIcon Glyph="&#xE711;" FontSize="14" />
@@ -206,8 +207,8 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <Grid Background="#09090b" CornerRadius="8">
-                        <FontIcon x:Name="PreviewGlyph" Glyph="&#xE8A5;" FontSize="32" Foreground="#a1a1aa" />
+                    <Grid Background="{StaticResource SnapCopyWindowBrush}" CornerRadius="{StaticResource SnapCopyControlRadius}">
+                        <FontIcon x:Name="PreviewGlyph" Glyph="&#xE8A5;" FontSize="32" Foreground="{StaticResource SnapCopyMutedBrush}" />
                         <Image x:Name="PreviewImage" Stretch="Uniform" />
                     </Grid>
                     <TextBlock
@@ -215,7 +216,7 @@
                         Style="{StaticResource SemiBoldText}" TextTrimming="CharacterEllipsis" />
                     <TextBlock
                         x:Name="PreviewSize" Grid.Row="2" Margin="6,2,6,2" FontSize="13"
-                        Foreground="#a1a1aa" TextTrimming="CharacterEllipsis" />
+                        Foreground="{StaticResource SnapCopyMutedBrush}" TextTrimming="CharacterEllipsis" />
                 </Grid>
                 <Path
                     x:Name="PreviewPointer" Data="M11,0 L0,10 L11,20"
@@ -229,7 +230,7 @@
                 AutomationProperties.Name="Reading files" />
             <TextBlock
                 x:Name="Notice" Grid.Row="3" Grid.Column="1" Margin="0,12,0,0"
-                Visibility="Collapsed" Foreground="#fca5a5" FontSize="14"
+                Visibility="Collapsed" Foreground="{StaticResource SnapCopyErrorBrush}" FontSize="14"
                 TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
                 ToolTipService.ToolTip="{Binding Text, ElementName=Notice}" AutomationProperties.LiveSetting="Polite" />
             <Grid
@@ -276,7 +277,7 @@
             </Grid.ColumnDefinitions>
             <HyperlinkButton
                 x:Name="PrivacyButton" HorizontalAlignment="Left"
-                Style="{StaticResource TextAction}" Foreground="#c4c4cc" Click="OnPrivacyClicked" TabIndex="5"
+                Style="{StaticResource TextAction}" Foreground="{StaticResource SnapCopySecondaryTextBrush}" Click="OnPrivacyClicked" TabIndex="5"
                 AutomationProperties.Name="{Binding Text, ElementName=PrivacyLabel}"
                 AutomationProperties.HelpText="Open Privacy &amp; sharing"
                 ToolTipService.ToolTip="Privacy &amp; sharing">
