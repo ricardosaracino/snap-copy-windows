@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Document proposed Windows features and their acceptance tests in the [implementation handoffs](handoffs/README.md).
+
 ## [2.0.3.0] - Draft
 
 ### Improved
