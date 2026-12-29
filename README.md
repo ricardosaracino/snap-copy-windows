@@ -1,21 +1,21 @@
 # Snap Copy for Windows
 
-Send files from a Windows PC to a phone or another device with one QR code or download link. Review the files before uploading, then choose whether recipients also need a key. No account is required.
+Send files from your Windows PC or receive them from a phone or another device. Scan a QR code or copy a link. Choose Secure Copy when you want to protect the files with a separate key. No account is required.
 
 **[Download Snap Copy for Windows from the Microsoft Store](https://apps.microsoft.com/detail/9N5R51NHG5RN)**
 
-[Share files](#share-files) · [Privacy](PRIVACY.md) · [Architecture](#architecture) · [Install from source](#install-from-source) · [Store build](#microsoft-store-build) · [Support](mailto:support@snapcopy.cc) · [MIT license](LICENSE)
+[Share files](#share-files) · [Receive files](#receive-files) · [Privacy](PRIVACY.md) · [Architecture](#architecture) · [Install from source](#install-from-source) · [Store build](#microsoft-store-build) · [Support](mailto:support@snapcopy.cc) · [MIT license](LICENSE)
 
 <table>
   <tr>
     <td>
       <a href="docs/store/01-choose-files.png">
-        <img src="docs/store/01-choose-files.png" alt="Snap Copy with a drop area and buttons to choose files or start Secure Copy" />
+        <img src="docs/store/01-choose-files.png" alt="Snap Copy with the Send with Standard Copy menu and Choose files below the drop area" />
       </a>
     </td>
     <td>
       <a href="docs/store/02-review-files.png">
-        <img src="docs/store/02-review-files.png" alt="Reviewing 14 selected files and their total size before sharing" />
+        <img src="docs/store/02-review-files.png" alt="Reviewing filenames and sizes with the transfer menu at the top right" />
       </a>
     </td>
   </tr>
@@ -27,20 +27,20 @@ Send files from a Windows PC to a phone or another device with one QR code or do
     </td>
     <td>
       <a href="docs/store/04-uploading-files.png">
-        <img src="docs/store/04-uploading-files.png" alt="Upload progress with the current file and the Cancel Upload button" />
+        <img src="docs/store/04-uploading-files.png" alt="Upload progress with Cancel on the left and Pause on the right" />
       </a>
     </td>
   </tr>
   <tr>
     <td colspan="2">
       <a href="docs/store/05-ready-to-share.png">
-        <img src="docs/store/05-ready-to-share.png" alt="Ready to share with the QR code and download link for 14 uploaded files" />
+        <img src="docs/store/05-ready-to-share.png" alt="Ready to share with a QR code, Close and Copy link for 14 uploaded files" />
       </a>
     </td>
   </tr>
 </table>
 
-The screenshots show a [simulated transfer](docs/snap-copy-windows.png) of [14 sample photos](tests/fixtures/photos/README.md). The example QR code and link are inactive.
+The Store screenshots show [14 sample photos](tests/fixtures/photos/README.md). [See Reverse Copy on Windows](docs/snap-copy-windows.png). The example links and QR codes are inactive.
 
 ## Share files
 
@@ -48,7 +48,7 @@ Install [Snap Copy](https://apps.microsoft.com/detail/9N5R51NHG5RN) on **Windows
 
 | Where you start   | What to do                                                                                |
 | ----------------- | ----------------------------------------------------------------------------------------- |
-| Start → Snap Copy | [Drop files into the window](docs/store/01-choose-files.png) or select **Choose Files**.  |
+| Start → Snap Copy | [Drop files into the window](docs/store/01-choose-files.png) or select **Choose files**.  |
 | File Explorer     | Choose **Share with Snap Copy**. Repeat before uploading to add files from other folders. |
 | Windows Share     | Select **Share → Snap Copy** to review a separate selection.                              |
 
@@ -61,23 +61,49 @@ Choose individual files or compress a folder into a ZIP first. Snap Copy lists f
 | **Standard Copy** (default) | A link or QR code                             | The service and anyone with the link or QR code |
 | **Secure Copy**             | A link or QR code, plus a key sent separately | Recipients with both the link and key           |
 
-Select **Secure Copy** beside **Choose Files** or at the bottom right of the review screen. Enter your own key or select **Generate Passphrase**. Snap Copy encrypts the files, names and supported image previews on your PC before upload.
+Open the [transfer menu](docs/transfer-menu.png) at the top right. It shows the current mode, initially **Send with Standard Copy**. Choose **Send with Secure Copy** before or after selecting files. Enter your own key or select **Generate passphrase**. Snap Copy encrypts the files, names and supported image previews on your PC before upload.
 
-**Save the key before copying the link.** With the key visible, press **Ctrl+C** or choose **Copy key**. Paste it into **Confirm key** and select **Continue**. Copying the link replaces the key on the clipboard. Snap Copy cannot recover a lost key. Switching back to **Standard Copy** discards the key and keeps your selection.
+**Save the key before copying the link.** With the key visible, press **Ctrl+C** or choose **Copy key**. Paste it into **Confirm key** and select **Continue**. Copying the link replaces the key on the clipboard. Snap Copy cannot recover a lost key. Switching back to **Send with Standard Copy** discards the key after confirmation and keeps your selection.
+
+<table>
+  <tr>
+    <td>
+      <a href="docs/secure-key.png">
+        <img src="docs/secure-key.png" alt="Set a Secure Copy key or generate a passphrase, then confirm the key" />
+      </a>
+    </td>
+    <td>
+      <a href="docs/secure-upload.png">
+        <img src="docs/secure-upload.png" alt="An up arrow inside a shield marks a Secure Copy upload with Cancel and Pause below the progress bar" />
+      </a>
+    </td>
+    <td>
+      <a href="docs/secure-ready.png">
+        <img src="docs/secure-ready.png" alt="Ready to share with a QR code for encrypted files and a reminder to send the key separately" />
+      </a>
+    </td>
+  </tr>
+</table>
 
 ### Review and upload
 
-1. [Check the file count and total size](docs/store/02-review-files.png). Hover over a thumbnail for a [larger photo preview](docs/store/03-photo-preview.png). Select **×** to remove an item from the list. The original stays on disk.
-2. Select **Standard Share** or **Secure Share**. If the upload notice appears, review it and choose **Upload** to continue or **Cancel** to return to the list.
-3. Keep the window open and [follow the upload](docs/store/04-uploading-files.png). Snap Copy retries temporary failures once. Select **Cancel Upload** to see how many files finished. Choose **Continue** to resume with the interrupted file or **Close** to exit Snap Copy. Files already uploaded stay on the server until they expire.
-4. When [Ready to share](docs/store/05-ready-to-share.png) appears, scan the QR code or choose **Copy Link**. For Secure Copy, send the key separately. Select **Done** to close the window.
+1. [Review the filenames and sizes](docs/store/02-review-files.png). Hover over a thumbnail for a [larger photo preview](docs/store/03-photo-preview.png). Hover over **×** to see a gray circle. Select it to remove the file from the list. The original stays on disk.
+2. Select **Standard share** or **Secure share**. If the upload notice appears, review it and choose **Upload** to continue or **Cancel** to return to the list.
+3. Keep the window open and [follow the upload](docs/store/04-uploading-files.png). Snap Copy retries temporary failures once. Select **Pause** to [see how many files finished](docs/upload-paused.png). The button changes to **Resume**, which restarts the interrupted file and skips completed files.
+4. When [Ready to share](docs/store/05-ready-to-share.png) appears, scan the QR code or choose **Copy link**. The button shows **Copied** for two seconds after each copy. For Secure Copy, send the key separately. Select **Close** to exit or select the **Snap Copy** logo to start again in the same window. Copy your link first. Uploaded files remain available until they expire.
+
+To stop an upload, select **Cancel** and then **Close**. In the confirmation dialog, **Continue** only dismisses the dialog. A running upload keeps going and a paused upload stays paused.
+
+### Switch modes or return home
+
+The menu at the top right lets you switch modes from any screen, including a paused upload or a result. To start over, select the **Snap Copy** logo at the top left. Snap Copy [asks before clearing your selection](docs/switch-mode.png), discarding a key, stopping an upload or leaving a link. **Cancel** keeps your work. Windows Share only offers the two send modes and returns to the calling app when you close it.
 
 ### Start another transfer from File Explorer
 
-If you choose **Share with Snap Copy** while an upload or its result is open, Snap Copy asks **Start a new transfer?**
+If you choose **Share with Snap Copy** or **Receive with Snap Copy** while an upload or its result is open, Snap Copy asks **Start a new transfer?**
 
 - **Cancel** keeps the current transfer open. Choose this if you need to copy its link.
-- **Continue** stops any unfinished upload and opens the new files for review. Choose the sharing mode again before uploading them.
+- **Continue** stops any unfinished upload and opens the new files for review or starts receiving in the chosen folder.
 
 The next transfer gets its own link. Files already uploaded remain available through the previous link until they expire.
 
@@ -86,19 +112,59 @@ The next transfer gets its own link. Files already uploaded remain available thr
 ### Check the result
 
 - **Some files failed.** Check the file count and the list of errors. Start another transfer for the missing files.
-- **No files shared** or **Check transfer**. Read the message under the heading. Snap Copy shows a link only when it can match at least one upload receipt to an available file.
+- **No files shared** or **Check transfer**. Read the message under the heading. Snap Copy enables sharing only when it can match at least one upload receipt to an available file.
 - **Files unavailable.** Files expire individually, normally after an hour. If a recipient still needs a file, share it again from the original.
 
-### Privacy and upload approval
+## Receive files
 
-1. Select **Private by Design** at the bottom left of the start or review screen.
+**From File Explorer**, right-click a folder or empty space inside it and choose **Receive with Snap Copy**. Standard Copy opens with that folder as the destination. Nothing is saved until you choose a download action. Switching to Secure Copy keeps the same destination.
+
+1. To start from the app, open the transfer menu at the top right and choose **Receive with Standard Copy** or **Receive with Secure Copy**. The first time you download, select your Windows **Downloads** folder and choose **Use Downloads**. Snap Copy remembers this location for both modes. Files appear directly in Downloads.
+2. On the sending device, scan the QR code or open the private upload link from **Copy link**. Choose the files there and start the upload. Keep the Windows app open.
+3. For Secure Copy, enter the sender’s key on Windows. Use the eye button to check it, then select **Continue**.
+4. Review the files as they arrive. Select a file’s download arrow to save it individually. To save a group, clear the checkboxes for any files you want to skip and choose **Download** or **Sequential**.
+5. Check the status under each filename. **Pending** is orange, **Saved** is green and **Failed** is red. Use the download arrow to retry a file. If a name is already taken, Windows gives the new file a unique name and keeps the original intact.
+6. Once you’ve saved your files, select the **Snap Copy** logo or press **Esc** to close the invitation. Confirm before leaving behind unsaved files. During a download, **Cancel** or **Esc** stops the downloads first.
+
+| Download option                                        | While files are saving                                                                                                                   |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| [Download](docs/download-active.png) or a file’s arrow | Save up to three files at once. Only the rows being saved are disabled. You can start another file or uncheck a waiting file to skip it. |
+| [Sequential](docs/sequential-active.png)               | Save one file at a time in list order. The list and navigation stay locked until the queue finishes or you select **Cancel**.            |
+
+**Keep the invitation private.** Anyone with the receive QR code or link can add, replace or delete files and end the session. The sender’s deadline appears below the instructions on the invitation and above **Key** on the unlock screen. When the file list opens, the progress bar and saved count appear above the download buttons. The invitation expires within ten minutes. You can still save files until their individual expiry times. The app checks automatically if live updates stop. If you leave before any files arrive, **Cancel** closes the invitation.
+
+<table>
+  <tr>
+    <td>
+      <a href="docs/receive.png">
+        <img src="docs/receive.png" alt="Receive files with a private QR code, upload deadline and Copy link button" />
+      </a>
+    </td>
+    <td>
+      <a href="docs/receive-unlock.png">
+        <img src="docs/receive-unlock.png" alt="Secure Copy instructions explaining that the key stays on this device, with the sender’s deadline above the Key field" />
+      </a>
+    </td>
+    <td>
+      <a href="docs/received-files.png">
+        <img src="docs/received-files.png" alt="One photo marked Saved in green and two marked Pending in orange, with the progress bar above Sequential and Download" />
+      </a>
+    </td>
+  </tr>
+</table>
+
+If File Explorer sends a new selection while you’re receiving, **Cancel** keeps the session open. **Continue** stops receiving, cancels unfinished downloads and opens the new selection. Files you’ve already saved stay on your PC.
+
+## Privacy and upload approval
+
+1. Select **Private by Design** inside the card at the bottom right of the start or review screen.
 2. In **Privacy & sharing**, select **Ask before uploading again** to restore the notice for both modes. This link appears only when you have saved approval. Choose **Close** to keep your current setting.
 
 <table>
   <tr>
     <td>
       <a href="docs/privacy-start.png">
-        <img src="docs/privacy-start.png" width="340" alt="Snap Copy start screen with Private by Design at the bottom left" />
+        <img src="docs/privacy-start.png" width="340" alt="Snap Copy start screen with Private by Design at the bottom right inside the card" />
       </a>
     </td>
     <td>
@@ -113,55 +179,94 @@ Resetting approval changes future prompts and leaves existing uploads in place. 
 
 ## Architecture
 
-[`App`](App.xaml.cs) opens [`PreviewView`](PreviewView.xaml.cs) from Start, the [Explorer command](ShellExtension/ShareCommand.cpp) or Windows Share. The preview loads [public limits](TransferSettings.cs) and maintains the [file selection](FileSelection.cs). After [approval](UploadPrivacy.cs), the app passes the reviewed files and their total size to [`Transfer`](Transfer.cs). It runs the [queue](UploadQueue.cs), tracks [progress](TransferProgress.cs) and updates [`ShareView`](ShareView.xaml).
+[`App`](App.xaml.cs) opens [`PreviewView`](PreviewView.xaml.cs) from Start, the [Explorer commands](ShellExtension/ShareCommand.cpp) or Windows Share. The [packaging manifest](Packaging/Package.appxmanifest) registers `ShareCommand` for files and `ReceiveCommand` for folders and folder backgrounds. Both use `ActivateForFile`. The `SnapCopyReceive` verb passes a single Windows folder to the [preview](PreviewView.xaml), which opens Standard Copy in [`ReceiveView`](ReceiveView.xaml.cs). The preview loads [public limits](TransferSettings.cs) and maintains the [file selection](FileSelection.cs). After [approval](UploadPrivacy.cs), the app passes the reviewed files and their total size to [`Transfer`](Transfer.cs). It runs the [queue](UploadQueue.cs), tracks [progress](TransferProgress.cs) and updates [`ShareView`](ShareView.xaml). The queue waits for **Resume** after a pause. The cancellation dialog tracks confirmed files and closes automatically when the transfer ends.
 
-When File Explorer sends another selection during a transfer, [`ShareView`](ShareView.xaml.cs) asks for confirmation. Only **Continue** replaces the transfer with a fresh preview. Unloading the transfer stops any unfinished upload.
+The [shared header](TransferHeader.xaml) displays the active mode and [handles menu and logo clicks](TransferHeader.xaml.cs) in the preview, [key setup](SecureKeyView.xaml), upload, result and receive screens. The host screen checks for unsaved work before switching.
 
-Dashed arrows mark the Secure Copy path. Both modes use [`TransferApi`](TransferApi.cs) to check which uploaded files remain available.
+During a transfer, [`ShareView`](ShareView.xaml.cs) or [`ReceiveView`](ReceiveView.xaml.cs) asks before accepting another File Explorer selection. **Cancel** keeps the current view. **Continue** opens the new files for review or starts receiving in the selected folder.
+
+[`ReceiveController`](ReceiveController.cs) manages a [`ReceiveSession`](ReceiveSession.cs) and listens for changes through [`TransferEvents`](TransferEvents.cs). Notifications trigger a fresh HTTP check. The [receive screen](ReceiveView.xaml) displays [file rows](ReceiveItem.cs) from the resulting list. [`DownloadQueue`](DownloadQueue.cs) combines individual and bulk requests, schedules each file once and limits concurrent saves. The screen refreshes the listing after the last request finishes. [`TransferApi`](TransferApi.cs) handles the shared file listing and [streams downloads](ReceiveFiles.cs).
+
+For app sessions, [`DownloadDestination`](DownloadDestination.cs) checks the folder in the [Windows future-access list](https://learn.microsoft.com/en-us/windows/uwp/files/how-to-track-recently-used-files-and-folders#future-access-list) against [the current Downloads path](https://learn.microsoft.com/en-us/uwp/api/windows.storage.userdatapaths.downloads). It opens the folder picker only when a matching grant is unavailable. Explorer sessions use the supplied `StorageFolder`. Both directions draw their codes with [`TransferQr`](TransferQr.cs).
+
+Dashed arrows mark the Secure Copy path.
 
 ```mermaid
 flowchart TD
   Start --> App
   explorer[File Explorer] --> command[ShareCommand]
-  command -->|ActivateForFile| App
+  command -->|SnapCopyShare| App
+  explorer -->|Folder or background| destination[ReceiveCommand]
+  destination -->|SnapCopyReceive| App
   share[Windows Share] --> App
   App --> preview[PreviewView]
-  App -->|New selection during transfer| replace{Start a new transfer?}
-  replace -->|Cancel| ShareView
-  replace -->|Continue| preview
+  preview -->|Receive mode or folder| receive[ReceiveView]
+  preview --> header[TransferHeader]
+  receive --> header
+  key -.-> header
+  ShareView --> header
+  receive --> controller[ReceiveController]
+  controller --> invite[ReceiveSession]
+  controller --> events[TransferEvents]
+  events -->|Ticket| invite
+  events <-->|wss /api/v2/events| backend[Snap Copy API]
+  invite -->|/api/v2/receive| backend
+  invite -->|/api/v2/event-tickets| backend
+  controller --> api[TransferApi]
+  receive -->|Schedule saves| DownloadQueue
+  DownloadQueue -->|Available slot| receive
+  receive -->|App downloads| DownloadDestination
+  DownloadDestination -->|First selection| FolderPicker
+  DownloadDestination -->|Remember Downloads| FutureAccessList
+  receive -->|Destination folder| api
+  api -->|Save files| StorageFolder
+  receive --> qr[TransferQr]
+  receive -.-> session[SecureTransfer]
   preview --> FileSelection
   preview --> settings[TransferSettings]
-  settings -->|Public limits| api[TransferApi]
+  settings -->|Public limits| api
   preview --> consent[UploadPrivacy]
   preview -.-> key[SecureKeyView]
   consent -->|Approved| transfer[Transfer]
-  key -.-> session[SecureTransfer]
+  key -.-> session
   transfer -.-> session
   transfer --> ShareView
+  transfer --> qr
   transfer --> UploadQueue
   transfer --> TransferProgress
+  transfer -->|Confirm cancellation| consent
+  consent -.->|Upload count| TransferProgress
   transfer --> api
   transfer -.-> secure[SecureUpload]
   secure -.-> session
-  api -->|/api/v2| backend[Snap Copy API]
+  api -->|/api/v2| backend
   api -.->|/api/v2/secure| backend
 ```
 
-[`SecureKeyView`](SecureKeyView.xaml.cs) creates a [`SecureTransfer`](SecureTransfer.cs) session. [`SecureUpload`](SecureUpload.cs) stages one encrypted file at a time and prepares optional encrypted WebP previews. A retry reuses the encrypted filename. The recipient enters the key separately in the browser.
+[`SecureKeyView`](SecureKeyView.xaml.cs) creates a [`SecureTransfer`](SecureTransfer.cs) session. [`SecureUpload`](SecureUpload.cs) stages one encrypted file at a time and prepares optional encrypted WebP previews. A retry reuses the encrypted filename. When Windows receives a Secure Copy, [the download code](SecureDownload.cs) uses the sender’s key to unlock the manifest, decrypt names and verify each encrypted record locally.
 
 ### Requests and download links
 
 Production requests use `https://snapcopy.cc/api/v2`. The initial `GET /environment` loads public limits once per app session. The remaining paths are relative to that API base.
 
-| Operation                   | Standard Copy           | Secure Copy                    |
-| --------------------------- | ----------------------- | ------------------------------ |
-| Create transfer             | `PUT /transfer/{uuid}`  | `PUT /secure/transfer/{uuid}`  |
-| Publish encryption settings | —                       | `PUT /secure/manifest/{uuid}`  |
-| Upload a file               | `POST /upload/{uuid}`   | `POST /secure/upload/{uuid}`   |
-| List available files        | `GET /download/{uuid}`  | `GET /secure/download/{uuid}`  |
-| Recheck the deadline        | `HEAD /transfer/{uuid}` | `HEAD /secure/transfer/{uuid}` |
+| Operation                   | Standard Copy                  | Secure Copy                           |
+| --------------------------- | ------------------------------ | ------------------------------------- |
+| Create transfer             | `PUT /transfer/{uuid}`         | `PUT /secure/transfer/{uuid}`         |
+| Publish encryption settings | —                              | `PUT /secure/manifest/{uuid}`         |
+| Upload a file               | `POST /upload/{uuid}`          | `POST /secure/upload/{uuid}`          |
+| List available files        | `GET /download/{uuid}`         | `GET /secure/download/{uuid}`         |
+| Download a file             | `GET /download/{uuid}/{slug}`  | `GET /secure/download/{uuid}/{slug}`  |
+| Fetch a preview             | `GET /thumbnail/{uuid}/{slug}` | `GET /secure/thumbnail/{uuid}/{slug}` |
+| Read encryption settings    | —                              | `GET /secure/manifest/{uuid}`         |
+| Recheck the deadline        | `HEAD /transfer/{uuid}`        | `HEAD /secure/transfer/{uuid}`        |
 
-The client sends the sender token only with manifest and upload requests. It releases the token when uploads finish. Public checks match each receipt to a listing by `slug` and check both the file expiry and transfer deadline. The app draws the QR code locally from the same public web address used by **Copy Link**, either `/download/{uuid}` or `/secure/download/{uuid}`. Neither includes the API prefix, sender token or key.
+For outgoing transfers, the client sends the sender token only with manifest and upload requests. It releases the token when uploads finish. Public checks match each receipt to a listing by `slug` and check both the file expiry and transfer deadline. The app draws the QR code locally from the same public web address used by **Copy link**, either `/download/{uuid}` or `/secure/download/{uuid}`. Neither includes the API prefix, sender token or key.
+
+### Reverse Copy requests
+
+- `POST /receive` starts a session with mode `standard` or `secure`. The invitation opens `/send/{uuid}#<writeToken>` or `/secure/send/{uuid}#<writeToken>` on the website. The QR code and copied link include the write token in the URL fragment.
+- Windows uses the token as a bearer credential for `GET` and `DELETE /receive/{uuid}?mode={mode}` and `POST /event-tickets`. Each WebSocket subscription at `wss://snapcopy.cc/api/v2/events` uses a fresh, single-use ticket. The app rechecks status after subscribing, after changes and when receiving ends. If live updates fail, it checks over HTTP every ten seconds while the view is open, respecting the server’s retry delay.
+- Closing the invitation releases the credential. Listings, manifests, previews and downloads use the public read routes above. A file must still match its reviewed metadata before Windows gives the temporary download its final name.
 
 ## Install from source
 
@@ -181,7 +286,7 @@ For local server testing, start the API on port 3000 and the web app on port 420
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Run-SnapCopy.ps1 -LocalServer
 ```
 
-This Debug deployment enables loopback for `SnapCopy.Explorer` and connects directly to `http://localhost:3000` without the web proxy prefix. Download links and QR codes open `http://localhost:4200` and work only on the same PC. The upload notice identifies the local server, and the app remembers local approval separately. **Privacy & sharing** describes the Microsoft Store app and links to the [production privacy policy](https://snapcopy.cc/privacy-policy).
+This Debug deployment enables loopback for `SnapCopy.Explorer` and connects directly to `http://localhost:3000` without the web proxy prefix. The event socket uses `ws://localhost:3000/events`. Upload invitations, download links and QR codes open `http://localhost:4200` and work only on the same PC. The upload notice identifies the local server, and the app remembers local approval separately. **Privacy & sharing** describes the Microsoft Store app and links to the [production privacy policy](https://snapcopy.cc/privacy-policy).
 
 The local server build uses `bin\x64\Debug\PackagedLocalServer`. Pass both `-LocalServer` and `-SkipBuild` to reuse that build. Omit `-LocalServer` to return to snapcopy.cc. To remove the development loopback exemption, run `CheckNetIsolation.exe LoopbackExempt -d "-n=$((Get-AppxPackage SnapCopy.Explorer).PackageFamilyName)"`.
 
@@ -197,7 +302,7 @@ msbuild .\Packaging\SnapCopy.Package.wapproj /restore /p:Configuration=Debug /p:
 
 ## Development
 
-- The Explorer command uses `IExplorerCommand` in a Windows COM surrogate. The reserved `.snapcopy` association enables activation without claiming common file types. The [packaging manifest](Packaging/Package.appxmanifest) adds packaged COM registration and `runFullTrust` to the [app contracts](Package.appxmanifest). The [app project](snap-copy-windows.csproj) tracks the manifest content and native build inputs so repeated packaging steps can reuse the command safely across builds.
+- Both Explorer commands use `IExplorerCommand` in a Windows COM surrogate. The reserved `.snapcopy` association enables activation without claiming common file types. The [packaging manifest](Packaging/Package.appxmanifest) adds packaged COM registration and `runFullTrust` to the [app contracts](Package.appxmanifest). The [app project](snap-copy-windows.csproj) tracks the manifest content and native build inputs so repeated packaging steps can reuse the commands safely across builds.
 - Both modes share [progress tracking](TransferProgress.cs) and a [single retry for temporary failures](UploadRetry.cs). Uploads use a multipart `file` field and an optional encrypted `thumbnail`.
 - Secure Copy uses libsodium to wrap a random transfer key with Argon2id and XChaCha20-Poly1305, encrypt filenames and stream 1 MiB records. It publishes the v2 manifest before uploading files.
 
@@ -212,11 +317,11 @@ dotnet run --project tests/ActivationError.Tests
 dotnet run --project tests/Packaging.Tests
 ```
 
-The suites cover selection, photo previews, v2 requests and errors, secure framing, retry and progress behavior, activation errors, Store configuration, dependencies, checksums and listing files. The transfer tests use a local HTTP filter so no files leave the PC.
+The suites cover selection, photo previews, v2 requests and errors, receive sessions, event ordering, safe filenames, overlapping and sequential downloads, cancellation, encrypted downloads, secure framing, retry and progress behavior, activation errors, Store configuration, dependencies, checksums and listing files. The transfer tests use a local HTTP filter so no files leave the PC.
 
-To test the Explorer command before installation, pass a trusted local `.msix` or `.msixupload` to `dotnet run --project tests/ShellExtension.Tests -- --package <path-to-package>`. The [Store guide](docs/store/SUBMISSION.md#validate-and-certify) covers release package checks.
+To test the Explorer commands before installation, pass a trusted local `.msix` or `.msixupload` to `dotnet run --project tests/ShellExtension.Tests -- --package <path-to-package>`. The [Store guide](docs/store/SUBMISSION.md#validate-and-certify) covers release package checks.
 
-For UI changes, check drag-and-drop, scrolling, file removal, duplicate names, thumbnail placement near the edges, and narrow windows. Try all three entry points. Confirm that canceling the upload notice preserves the selection and sends no files. Use non-sensitive samples for any live test.
+For UI changes, check drag-and-drop, scrolling, file removal, duplicate names, thumbnail placement near the edges, and narrow windows. Try all three entry points. Confirm that canceling the upload notice preserves the selection and sends no files. Try receiving in both modes. Disconnect and reconnect, check that the list recovers automatically, save selected files and press **Esc** to return to Start. Use non-sensitive samples for any live test.
 
 ## Microsoft Store build
 

@@ -2,6 +2,7 @@
     x:Class="SnapCopy.ShareView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:SnapCopy"
     FontFamily="{StaticResource ContentControlThemeFontFamily}"
     Background="{StaticResource SnapCopyWindowBrush}"
     Foreground="White">
@@ -10,13 +11,18 @@
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup>
                 <VisualState x:Name="TransferStatus" />
-                <!-- Leave room for the QR code and a two-line link at the default window height. -->
+                <VisualState x:Name="UploadPaused">
+                    <VisualState.Setters>
+                        <Setter Target="Heading.Text" Value="Upload paused" />
+                        <Setter Target="Subtitle.Text" Value="Select Resume to continue the upload." />
+                        <Setter Target="PauseButton.Content" Value="Resume" />
+                    </VisualState.Setters>
+                </VisualState>
                 <VisualState x:Name="ReadyToShare">
                     <VisualState.Setters>
                         <Setter Target="IconSlot.Height" Value="56" />
                         <Setter Target="IconSlot.Margin" Value="0" />
                         <Setter Target="Heading.Margin" Value="0,8" />
-                        <Setter Target="Actions.Margin" Value="0,16,0,0" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
@@ -33,16 +39,16 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <ContentControl Template="{StaticResource ScreenHeader}" IsTabStop="False" />
+                <local:TransferHeader x:Name="Header" x:FieldModifier="internal" />
                 <StackPanel Grid.Row="1" MaxWidth="{StaticResource TransferControlsMaxWidth}">
                     <Grid x:Name="IconSlot" Height="{StaticResource ScreenIconHeight}" Margin="{StaticResource ScreenIconMargin}">
-                        <Border
-                            Width="56" Height="56"
-                            Background="{StaticResource SnapCopyAccentTintBrush}" CornerRadius="28"
-                            HorizontalAlignment="Center">
-                            <FontIcon
-                                x:Name="StateIcon" x:FieldModifier="internal"
-                                Glyph="&#xE898;" FontSize="26" Foreground="{StaticResource SnapCopyAccentBrush}" />
+                        <Border Style="{StaticResource StatusBadge}">
+                            <Grid>
+                                <ContentControl x:Name="UploadIcon" x:FieldModifier="internal" IsTabStop="False"
+                                    Template="{StaticResource StandardUploadIcon}" />
+                                <FontIcon x:Name="StateIcon" x:FieldModifier="internal" Visibility="Collapsed"
+                                    Style="{StaticResource StatusIcon}" />
+                            </Grid>
                         </Border>
                     </Grid>
                     <TextBlock
@@ -67,60 +73,56 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock
                             x:Name="Status" x:FieldModifier="internal"
-                            Foreground="{StaticResource SnapCopyMutedBrush}" FontSize="13" TextWrapping="Wrap"
+                            Style="{StaticResource SupplementaryText}" TextWrapping="Wrap"
                             AutomationProperties.LiveSetting="Polite" />
                         <TextBlock
                             x:Name="Percentage" x:FieldModifier="internal"
-                            Grid.Column="1" Foreground="{StaticResource SnapCopyMutedBrush}" FontSize="13" />
+                            Grid.Column="1" Style="{StaticResource SupplementaryText}" />
                     </Grid>
-                    <Button
-                        x:Name="StopButton" x:FieldModifier="internal" Content="Cancel Upload"
-                        Margin="{StaticResource ScreenActionMargin}" Style="{StaticResource ShareButton}" />
-                    <TextBlock
-                        x:Name="FailureDetails" x:FieldModifier="internal"
-                        Visibility="Collapsed" Foreground="{StaticResource SnapCopyErrorBrush}" FontSize="13"
-                        SelectionHighlightColor="{StaticResource SnapCopySelectionBrush}"
-                        TextWrapping="Wrap" IsTextSelectionEnabled="True" Margin="0,10,0,0" />
-
-                    <StackPanel
-                        x:Name="ShareContent" x:FieldModifier="internal"
-                        Visibility="Collapsed" Spacing="16" Margin="0,16,0,0">
-                        <StackPanel x:Name="QrSection" x:FieldModifier="internal">
-                            <Border
-                                Background="White" CornerRadius="{StaticResource SnapCopyModalRadius}" Padding="12"
-                                MaxWidth="300" HorizontalAlignment="Stretch">
-                                <Viewbox
-                                    x:Name="QrHost" x:FieldModifier="internal"
-                                    Stretch="Uniform" StretchDirection="DownOnly"
-                                    AutomationProperties.Name="Scan to open the download link" />
-                            </Border>
-                        </StackPanel>
-                        <Border
-                            Background="Black" BorderBrush="{StaticResource SnapCopyBorderBrush}" BorderThickness="1"
-                            CornerRadius="{StaticResource SnapCopyControlRadius}" Padding="12">
-                            <TextBlock
-                                x:Name="ShareLink" x:FieldModifier="internal"
-                                FontSize="14" TextWrapping="Wrap" IsTextSelectionEnabled="True"
-                                SelectionHighlightColor="{StaticResource SnapCopySelectionBrush}"
-                                AutomationProperties.Name="Share link" />
-                        </Border>
-                    </StackPanel>
-
-                    <Grid
-                        x:Name="Actions" x:FieldModifier="internal"
-                        Visibility="Collapsed" ColumnSpacing="12" Margin="{StaticResource ScreenActionMargin}">
+                    <Grid x:Name="UploadActions" x:FieldModifier="internal"
+                        Margin="{StaticResource ScreenActionMargin}" ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition x:Name="CopyColumn" x:FieldModifier="internal" Width="*" />
+                            <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Button
-                            x:Name="CopyLinkButton" x:FieldModifier="internal"
-                            Content="Copy Link" TabIndex="1" Style="{StaticResource ShareButton}" />
+                            x:Name="CancelUploadButton" x:FieldModifier="internal"
+                            Content="Cancel" Style="{StaticResource ShareButton}" Padding="8,10" />
                         <Button
-                            x:Name="DoneButton" x:FieldModifier="internal"
-                            Grid.Column="1" Content="Done" Padding="8,10"
-                            TabIndex="0" Style="{StaticResource PrimaryButton}" />
+                            x:Name="PauseButton" x:FieldModifier="internal" Grid.Column="1"
+                            Content="Pause" Style="{StaticResource PrimaryButton}" Padding="8,10" />
                     </Grid>
+                    <TextBlock
+                        x:Name="FailureDetails" x:FieldModifier="internal"
+                        Visibility="Collapsed" Style="{StaticResource ErrorText}"
+                        SelectionHighlightColor="{StaticResource SnapCopySelectionBrush}"
+                        IsTextSelectionEnabled="True" Margin="0,10,0,0" />
+
+                    <StackPanel
+                        x:Name="ShareContent" x:FieldModifier="internal"
+                        Visibility="Collapsed" Margin="{StaticResource TransferSectionMargin}">
+                        <Border x:Name="QrSection" x:FieldModifier="internal" Style="{StaticResource QrCard}">
+                            <Viewbox
+                                x:Name="QrHost" x:FieldModifier="internal"
+                                Stretch="Uniform" StretchDirection="DownOnly"
+                                AutomationProperties.Name="Scan to open the download link" />
+                        </Border>
+                        <Grid Margin="{StaticResource ScreenActionMargin}" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button
+                                x:Name="CancelButton" x:FieldModifier="internal"
+                                Content="Close" Style="{StaticResource ShareButton}" Padding="8,10" />
+                            <Button
+                                x:Name="CopyLinkButton" x:FieldModifier="internal" Grid.Column="1"
+                                Content="Copy link" Style="{StaticResource PrimaryButton}" Padding="8,10" />
+                        </Grid>
+                    </StackPanel>
+                    <Button
+                        x:Name="DoneButton" x:FieldModifier="internal" Content="Done" Visibility="Collapsed"
+                        Margin="{StaticResource ScreenActionMargin}" Style="{StaticResource PrimaryButton}" />
                 </StackPanel>
             </Grid>
         </Border>

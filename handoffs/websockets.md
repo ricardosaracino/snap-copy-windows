@@ -13,7 +13,7 @@ Add a native transport beside `TransferApi.cs`. Use Windows MessageWebSocket wit
 ## Implementation
 
 1. Get a one-use ticket per scope. Process events off the UI thread and dispatch only merged state to the active view. Do not keep a sender grant alive for events.
-2. Handle suspension, network loss and disposal. Bound reconnects and preserve Refresh. Reconcile once on return and ignore callbacks from closed windows or replaced transfers.
+2. Handle suspension, network loss and disposal. Bound reconnects and fall back to automatic HTTP checks. Reconcile once on return and ignore callbacks from closed windows or replaced transfers.
 
 ## Acceptance
 

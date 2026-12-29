@@ -6,7 +6,11 @@ The app and Windows icons use Tailwind v4 fuchsia `#ED6AFF`. The [Windows icon g
 
 | Use                   | Artwork                                                                                                                              | Size in pixels |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
-| README                | [Photo preview and sharing result](snap-copy-windows.png)                                                                            | 1440 × 810     |
+| README                | [Secure Copy invitation and received files](snap-copy-windows.png)                                                                   | 1440 × 810     |
+| Upload controls       | [Pause and resume](upload-paused.png)                                                                                                | 550 × 761      |
+| Secure Copy           | [Set the key](secure-key.png), [upload progress](secure-upload.png) and [share the link](secure-ready.png)                           | 550 × 761      |
+| Reverse Copy          | [Private invitation](receive.png), [unlock](receive-unlock.png) and [review](received-files.png)                                     | 550 × 761      |
+| Download controls     | [Save one file](download-active.png) and [save sequentially](sequential-active.png)                                                  | 550 × 761      |
 | Windows privacy guide | [Private by Design](privacy-start.png) and [Privacy & sharing](privacy-and-sharing.png)                                              | 550 × 761      |
 | Microsoft Store       | [Five screenshots in listing order](store/LISTING.md#listing-assets)                                                                 | 1920 × 1080    |
 | Microsoft Store       | [Hero](store/snap-copy-super-hero-3840x2160.png)                                                                                     | 3840 × 2160    |
@@ -14,7 +18,13 @@ The app and Windows icons use Tailwind v4 fuchsia `#ED6AFF`. The [Windows icon g
 | Social                | [Landscape](snap-copy-social-1200x630.png)                                                                                           | 1200 × 630     |
 | Social                | [Square](snap-copy-square-1080x1080.png)                                                                                             | 1080 × 1080    |
 
-The [README](../README.md) displays all five Store screenshots in listing order. The separate [overview](snap-copy-windows.png) pairs the third and fifth screens. Both use a simulated transfer of [14 sample photos](../tests/fixtures/photos/README.md) and the same inactive `snapcopy.example` link. Follow the [artwork and privacy review](store/SUBMISSION.md#artwork-and-privacy-review) when refreshing the screenshots.
+The [README](../README.md) displays all five Store screenshots in listing order. The Store example sends [14 sample photos](../tests/fixtures/photos/README.md). The separate [overview](snap-copy-windows.png) shows a Secure Copy invitation and three of those photos arriving on Windows. Use inactive `snapcopy.example` addresses for all screenshots and a dummy upload token for receive codes. Follow the [artwork and privacy review](store/SUBMISSION.md#artwork-and-privacy-review) when refreshing the screenshots.
+
+The [transfer menu](transfer-menu.png) shows all four modes before files are selected. The [switch confirmation](switch-mode.png) shows the warning before clearing a selection. Keep both outside the Store listing.
+
+Show the gray hover circle around **×** in the Store review screenshot and the fuchsia tint behind a download arrow in the receive walkthrough. Use sample progress for the download examples. Show the remaining rows available during a single save and the list disabled during **Sequential**. Keep **Cancel** visible in both examples.
+
+The [Secure Copy walkthrough](../README.md#choose-who-can-read-the-files) uses the same sample photos as the Store listing. Keep both key fields empty and verify that the result code opens the inactive `/secure/download/` example link.
 
 The [privacy walkthrough](../README.md#privacy-and-upload-approval) shows the empty start screen and the dialog with approval saved. Capture only the app window. Keep the two walkthrough images here, outside the Store listing directory.
 

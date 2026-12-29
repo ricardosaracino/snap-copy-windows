@@ -97,6 +97,13 @@ namespace SnapCopy {
             _files.RemoveAt(index);
         }
 
+        internal void Clear() {
+
+            _names.Clear();
+            _totalBytes = 0;
+            _files.Clear();
+        }
+
         internal IReadOnlyList<SelectedFile<T>> Snapshot() => _files.ToArray();
     }
 }

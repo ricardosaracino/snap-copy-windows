@@ -2,6 +2,7 @@
     x:Class="SnapCopy.PreviewView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:SnapCopy"
     FontFamily="{StaticResource ContentControlThemeFontFamily}"
     Background="{StaticResource SnapCopyWindowBrush}" Foreground="White">
     <Grid
@@ -19,24 +20,20 @@
                         <AdaptiveTrigger MinWindowHeight="0" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
-                        <Setter Target="PreviewPanel.Margin" Value="8,4,8,0" />
+                        <Setter Target="PreviewPanel.Margin" Value="8,4" />
                         <Setter Target="PreviewPanel.Padding" Value="0,4" />
                         <Setter Target="LeftInset.Width" Value="16" />
                         <Setter Target="RightInset.Width" Value="16" />
                         <Setter Target="Actions.Margin" Value="0,4,0,0" />
-                        <Setter Target="Footer.Margin" Value="25,0,25,0" />
+                        <Setter Target="Footer.Margin" Value="0" />
                         <Setter Target="Notice.Margin" Value="0,4,0,0" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
         </VisualStateManager.VisualStateGroups>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
 
         <Grid
-            x:Name="PreviewPanel" Margin="16,24,16,0" Padding="0,24,0,36"
+            x:Name="PreviewPanel" Margin="16,24" Padding="0,24,0,0"
             Background="{StaticResource SnapCopyCardBrush}" BorderBrush="{StaticResource SnapCopyBorderBrush}" BorderThickness="1"
             CornerRadius="{StaticResource SnapCopyCardRadius}">
             <Grid.ColumnDefinitions>
@@ -50,17 +47,13 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <ContentControl Grid.Column="1" Template="{StaticResource ScreenHeader}" IsTabStop="False">
-                <TextBlock
-                    x:Name="Summary" Visibility="Collapsed" FontSize="14" Foreground="{StaticResource SnapCopySecondaryTextBrush}"
-                    TextAlignment="Right" VerticalAlignment="Center" TextWrapping="Wrap"
-                    AutomationProperties.LiveSetting="Polite" />
-            </ContentControl>
+            <local:TransferHeader x:Name="Header" Grid.Column="1" />
 
             <ScrollViewer
                 x:Name="EmptyState" Grid.Row="1" Grid.Column="1" TabIndex="0" IsTabStop="False"
-                HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" HorizontalContentAlignment="Stretch">
                 <StackPanel>
                     <Canvas
                         Width="80" Height="{StaticResource ScreenIconHeight}" Margin="{StaticResource ScreenIconMargin}"
@@ -85,104 +78,49 @@
                     <TextBlock Style="{StaticResource ScreenSubtitle}">
                         You can also right-click files in File Explorer and choose
                         <LineBreak />
-                        <Run FontFamily="{StaticResource OpenSansSemiBold}" FontWeight="SemiBold"
-                            Foreground="{StaticResource SnapCopyBodyBrush}" Text="Share with Snap Copy." />
+                        <Run FontFamily="{StaticResource OpenSansSemiBold}" FontWeight="SemiBold" Text="Share with Snap Copy." />
                     </TextBlock>
-                    <Grid Margin="{StaticResource ScreenActionMargin}" ColumnSpacing="12"
-                        MaxWidth="{StaticResource TransferControlsMaxWidth}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Button
-                            x:Name="ChooseButton" Click="OnAddFilesClicked" Content="Choose Files"
-                            Style="{StaticResource ShareButton}" Padding="8,10" TabIndex="0" />
-                        <Button
-                            x:Name="ModeButton" Grid.Column="1" Click="OnSwitchMode"
-                            AutomationProperties.Name="{Binding Text, ElementName=ModeLabel}"
-                            Style="{StaticResource PrimaryButton}" Padding="8,10" TabIndex="1">
-                            <Viewbox StretchDirection="DownOnly">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon x:Name="ModeIcon" Glyph="&#xE72E;" FontSize="18" Foreground="Black" />
-                                    <TextBlock x:Name="ModeLabel" Text="Secure Copy" Foreground="Black"
-                                        FontSize="17" Style="{StaticResource SemiBoldText}" />
-                                </StackPanel>
-                            </Viewbox>
-                        </Button>
-                    </Grid>
+                    <Button
+                        x:Name="ChooseButton" Click="OnAddFilesClicked" Content="Choose files"
+                        Style="{StaticResource PrimaryButton}" Margin="{StaticResource ScreenActionMargin}"
+                        Padding="8,10" TabIndex="0" />
                 </StackPanel>
             </ScrollViewer>
+
+            <TextBlock
+                x:Name="SelectionStatus" Grid.Row="1" Grid.Column="1" Visibility="Collapsed"
+                Style="{StaticResource ScreenSubtitle}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
 
             <!-- The viewport spans the panel. Inset the dividers by 12, then the row contents by another 12. -->
             <ListView
                 x:Name="Files" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,4,0,0" Visibility="Collapsed"
-                SelectionMode="None" Background="Transparent" Padding="12,0"
+                Style="{StaticResource FileList}"
                 SizeChanged="OnListSizeChanged" Unloaded="OnListUnloaded"
-                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                ScrollViewer.VerticalScrollBarVisibility="Auto"
                 AutomationProperties.Name="Files to upload">
                 <ListView.Resources>
-                    <!-- Keep the native vertical scrollbar visible while the list overflows. -->
-                    <Style TargetType="ScrollBar">
-                        <Setter Property="Template">
-                            <Setter.Value>
-                                <ControlTemplate TargetType="ScrollBar">
-                                    <Grid x:Name="VerticalRoot" Width="16" HorizontalAlignment="Right" Background="Transparent">
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="*" />
-                                        </Grid.RowDefinitions>
-                                        <RepeatButton
-                                            x:Name="VerticalLargeDecrease" Grid.Row="0" Height="0" MinHeight="0"
-                                            HorizontalAlignment="Stretch" Opacity="0" IsTabStop="False" />
-                                        <Thumb x:Name="VerticalThumb" Grid.Row="1" MinHeight="16">
-                                            <Thumb.Template>
-                                                <ControlTemplate TargetType="Thumb">
-                                                    <Grid Background="Transparent">
-                                                        <Border Width="4" HorizontalAlignment="Right"
-                                                                Background="{StaticResource SnapCopyAccentBrush}" CornerRadius="2" />
-                                                    </Grid>
-                                                </ControlTemplate>
-                                            </Thumb.Template>
-                                        </Thumb>
-                                        <RepeatButton
-                                            x:Name="VerticalLargeIncrease" Grid.Row="2" Opacity="0"
-                                            HorizontalAlignment="Stretch" VerticalAlignment="Stretch" IsTabStop="False" />
-                                    </Grid>
-                                </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
-                    </Style>
+                    <Style TargetType="ScrollBar" BasedOn="{StaticResource FileListScrollBar}" />
                 </ListView.Resources>
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="Padding" Value="0" />
-                    </Style>
-                </ListView.ItemContainerStyle>
                 <ListView.ItemTemplate>
                     <DataTemplate>
-                        <Grid ColumnSpacing="12" Padding="12" BorderBrush="#303036" BorderThickness="0,0,0,1">
+                        <Grid Style="{StaticResource FileRow}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Border
-                                Width="64" Height="64" CornerRadius="8" Background="#27272a"
+                                Style="{StaticResource FileThumbnail}"
                                 PointerEntered="OnThumbnailEntered" PointerExited="OnThumbnailExited"
                                 PointerCanceled="OnThumbnailExited" EffectiveViewportChanged="OnThumbnailViewportChanged"
                                 DataContextChanged="OnThumbnailChanged" />
-                            <StackPanel x:Name="FileDetails" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock
-                                    Text="{Binding Name}" ToolTipService.ToolTip="{Binding Name}"
-                                    Style="{StaticResource SemiBoldText}" FontSize="15" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding DisplaySize}" Foreground="{StaticResource SnapCopyMutedBrush}" FontSize="13" />
+                            <StackPanel x:Name="FileDetails" Grid.Column="1" Style="{StaticResource FileMetadata}">
+                                <TextBlock Text="{Binding Name}" ToolTipService.ToolTip="{Binding Name}"
+                                    Style="{StaticResource FileName}" />
+                                <TextBlock Text="{Binding DisplaySize}" Style="{StaticResource SupplementaryText}" />
                             </StackPanel>
                             <Button
-                                Grid.Column="2" Width="36" Height="36" Padding="0"
-                                Background="Transparent" Foreground="{StaticResource SnapCopySecondaryTextBrush}" Click="OnRemoveClicked"
+                                Grid.Column="2" Style="{StaticResource FileAction}" Click="OnRemoveClicked"
+                                Background="{StaticResource SnapCopyInsetBrush}" Foreground="{StaticResource SnapCopyMutedBrush}"
                                 AutomationProperties.Name="{Binding RemoveLabel}"
                                 ToolTipService.ToolTip="{Binding RemoveLabel}">
                                 <FontIcon Glyph="&#xE711;" FontSize="14" />
@@ -200,7 +138,7 @@
                     <RectangleGeometry x:Name="PreviewClip" />
                 </Canvas.Clip>
                 <Grid
-                    x:Name="PreviewCard" Padding="8" Background="#27272a" CornerRadius="{StaticResource SnapCopyModalRadius}"
+                    x:Name="PreviewCard" Padding="8" Background="{StaticResource SnapCopyInsetBrush}" CornerRadius="{StaticResource SnapCopyModalRadius}"
                     BorderBrush="#62626b" BorderThickness="1">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
@@ -211,16 +149,14 @@
                         <FontIcon x:Name="PreviewGlyph" Glyph="&#xE8A5;" FontSize="32" Foreground="{StaticResource SnapCopyMutedBrush}" />
                         <Image x:Name="PreviewImage" Stretch="Uniform" />
                     </Grid>
+                <TextBlock x:Name="PreviewName" Grid.Row="1" Margin="6,8,6,0" Style="{StaticResource FileName}" />
                     <TextBlock
-                        x:Name="PreviewName" Grid.Row="1" Margin="6,8,6,0" FontSize="15"
-                        Style="{StaticResource SemiBoldText}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock
-                        x:Name="PreviewSize" Grid.Row="2" Margin="6,2,6,2" FontSize="13"
-                        Foreground="{StaticResource SnapCopyMutedBrush}" TextTrimming="CharacterEllipsis" />
+                        x:Name="PreviewSize" Grid.Row="2" Margin="6,2,6,2" Style="{StaticResource SupplementaryText}"
+                        TextTrimming="CharacterEllipsis" />
                 </Grid>
                 <Path
                     x:Name="PreviewPointer" Data="M11,0 L0,10 L11,20"
-                    Fill="#27272a" Stroke="#62626b" StrokeThickness="1" StrokeLineJoin="Round" />
+                    Fill="{StaticResource SnapCopyInsetBrush}" Stroke="#62626b" StrokeThickness="1" StrokeLineJoin="Round" />
             </Canvas>
 
             <ProgressBar
@@ -230,8 +166,8 @@
                 AutomationProperties.Name="Reading files" />
             <TextBlock
                 x:Name="Notice" Grid.Row="3" Grid.Column="1" Margin="0,12,0,0"
-                Visibility="Collapsed" Foreground="{StaticResource SnapCopyErrorBrush}" FontSize="14"
-                TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                Visibility="Collapsed" Style="{StaticResource ErrorText}"
+                MaxLines="2" TextTrimming="CharacterEllipsis"
                 ToolTipService.ToolTip="{Binding Text, ElementName=Notice}" AutomationProperties.LiveSetting="Polite" />
             <Grid
                 x:Name="Actions" Grid.Row="4" Grid.Column="1" Margin="0,18,0,0" ColumnSpacing="12"
@@ -241,8 +177,8 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Button
-                    x:Name="AddButton" Grid.Column="0" Click="OnAddFilesClicked" Content="Choose Files"
-                    Style="{StaticResource ShareButton}" Padding="8,10" />
+                    x:Name="AddButton" Grid.Column="0" Click="OnAddFilesClicked" Content="Choose files"
+                    Style="{StaticResource PrimaryButton}" Padding="8,10" />
                 <Button
                     x:Name="CancelButton" Grid.Column="0" Click="OnCancelClicked" Content="Cancel"
                     Visibility="Collapsed" Style="{StaticResource ShareButton}" Padding="8,10" />
@@ -263,47 +199,34 @@
                                     </GeometryGroup>
                                 </Path.Data>
                             </Path>
-                            <TextBlock x:Name="ShareLabel" Text="Standard Share" Foreground="Black"
+                            <TextBlock x:Name="ShareLabel" Text="Standard share" Foreground="Black"
                                 FontSize="17" Style="{StaticResource SemiBoldText}" />
                         </StackPanel>
                     </Viewbox>
                 </Button>
             </Grid>
-        </Grid>
-        <Grid x:Name="Footer" Grid.Row="1" Margin="41,0,41,4" ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <HyperlinkButton
-                x:Name="PrivacyButton" HorizontalAlignment="Left"
-                Style="{StaticResource TextAction}" Foreground="{StaticResource SnapCopySecondaryTextBrush}" Click="OnPrivacyClicked" TabIndex="5"
-                AutomationProperties.Name="{Binding Text, ElementName=PrivacyLabel}"
-                AutomationProperties.HelpText="Open Privacy &amp; sharing"
-                ToolTipService.ToolTip="Privacy &amp; sharing">
-                <HyperlinkButton.Resources>
-                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPointerOver" Color="White" />
-                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPressed" Color="White" />
-                </HyperlinkButton.Resources>
-                <StackPanel Orientation="Horizontal" Spacing="5">
-                    <FontIcon Glyph="&#xE72E;" FontSize="12" Opacity="0.82"
-                        VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-                    <TextBlock x:Name="PrivacyLabel" Text="Private by Design" VerticalAlignment="Center" />
-                </StackPanel>
-            </HyperlinkButton>
-            <HyperlinkButton
-                x:Name="ReviewModeButton" Grid.Column="1" HorizontalAlignment="Right"
-                Style="{StaticResource TextAction}" Click="OnSwitchMode" TabIndex="6"
-                Visibility="Collapsed" AutomationProperties.Name="{Binding Text, ElementName=ModeLabel}">
-                <HyperlinkButton.Resources>
-                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPointerOver" Color="{StaticResource TextActionHoverColor}" />
-                    <SolidColorBrush x:Key="HyperlinkButtonForegroundPressed" Color="{StaticResource TextActionHoverColor}" />
-                </HyperlinkButton.Resources>
-                <TextBlock Text="{Binding Text, ElementName=ModeLabel}" VerticalAlignment="Center" />
-            </HyperlinkButton>
+            <Grid x:Name="Footer" Grid.Row="5" Grid.Column="1" Style="{StaticResource ScreenFooter}">
+                <HyperlinkButton
+                    x:Name="PrivacyButton" HorizontalAlignment="Right"
+                    Style="{StaticResource TextAction}" Foreground="{StaticResource SnapCopyMutedBrush}" Click="OnPrivacyClicked" TabIndex="5"
+                    GotFocus="OnPrivacyFocusChanged" LostFocus="OnPrivacyFocusChanged"
+                    AutomationProperties.Name="{Binding Text, ElementName=PrivacyLabel}"
+                    AutomationProperties.HelpText="Open Privacy &amp; sharing"
+                    ToolTipService.ToolTip="Privacy &amp; sharing">
+                    <HyperlinkButton.Resources>
+                        <SolidColorBrush x:Key="HyperlinkButtonForegroundPointerOver" Color="{StaticResource SnapCopyAccentColor}" />
+                        <SolidColorBrush x:Key="HyperlinkButtonForegroundPressed" Color="{StaticResource SnapCopyAccentColor}" />
+                    </HyperlinkButton.Resources>
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon Glyph="&#xE72E;" FontSize="12"
+                            VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock x:Name="PrivacyLabel" Text="Private by Design" VerticalAlignment="Center" />
+                    </StackPanel>
+                </HyperlinkButton>
+            </Grid>
         </Grid>
         <Rectangle
-            x:Name="DragHighlight" Grid.Row="0" Grid.RowSpan="2" Visibility="Collapsed" IsHitTestVisible="False"
+            x:Name="DragHighlight" Visibility="Collapsed" IsHitTestVisible="False"
             Fill="{StaticResource SnapCopyAccentTintBrush}" />
     </Grid>
 </UserControl>

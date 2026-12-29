@@ -6,41 +6,75 @@ namespace SnapCopy {
     internal sealed class UploadQueue {
 
         private CancellationTokenSource _current;
+        private TaskCompletionSource<bool> _resume;
 
-        internal void Cancel() => _current?.Cancel();
+        internal bool Paused => _resume != null;
 
-        internal async Task<bool> RunAsync(int count, Func<int, CancellationToken, Task> upload,
-            Func<Task<bool>> askToContinue, CancellationToken closed) {
+        internal void Pause() {
+
+            if (Paused) {
+                return;
+            }
+
+            _resume = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _current?.Cancel();
+        }
+
+        internal void Resume() {
+
+            var resume = _resume;
+            _resume = null;
+            resume?.TrySetResult(true);
+        }
+
+        internal async Task RunAsync(int count, Func<int, CancellationToken, Task> upload,
+            Action resetAttempt, CancellationToken closed) {
 
             var next = 0;
 
-            while (next < count) {
-                using (var run = CancellationTokenSource.CreateLinkedTokenSource(closed)) {
-                    _current = run;
+            try {
 
-                    try {
+                while (next < count) {
+                    await WaitForResumeAsync(closed);
 
-                        while (next < count) {
-                            run.Token.ThrowIfCancellationRequested();
-                            await upload(next, run.Token);
-                            next++;
+                    using (var run = CancellationTokenSource.CreateLinkedTokenSource(closed)) {
+                        _current = run;
+
+                        try {
+
+                            while (next < count) {
+                                run.Token.ThrowIfCancellationRequested();
+                                await upload(next, run.Token);
+                                next++;
+                            }
+
+                        } catch (OperationCanceledException) when (run.IsCancellationRequested && !closed.IsCancellationRequested) {
+
+                            // The interrupted file has finished cleanup. Only that file needs a fresh attempt.
+                            resetAttempt();
+
+                        } finally {
+
+                            _current = null;
                         }
-
-                    } catch (OperationCanceledException) when (run.IsCancellationRequested && !closed.IsCancellationRequested) {
-
-                        // Cleanup for the interrupted file has finished. Only unconfirmed work is repeated.
-                        if (!await askToContinue()) {
-                            return false;
-                        }
-
-                    } finally {
-
-                        _current = null;
                     }
                 }
-            }
 
-            return true;
+            } finally {
+
+                _resume = null;
+            }
+        }
+
+        private async Task WaitForResumeAsync(CancellationToken closed) {
+
+            while (_resume != null) {
+                var pause = _resume;
+
+                using (closed.Register(() => pause.TrySetCanceled())) {
+                    await pause.Task;
+                }
+            }
         }
     }
 }

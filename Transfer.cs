@@ -1,17 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading;
 using System.Threading.Tasks;
-using QRCoder;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.ApplicationModel.DataTransfer.ShareTarget;
 using Windows.Storage;
 using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Media.Imaging;
 using Windows.Web.Http;
 using SelectedFile = SnapCopy.SelectedFile<Windows.Storage.StorageFile>;
 
@@ -25,9 +22,11 @@ namespace SnapCopy {
         private readonly HashSet<string> _saved = new HashSet<string>();
         private readonly List<string> _failures = new List<string>();
         private readonly DispatcherTimer _timer = new DispatcherTimer();
+        private readonly CopyLinkFeedback _copyLink;
         private Dictionary<string, DateTimeOffset> _expiry = new Dictionary<string, DateTimeOffset>();
         private string _encryptedName;
         private CancellationTokenSource _request;
+        private TransferProgress _progress;
         private bool _closed;
 
         internal ShareView View { get; } = new ShareView();
@@ -37,14 +36,14 @@ namespace SnapCopy {
             _operation = operation;
             _secure = secure;
             _api = new TransferApi(secure?.Id ?? Guid.NewGuid(), secure != null);
+            _copyLink = new CopyLinkFeedback(View.CopyLinkButton);
             _timer.Tick += OnDeadline;
-            View.StopButton.Click += (s, e) => {
-                View.StopButton.IsEnabled = false;
-                _uploads.Cancel();
-            };
+            View.PauseButton.Click += OnPauseClicked;
+            View.CancelUploadButton.Click += OnCancelUpload;
             View.Unloaded += (s, e) => {
                 _closed = true;
                 _timer.Stop();
+                _copyLink.Stop();
                 _request?.Cancel();
 
                 if (_request == null) {
@@ -52,23 +51,11 @@ namespace SnapCopy {
                 }
             };
 
-            View.DoneButton.Click += async (s, e) => {
-
-                try {
-
-                    if (_operation != null) {
-                        _operation.ReportCompleted();
-                    } else if (!await ApplicationView.GetForCurrentView().TryConsolidateAsync()) {
-                        SetStatus("Close this window to finish.");
-                    }
-
-                } catch (Exception error) {
-
-                    ActivationError.Report(error, null, message =>
-                        SetStatus("Couldn’t close the transfer. Close this window to finish. " + message));
-                }
-            };
-
+            View.CancelButton.Click += OnDismiss;
+            View.DoneButton.Click += OnDismiss;
+            View.Header.SetMode(secure == null ? TransferMode.SendStandard : TransferMode.SendSecure);
+            View.Header.IsEnabled = operation == null;
+            View.Header.Requested += OnNavigate;
             View.CopyLinkButton.Click += async (s, e) => {
 
                 try {
@@ -81,47 +68,131 @@ namespace SnapCopy {
 
                     var content = new DataPackage();
 
-                    content.SetText(View.ShareLink.Text);
+                    content.SetText(_api.Link);
                     Clipboard.SetContent(content);
                     Clipboard.Flush();
-                    View.CopyLinkButton.Content = "Copied!";
+                    _copyLink.Show();
+                    SetStatus(null);
 
                 } catch (Exception) {
 
-                    View.CopyLinkButton.Content = "Try Again";
-                    SetStatus("Couldn’t copy the link. Select the share link to copy it manually.");
+                    _copyLink.Stop();
+                    View.CopyLinkButton.Content = "Try again";
+                    SetStatus("Couldn’t copy the link. Please try again.");
                 }
             };
         }
 
+        private async void OnNavigate(TransferMode target) {
+
+            try {
+
+                var uploading = View.UploadActions.Visibility == Visibility.Visible;
+                if ((uploading || View.ShareContent.Visibility == Visibility.Visible) &&
+                    !await UploadPrivacy.ConfirmLeaveTransferAsync(uploading)) {
+                    return;
+                }
+
+                if (_closed || _operation != null) {
+                    return;
+                }
+
+                var preview = App.CreatePreview();
+                if (target != TransferMode.Home) {
+                    await preview.SwitchAsync(target);
+                }
+
+            } catch (Exception error) {
+
+                ActivationError.Report(error, null, SetStatus);
+            }
+        }
+
+        private async void OnDismiss(object sender, RoutedEventArgs args) {
+
+            try {
+
+                if (_operation != null) {
+                    _operation.ReportCompleted();
+                } else if (!await ApplicationView.GetForCurrentView().TryConsolidateAsync()) {
+                    SetStatus("Close this window to finish.");
+                }
+
+            } catch (Exception error) {
+
+                ActivationError.Report(error, null, message =>
+                    SetStatus("Couldn’t close the transfer. Close this window to finish. " + message));
+            }
+        }
+
+        private void OnPauseClicked(object sender, RoutedEventArgs args) {
+
+            if (_uploads.Paused) {
+                _uploads.Resume();
+                VisualStateManager.GoToState(View, "TransferStatus", false);
+                SetStatus("Resuming upload…");
+            } else {
+                _uploads.Pause();
+                VisualStateManager.GoToState(View, "UploadPaused", false);
+                SetStatus(_progress.Summary);
+            }
+        }
+
+        private async void OnCancelUpload(object sender, RoutedEventArgs args) {
+
+            try {
+
+                if (_closed || _request == null || !View.CancelUploadButton.IsEnabled) {
+                    return;
+                }
+
+                var finished = _request.Token;
+                View.CancelUploadButton.IsEnabled = false;
+                var close = await UploadPrivacy.ConfirmCancelUploadAsync(_progress, finished);
+
+                if (finished.IsCancellationRequested) {
+                    return;
+                }
+
+                if (!close) {
+                    View.CancelUploadButton.IsEnabled = true;
+
+                    return;
+                }
+
+                View.PauseButton.IsEnabled = false;
+                _request.Cancel();
+
+            } catch (Exception error) {
+
+                View.CancelUploadButton.IsEnabled = true;
+                ActivationError.Report(error, null, SetStatus);
+            }
+        }
+
         internal async Task UploadAsync(IReadOnlyList<SelectedFile> files, double totalBytes) {
 
-            View.Heading.Text = _api.Secure ? "Secure Copy" : "Uploading files";
-            View.StateIcon.Glyph = _api.Secure ? "\uE72E" : "\uE898";
+            if (_api.Secure) {
+                View.UploadIcon.Template = (ControlTemplate)Application.Current.Resources["SecureUploadIcon"];
+            }
+
             SetStatus("Preparing transfer…");
-            var progress = new TransferProgress(files.Count, totalBytes, value => {
+            _progress = new TransferProgress(files.Count, totalBytes, value => {
                 View.UploadProgress.Value = value;
                 View.Percentage.Text = $"{value}%";
             });
-            progress.ResetAttempt();
+            _progress.ResetAttempt();
 
-            var canceled = false;
+            bool canceled;
 
             using (_request = new CancellationTokenSource()) {
                 try {
 
-                    canceled = !await _uploads.RunAsync(files.Count,
-                        (index, token) => UploadFileAsync(files[index], index + 1, files.Count, progress, token),
-                        async () => {
-                            progress.ResetAttempt();
-                            SetStatus("Upload paused.");
-                            var resume = await UploadPrivacy.AskToContinueAsync(progress.Uploaded, files.Count);
-                            View.StopButton.IsEnabled = resume;
+                    await _uploads.RunAsync(files.Count,
+                        (index, token) => UploadFileAsync(files[index], index + 1, token),
+                        _progress.ResetAttempt, _request.Token);
 
-                            return resume;
-                        }, _request.Token);
-
-                } catch (OperationCanceledException) when (_closed) {
+                } catch (OperationCanceledException) when (_request.IsCancellationRequested) {
 
                     // The window closed. Release the transfer after clearing the active request.
 
@@ -135,6 +206,10 @@ namespace SnapCopy {
 
                 } finally {
 
+                    canceled = _request.IsCancellationRequested;
+
+                    // Dismiss any open confirmation before reusing _request for the results.
+                    _request.Cancel();
                     _request = null;
                 }
             }
@@ -158,19 +233,18 @@ namespace SnapCopy {
             }
 
             _api.FinishUploads();
-            View.StopButton.Visibility = View.UploadProgress.Visibility = View.Percentage.Visibility = Visibility.Collapsed;
+            View.UploadActions.Visibility = View.UploadProgress.Visibility = View.Percentage.Visibility = Visibility.Collapsed;
             _secure?.Dispose();
             await RefreshAsync();
         }
 
-        private async Task UploadFileAsync(SelectedFile file, int number, int total, TransferProgress progress,
-            CancellationToken cancellation) {
+        private async Task UploadFileAsync(SelectedFile file, int number, CancellationToken cancellation) {
 
             var rejection = TransferSettings.Rejection(file.Name, file.Size, _api.Secure, TransferSettings.Current);
 
             if (rejection == null) {
                 if (!_api.Ready) {
-                    // Keep the original grant if Cancel Upload is clicked while it is being issued.
+                    // Pausing must not interrupt issuance of the original transfer grant.
                     var setup = await UploadRetry.RunAsync(_ => _api.InitializeAsync(_secure, _request.Token),
                         shouldRetry: UploadError.CanRetry);
 
@@ -180,12 +254,17 @@ namespace SnapCopy {
                 }
 
                 cancellation.ThrowIfCancellationRequested();
-                var error = await SendFileAsync(file, number, total, progress, cancellation);
+                var error = await SendFileAsync(file, number, cancellation);
                 _encryptedName = null;
 
                 switch (error) {
                     case null:
-                        progress.Confirm(file.Size);
+                        _progress.Confirm(file.Size);
+
+                        if (_uploads.Paused) {
+                            SetStatus(_progress.Summary);
+                        }
+
                         return;
                     case UploadError upload when upload.Rejected:
                         rejection = upload.Message;
@@ -199,27 +278,21 @@ namespace SnapCopy {
                 }
             }
 
-            progress.Reject(file.Size);
+            _progress.Reject(file.Size);
             ReportFailure(file.Name, rejection);
         }
 
-        private async Task<Exception> SendFileAsync(SelectedFile selected, int number, int total,
-            TransferProgress progress, CancellationToken cancellation) {
+        private async Task<Exception> SendFileAsync(SelectedFile selected, int number, CancellationToken cancellation) {
 
             var staged = _secure == null ? null : new SecureUpload();
 
             try {
 
                 if (staged != null) {
-                    // Keep the same encrypted filename if this file is interrupted and continued.
-                    _encryptedName = _encryptedName ?? _secure.EncryptName(selected.Name);
-                    SetStatus($"Encrypting {number} of {total} · {selected.Name}");
-                    var folder = ApplicationData.Current.TemporaryFolder;
-                    await Task.Run(() => staged.PrepareAsync(_secure, selected.File, _encryptedName, folder, cancellation),
-                        cancellation);
+                    await PrepareUploadAsync(selected, number, cancellation, staged);
                 }
 
-                return await UploadWithProgressAsync(selected, number, total, progress, staged, cancellation);
+                return await UploadWithProgressAsync(selected, number, staged, cancellation);
 
             } catch (Exception error) {
 
@@ -235,13 +308,25 @@ namespace SnapCopy {
             }
         }
 
-        private Task<Exception> UploadWithProgressAsync(SelectedFile selected, int number, int total,
-            TransferProgress progress, SecureUpload staged, CancellationToken cancellation) {
+        private Task PrepareUploadAsync(SelectedFile selected, int number, CancellationToken cancellation,
+            SecureUpload staged) {
+
+            // An interrupted upload must keep the same encrypted filename when it resumes.
+            _encryptedName = _encryptedName ?? _secure.EncryptName(selected.Name);
+            SetStatus($"Encrypting {number} of {_progress.Total} · {selected.Name}");
+            var folder = ApplicationData.Current.TemporaryFolder;
+
+            return Task.Run(() => staged.PrepareAsync(_secure, selected.File, _encryptedName, folder, cancellation),
+                cancellation);
+        }
+
+        private Task<Exception> UploadWithProgressAsync(SelectedFile selected, int number, SecureUpload staged,
+            CancellationToken cancellation) {
 
             return UploadRetry.RunAsync(async attempt => {
 
                 cancellation.ThrowIfCancellationRequested();
-                SetStatus(attempt == 0 ? $"Uploading {number} of {total} · {selected.Name}"
+                SetStatus(attempt == 0 ? $"Uploading {number} of {_progress.Total} · {selected.Name}"
                     : $"Retrying {selected.Name} · retry 1 of 1");
 
                 var updates = new Progress<HttpProgress>();
@@ -258,12 +343,12 @@ namespace SnapCopy {
                     updates.ProgressChanged -= OnProgress;
                 }
 
-            }, progress.ResetAttempt, UploadError.CanRetry);
+            }, _progress.ResetAttempt, UploadError.CanRetry);
 
             void OnProgress(object sender, HttpProgress update) {
 
                 if (!cancellation.IsCancellationRequested) {
-                    progress.Report(selected.Size, update.BytesSent, update.TotalBytesToSend);
+                    _progress.Report(selected.Size, update.BytesSent, update.TotalBytesToSend);
                 }
             }
         }
@@ -336,7 +421,9 @@ namespace SnapCopy {
         private void HideResult() {
 
             _timer.Stop();
-            View.Actions.Visibility = Visibility.Collapsed;
+            _copyLink.Stop();
+            View.Header.IsEnabled = false;
+            View.DoneButton.Visibility = Visibility.Collapsed;
             View.ShareContent.Visibility = Visibility.Collapsed;
         }
 
@@ -376,25 +463,26 @@ namespace SnapCopy {
 
             View.Subtitle.Visibility = View.Subtitle.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             View.Subtitle.IsTextSelectionEnabled = !ready;
+            View.UploadIcon.Visibility = Visibility.Collapsed;
             View.StateIcon.Glyph = ready ? "\uE73E" : "\uE7BA";
+            View.StateIcon.Visibility = Visibility.Visible;
             SetStatus(null);
-            View.Actions.Visibility = Visibility.Visible;
-            View.CopyLinkButton.Visibility = View.ShareContent.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
-            View.CopyColumn.Width = ready ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-            View.Actions.ColumnSpacing = ready ? 12 : 0;
+            View.ShareContent.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+            View.Header.IsEnabled = _operation == null;
+            View.DoneButton.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
 
             if (!ready) {
+                _copyLink.Stop();
                 View.FailureDetails.Visibility = Visibility.Collapsed;
             } else if (!updatingLink) {
                 View.FailureDetails.Text = string.Join("\n", _failures);
                 View.FailureDetails.Visibility = _failures.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-                View.ShareLink.Text = _api.Link;
-                View.CopyLinkButton.Content = "Copy Link";
+                View.CopyLinkButton.Content = _copyLink.Label;
 
                 try {
 
                     if (View.QrHost.Child == null) {
-                        View.QrHost.Child = CreateQr(_api.Link);
+                        View.QrHost.Child = TransferQr.Create(_api.Link);
                     }
 
                 } catch (Exception) {
@@ -413,7 +501,7 @@ namespace SnapCopy {
             }
 
             if (!updatingLink) {
-                View.DoneButton.Focus(FocusState.Programmatic);
+                (ready ? View.CopyLinkButton : View.DoneButton).Focus(FocusState.Programmatic);
             }
         }
 
@@ -436,49 +524,6 @@ namespace SnapCopy {
             } catch (Exception error) {
 
                 ActivationError.Report(error, null, SetStatus);
-            }
-        }
-
-        private static Image CreateQr(string link) {
-
-            using (var generator = new QRCodeGenerator())
-            using (var data = generator.CreateQrCode(link, QRCodeGenerator.ECCLevel.M)) {
-                const int scale = 6;
-                var modules = data.ModuleMatrix;
-                var size = modules.Count * scale;
-                var bitmap = new WriteableBitmap(size, size);
-                var row = new byte[size * 4];
-
-                // Render each module row once and repeat it directly into the bitmap.
-                using (var output = bitmap.PixelBuffer.AsStream()) {
-                    foreach (var modulesRow in modules) {
-                        var offset = 0;
-
-                        for (var x = 0; x < modules.Count; x++) {
-                            var shade = modulesRow[x] ? (byte)0 : (byte)255;
-
-                            for (var pixel = 0; pixel < scale; pixel++) {
-                                row[offset++] = shade;
-                                row[offset++] = shade;
-                                row[offset++] = shade;
-                                row[offset++] = 255;
-                            }
-                        }
-
-                        for (var y = 0; y < scale; y++) {
-                            output.Write(row, 0, row.Length);
-                        }
-                    }
-                }
-
-                bitmap.Invalidate();
-
-                return new Image {
-                    Source = bitmap,
-                    Width = size,
-                    Height = size,
-                    HorizontalAlignment = HorizontalAlignment.Left
-                };
             }
         }
     }

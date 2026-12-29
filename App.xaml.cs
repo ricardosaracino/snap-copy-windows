@@ -43,7 +43,7 @@ namespace SnapCopy {
             Window.Current.Activate();
         }
 
-        private static PreviewView CreatePreview(ShareOperation operation = null) {
+        internal static PreviewView CreatePreview(ShareOperation operation = null) {
 
             if (Window.Current.Content == null) {
                 ConfigureWindow();
@@ -85,6 +85,7 @@ namespace SnapCopy {
                 Background = transfer.View.Background,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Content = transfer.View
             };
             Window.Current.Activate();
@@ -96,16 +97,28 @@ namespace SnapCopy {
 
             try {
 
+                var receive = args.Verb == "SnapCopyReceive";
+                if (receive && (args.Files.Count != 1 || !(args.Files[0] is StorageFolder))) {
+                    throw new InvalidOperationException("Choose a single folder to receive files.");
+                }
+
                 if (Window.Current.Content is ScrollViewer viewer && viewer.Content is ShareView transfer) {
                     Window.Current.Activate();
 
-                    if (!await transfer.ConfirmNewTransferAsync()) {
+                    if (!await transfer.ConfirmNewTransferAsync(receive)) {
                         return;
                     }
                 }
 
                 // Replacing ShareView stops any unfinished upload through its Unloaded handler.
                 var preview = Window.Current.Content as PreviewView ?? CreatePreview();
+
+                if (receive) {
+                    Window.Current.Activate();
+                    await preview.ReceiveHereAsync((StorageFolder)args.Files[0]);
+
+                    return;
+                }
 
                 // Enter file review before the first frame, without waiting for file metadata.
                 var reading = preview.AddFilesAsync(args.Files);
@@ -139,7 +152,7 @@ namespace SnapCopy {
 
             var titleBar = view.TitleBar;
             var background = ((SolidColorBrush)Current.Resources["SnapCopyWindowBrush"]).Color;
-            ConfigureAccentBrushes(background);
+            ConfigureSelectionBrush(background);
 
             titleBar.BackgroundColor = background;
             titleBar.ForegroundColor = Colors.White;
@@ -151,17 +164,11 @@ namespace SnapCopy {
             titleBar.ButtonInactiveForegroundColor = Colors.White;
         }
 
-        private static void ConfigureAccentBrushes(Color background) {
+        private static void ConfigureSelectionBrush(Color background) {
 
             var resources = Current.Resources;
             var accent = ((SolidColorBrush)resources["SnapCopyAccentBrush"]).Color;
-            var hover = (SolidColorBrush)resources["PrimaryHoverBrush"];
             var selection = (SolidColorBrush)resources["SnapCopySelectionBrush"];
-
-            // The web app mixes 90% fuchsia with 10% white in sRGB.
-            hover.Color = Blend(accent, Colors.White, 0.1);
-            resources["ToggleButtonBackgroundCheckedPointerOver"] = hover;
-            resources["ToggleButtonBackgroundCheckedPressed"] = hover;
 
             // PasswordBox ignores transparency. Blend against the field to keep selected text legible.
             selection.Color = Blend(accent, background, 0.4);

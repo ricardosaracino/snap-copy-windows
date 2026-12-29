@@ -10,11 +10,14 @@ namespace SnapCopy {
         private double _confirmedBytes;
         private int _percent = -1;
 
+        internal int Total { get; }
         internal int Uploaded { get; private set; }
+        internal string Summary => $"{Uploaded} of {Total} {(Total == 1 ? "file" : "files")} uploaded.";
+        internal event Action FileConfirmed;
 
         internal TransferProgress(int fileCount, double totalBytes, Action<int> display) {
 
-            _fileCount = fileCount;
+            Total = _fileCount = fileCount;
             _totalBytes = totalBytes;
             _display = display;
         }
@@ -34,6 +37,7 @@ namespace SnapCopy {
 
             _confirmedBytes += fileSize;
             Uploaded++;
+            FileConfirmed?.Invoke();
 
             Update(0);
         }

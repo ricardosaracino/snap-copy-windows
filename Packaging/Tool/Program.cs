@@ -94,6 +94,24 @@ internal static class Program {
 
         File.WriteAllText(settings, JsonSerializer.Serialize(new { privacyPolicyUrl = config.PrivacyPolicyUrl }));
 
+        // A full rebuild clears the cached upload manifest when switching identities.
+        string msbuild = Combine(FindVisualStudio(), @"MSBuild\Current\Bin\amd64\MSBuild.exe");
+        using var build = Process.Start(msbuild, [
+            @"Packaging\SnapCopy.Package.wapproj", "/restore", "/t:Rebuild", "/v:minimal",
+            "/p:Configuration=Release", "/p:Platform=x64", "/p:AppxPackageSigningEnabled=false",
+            "/p:UapAppxPackageBuildMode=StoreUpload", $"/p:AppxPackageDir={output}\\",
+            $"/p:SnapCopyAppManifest={app}", $"/p:SnapCopyPackageManifest={package}", $"/p:SnapCopyAppSettings={settings}"
+        ])!;
+
+        build.WaitForExit();
+
+        if (build.ExitCode != 0) {
+            throw new InvalidOperationException($"Packaging failed with exit code {build.ExitCode}.");
+        }
+    }
+
+    private static string FindVisualStudio() {
+
         string vswhere = Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
             @"Microsoft Visual Studio\Installer\vswhere.exe");
         var locate = new ProcessStartInfo(vswhere, ["-latest", "-products", "*", "-requires",
@@ -109,19 +127,6 @@ internal static class Program {
             throw new InvalidOperationException("Install Visual Studio UWP Build Tools and Windows Application Packaging Project tools.");
         }
 
-        // A full rebuild clears the cached upload manifest when switching identities.
-        string msbuild = Combine(install, @"MSBuild\Current\Bin\amd64\MSBuild.exe");
-        using var build = Process.Start(msbuild, [
-            @"Packaging\SnapCopy.Package.wapproj", "/restore", "/t:Rebuild", "/v:minimal",
-            "/p:Configuration=Release", "/p:Platform=x64", "/p:AppxPackageSigningEnabled=false",
-            "/p:UapAppxPackageBuildMode=StoreUpload", $"/p:AppxPackageDir={output}\\",
-            $"/p:SnapCopyAppManifest={app}", $"/p:SnapCopyPackageManifest={package}", $"/p:SnapCopyAppSettings={settings}"
-        ])!;
-
-        build.WaitForExit();
-
-        if (build.ExitCode != 0) {
-            throw new InvalidOperationException($"Packaging failed with exit code {build.ExitCode}.");
-        }
+        return install;
     }
 }

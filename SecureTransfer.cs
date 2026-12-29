@@ -7,13 +7,18 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Windows.Data.Json;
 
 namespace SnapCopy {
     // Wire format shared with snap-copy-web/secure/secure-crypto.ts.
-    // Only the sender's name and stream subkeys survive initialization.
-    internal sealed class SecureTransfer : IDisposable {
+    // Only the name and stream subkeys survive initialization.
+    internal sealed partial class SecureTransfer : IDisposable {
 
         private const int ChunkSize = 1024 * 1024;
+        private const int StreamHeaderSize = 24;
+        private const int RecordOverhead = 17;
+        private const byte MessageTag = 0;
+        private const byte FinalTag = 3;
         private static readonly byte[] Prefix = { (byte)'S', (byte)'C', (byte)'P', (byte)'2', 2, 64 };
         private static readonly byte[] KdfContext = Encoding.ASCII.GetBytes("SnapCopy");
         private readonly byte[] _nameKey = new byte[32];
@@ -26,25 +31,30 @@ namespace SnapCopy {
         internal string Manifest { get; }
 
         internal static ulong EncryptedSize(ulong size) =>
-            checked(24 + size + 17 * (size == 0 ? 1 : 1 + (size - 1) / ChunkSize));
+            checked(StreamHeaderSize + size + RecordOverhead * (size == 0 ? 1 : 1 + (size - 1) / ChunkSize));
 
         internal static bool KeysMatch(string key, string confirmation) {
+
+            var normalized = NormalizeKey(key);
+
+            return normalized != null && normalized == NormalizeKey(confirmation);
+        }
+
+        internal static string NormalizeKey(string key) {
 
             try {
 
                 var normalized = key.Normalize();
 
-                return ValidNormalizedKey(normalized) && normalized == confirmation.Normalize();
+                return Encoding.UTF8.GetByteCount(normalized) <= 1024 &&
+                    normalized.Trim().Count(c => !char.IsLowSurrogate(c)) >= 4 ? normalized : null;
 
             } catch (ArgumentException) {
 
                 // A text control can report part of a surrogate pair while editing.
-                return false;
+                return null;
             }
         }
-
-        private static bool ValidNormalizedKey(string normalized) =>
-            Encoding.UTF8.GetByteCount(normalized) <= 1024 && normalized.Trim().Count(c => !char.IsLowSurrogate(c)) >= 4;
 
         internal static string GeneratePassphrase(IReadOnlyList<string> words) {
 
@@ -57,7 +67,7 @@ namespace SnapCopy {
             return string.Join(" ", Enumerable.Range(0, 6).Select(i => words[BitConverter.ToUInt16(bytes, 2 * i) & 2047]));
         }
 
-        internal SecureTransfer(Guid id, byte[] secret) {
+        internal SecureTransfer(Guid id, byte[] secret, JsonObject manifest = null) {
 
             Id = id;
             _context = $"snap-copy/v2/{id:D}/";
@@ -70,13 +80,26 @@ namespace SnapCopy {
                     throw new InvalidOperationException("Couldn’t initialize encryption.");
                 }
 
-                var salt = RandomBytes(16);
-                var nonce = RandomBytes(24);
-                FillRandom(transferKey);
+                if (manifest != null) {
+                    ValidateManifest(manifest);
+                }
+
+                var salt = manifest == null ? RandomBytes(16) : Decode(manifest.GetNamedString("salt"), 16);
+                var nonce = manifest == null ? RandomBytes(24) : Decode(manifest.GetNamedString("nonce"), 24);
                 Check(Sodium.crypto_pwhash(wrappingKey, 32, secret, (ulong)secret.Length, salt, 2,
                     (UIntPtr)(64 * 1024 * 1024), Sodium.crypto_pwhash_alg_argon2id13()));
 
-                var wrapped = Seal(transferKey, Context("wrap", salt, nonce), nonce, wrappingKey);
+                byte[] wrapped;
+                var context = Context("wrap", salt, nonce);
+
+                if (manifest == null) {
+                    FillRandom(transferKey);
+                    wrapped = Seal(transferKey, context, nonce, wrappingKey);
+                } else {
+                    wrapped = Decode(manifest.GetNamedString("wrappedTransferKey"), 48);
+                    Open(wrapped, transferKey, context, nonce, wrappingKey);
+                }
+
                 _nameContext = Context("name", salt, nonce, wrapped);
                 Check(Sodium.crypto_kdf_derive_from_key(_nameKey, (UIntPtr)32, 1, KdfContext, transferKey));
                 Check(Sodium.crypto_kdf_derive_from_key(_streamKey, (UIntPtr)32, 2, KdfContext, transferKey));
@@ -126,15 +149,7 @@ namespace SnapCopy {
             EnsureOpen();
             var remaining = source.Length - source.Position;
 
-            if (preview && remaining > ChunkSize) {
-                throw new InvalidDataException("Preview too large.");
-            }
-
-            var aad = Encoding.UTF8.GetBytes(_context + (preview ? "preview/" : "file/") + filename);
-            var state = new byte[checked((int)Sodium.crypto_secretstream_xchacha20poly1305_statebytes())];
-            var header = new byte[24];
-            var input = new byte[Math.Max(1, Math.Min(remaining, ChunkSize))];
-            var record = new byte[input.Length + 17];
+            var (aad, state, header, input, record) = CreateStreamBuffers(filename, preview, remaining);
 
             try {
 
@@ -145,22 +160,10 @@ namespace SnapCopy {
                 do {
                     cancellation.ThrowIfCancellationRequested();
                     var count = (int)Math.Min(remaining, ChunkSize);
-                    var offset = 0;
-
-                    while (offset < count) {
-                        var read = await source.ReadAsync(input, offset, count - offset, cancellation).ConfigureAwait(false);
-
-                        if (read == 0) {
-                            throw new EndOfStreamException("The file changed during encryption.");
-                        }
-
-                        offset += read;
-                    }
-
+                    await ReadExactlyAsync(source, input, count, cancellation).ConfigureAwait(false);
                     remaining -= count;
-                    const byte message = 0, final = 3;
                     Check(Sodium.crypto_secretstream_xchacha20poly1305_push(state, record, out var written, input,
-                        (ulong)count, aad, (ulong)aad.Length, remaining == 0 ? final : message));
+                        (ulong)count, aad, (ulong)aad.Length, remaining == 0 ? FinalTag : MessageTag));
                     await output.WriteAsync(record, 0, checked((int)written), cancellation).ConfigureAwait(false);
                 } while (remaining > 0);
 
@@ -169,6 +172,20 @@ namespace SnapCopy {
                 Clear(state);
                 Clear(input);
             }
+        }
+
+        private (byte[] Aad, byte[] State, byte[] Header, byte[] Plain, byte[] Record) CreateStreamBuffers(
+            string filename, bool preview, long remaining) {
+
+            if (preview && remaining > ChunkSize) {
+                throw new InvalidDataException("Preview too large.");
+            }
+
+            var aad = Encoding.UTF8.GetBytes(_context + (preview ? "preview/" : "file/") + filename);
+            var state = new byte[checked((int)Sodium.crypto_secretstream_xchacha20poly1305_statebytes())];
+            var plain = new byte[Math.Max(1, Math.Min(remaining, ChunkSize))];
+
+            return (aad, state, new byte[StreamHeaderSize], plain, new byte[plain.Length + RecordOverhead]);
         }
 
         private byte[] Context(string purpose, params byte[][] parts) =>
@@ -224,7 +241,7 @@ namespace SnapCopy {
             Clear(_streamKey);
         }
 
-        private static class Sodium {
+        private static partial class Sodium {
 
             private const string Library = "libsodium.dll";
 

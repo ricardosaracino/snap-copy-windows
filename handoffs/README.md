@@ -4,7 +4,7 @@
 
 Planning branch based on [main at 0c0a9b3](https://github.com/ricardosaracino/snap-copy-windows/tree/0c0a9b36579486958eb9e28d5839e31f86029e0c). These briefs describe proposed work.
 
-The existing UWP app sends files. Add receiving as an independent operation while preserving Explorer and Windows Share activation. Include new source files in the project and review both manifests for activation changes.
+Windows 2.1 supports sending and receiving. For current behavior, see [Receive files](../README.md#receive-files) and [Reverse Copy requests](../README.md#reverse-copy-requests). The briefs below preserve the original proposals.
 
 | Handoff                                       | Outcome                                                                             | Test |
 | --------------------------------------------- | ----------------------------------------------------------------------------------- | ---- |

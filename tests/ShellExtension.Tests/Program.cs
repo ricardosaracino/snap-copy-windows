@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 internal static class Program
 {
     private static readonly Guid CommandId = new("f671511c-2c34-4ef6-bafe-de89cff5cb09");
+    private static readonly Guid ReceiveId = new("6938ed37-5e2c-4eb5-8287-41ac6330ce4f");
 
     [STAThread]
     private static int Main(string[] args)
@@ -20,38 +21,20 @@ internal static class Program
         bool invoke = args is ["--invoke"];
         IntPtr library = IntPtr.Zero;
         IExplorerCommand command = null;
+        IExplorerCommand receive = null;
         try
         {
-            Guid classId = CommandId;
-            Guid interfaceId = typeof(IExplorerCommand).GUID;
             if (args is ["--package", string path])
             {
                 string dll = ExtractCommand(path, directory);
                 library = NativeLibrary.Load(dll);
-                var getFactory = Marshal.GetDelegateForFunctionPointer<GetClassObject>(
-                    NativeLibrary.GetExport(library, "DllGetClassObject"));
-                Guid factoryId = typeof(IClassFactory).GUID;
-                Check(getFactory(ref classId, ref factoryId, out IClassFactory factory));
-                try { Check(factory.CreateInstance(IntPtr.Zero, ref interfaceId, out command)); }
-                finally { Marshal.FinalReleaseComObject(factory); }
             }
-            else
-            {
-                Check(Native.CoCreateInstance(ref classId, IntPtr.Zero, 4, ref interfaceId, out command));
-            }
-            Check(command.GetTitle(IntPtr.Zero, out string title));
-            Assert(title == "Share with Snap Copy", "Menu title");
-            Check(command.GetToolTip(IntPtr.Zero, out string tooltip));
-            Assert(tooltip == "Review the selected files in Snap Copy before uploading.", "Preview before upload tooltip");
-            Check(command.GetCanonicalName(out Guid canonical));
-            Assert(canonical == CommandId, "Command identity");
-            Check(command.GetFlags(out uint flags));
-            Assert(flags == 0, "Direct command without a submenu");
-            Check(command.GetIcon(IntPtr.Zero, out string icon));
-            Assert(icon.EndsWith(",-101") && File.Exists(icon[..^5]), "Packaged icon resource");
-            Check(command.GetState(IntPtr.Zero, false, out uint emptyState));
-            Assert(emptyState == 2, "No selection is hidden");
-            Assert(command.Invoke(IntPtr.Zero, IntPtr.Zero) < 0, "No selection cannot be invoked");
+            command = CreateCommand(library, CommandId);
+            receive = CreateCommand(library, ReceiveId);
+            CheckCommandMetadata(command, CommandId, "Share with Snap Copy",
+                "Review the selected files in Snap Copy before uploading.");
+            CheckCommandMetadata(receive, ReceiveId, "Receive with Snap Copy",
+                "Receive files in this folder with Standard Copy.");
 
             string first = Path.Combine(directory, "Snap Copy sample.txt");
             string second = Path.Combine(directory, "Unicode café sample.unknownextension");
@@ -63,6 +46,11 @@ internal static class Program
             CheckState(command, [first, second], 0, "Multiple files and arbitrary extensions are enabled");
             CheckState(command, [folder], 2, "Folders are hidden");
             CheckState(command, [first, folder], 2, "Mixed file and folder selections are hidden");
+
+            CheckState(receive, [folder], 0, "Receive is enabled on a single folder");
+            CheckState(receive, [directory, folder], 2, "Receive is hidden on multiple folders");
+            CheckState(receive, [first], 2, "Receive is hidden on files");
+            CheckState(receive, [first, folder], 2, "Receive is hidden on mixed selections");
 
             if (invoke)
             {
@@ -80,10 +68,49 @@ internal static class Program
         }
         finally
         {
+            if (receive != null) Marshal.FinalReleaseComObject(receive);
             if (command != null) Marshal.FinalReleaseComObject(command);
             if (library != IntPtr.Zero) NativeLibrary.Free(library);
             if (!invoke) Directory.Delete(directory, true);
         }
+    }
+
+    private static void CheckCommandMetadata(IExplorerCommand command, Guid id, string name, string description)
+    {
+        Check(command.GetTitle(IntPtr.Zero, out string title));
+        Assert(title == name, $"{name} menu title");
+        Check(command.GetToolTip(IntPtr.Zero, out string tooltip));
+        Assert(tooltip == description, $"{name} tooltip");
+        Check(command.GetCanonicalName(out Guid canonical));
+        Assert(canonical == id, $"{name} command identity");
+        Check(command.GetFlags(out uint flags));
+        Assert(flags == 0, $"{name} is a direct command without a submenu");
+        Check(command.GetIcon(IntPtr.Zero, out string icon));
+        Assert(icon.EndsWith(",-101") && File.Exists(icon[..^5]), $"{name} packaged icon resource");
+        Check(command.GetState(IntPtr.Zero, false, out uint emptyState));
+        Assert(emptyState == 2, $"{name} is hidden without a selection or an Explorer view");
+        Assert(command.Invoke(IntPtr.Zero, IntPtr.Zero) < 0, $"{name} rejects invocation without a target");
+    }
+
+    private static IExplorerCommand CreateCommand(IntPtr library, Guid classId)
+    {
+        Guid interfaceId = typeof(IExplorerCommand).GUID;
+        if (library == IntPtr.Zero)
+        {
+            Check(Native.CoCreateInstance(ref classId, IntPtr.Zero, 4, ref interfaceId, out IExplorerCommand installed));
+            return installed;
+        }
+
+        var getFactory = Marshal.GetDelegateForFunctionPointer<GetClassObject>(
+            NativeLibrary.GetExport(library, "DllGetClassObject"));
+        Guid factoryId = typeof(IClassFactory).GUID;
+        Check(getFactory(ref classId, ref factoryId, out IClassFactory factory));
+        try
+        {
+            Check(factory.CreateInstance(IntPtr.Zero, ref interfaceId, out IExplorerCommand command));
+            return command;
+        }
+        finally { Marshal.FinalReleaseComObject(factory); }
     }
 
     private static string ExtractCommand(string path, string directory)

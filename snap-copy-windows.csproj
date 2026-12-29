@@ -37,6 +37,11 @@
       <DependentUpon>App.xaml</DependentUpon>
     </Compile>
     <Compile Include="ButtonCursor.cs" />
+    <Compile Include="CopyLinkFeedback.cs" />
+    <Page Include="TransferHeader.xaml" />
+    <Compile Include="TransferHeader.xaml.cs">
+      <DependentUpon>TransferHeader.xaml</DependentUpon>
+    </Compile>
     <Page Include="PreviewView.xaml" />
     <Compile Include="PreviewView.xaml.cs">
       <DependentUpon>PreviewView.xaml</DependentUpon>
@@ -52,7 +57,20 @@
       <DependentUpon>SecureKeyView.xaml</DependentUpon>
     </Compile>
     <Compile Include="SecureTransfer.cs" />
+    <Compile Include="SecureDownload.cs" />
+    <Compile Include="ReceiveSession.cs" />
+    <Compile Include="ReceiveController.cs" />
+    <Compile Include="ReceiveFiles.cs" />
+    <Compile Include="DownloadDestination.cs" />
+    <Compile Include="DownloadQueue.cs" />
+    <Compile Include="TransferEvents.cs" />
     <Compile Include="SecureUpload.cs" />
+    <Page Include="ReceiveView.xaml" />
+    <Compile Include="ReceiveView.xaml.cs">
+      <DependentUpon>ReceiveView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="ReceiveItem.cs" />
+    <Compile Include="TransferQr.cs" />
     <Compile Include="Transfer.cs" />
     <Compile Include="TransferApi.cs" />
     <Compile Include="TransferSettings.cs" />

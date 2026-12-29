@@ -33,7 +33,7 @@ namespace SnapCopy {
 
         private static ulong PositiveInteger(double value) {
 
-            if (!(value >= 1 && value <= 9007199254740991 && value.Equals(Math.Truncate(value)))) {
+            if (value < 1 || !TransferApi.ValidCount(value)) {
                 throw new ArgumentException("Invalid transfer setting.");
             }
 

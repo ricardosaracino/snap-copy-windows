@@ -2,9 +2,53 @@
 
 ## Unreleased
 
+### Improved
+
+- Keep other files and navigation available during individual and parallel downloads. Share the three-file limit across requests, skip unchecked files waiting in the queue and prevent duplicate saves. Lock the list and navigation during **Sequential** and keep cancellation available.
+- Inset dialogs inside the main card and keep their buttons visible while longer notices scroll. Give file actions round hover backgrounds, gray for removal and fuchsia-tinted for download and selection.
+- Refresh the Windows guide, download examples and Store screenshots.
+
+### Technical Changes
+
+- Share file-list styles, transfer validation and Secure Copy stream setup across sending and receiving. Consolidate invitation refresh and closure handling and remove redundant state updates.
+- Separate package identity, dependencies, application registration and payload checks. Share Explorer activation setup and test both commands against the same metadata and selection requirements.
+- Cover overlapping downloads, sequential cancellation, invalid counts, malformed grants and final uploads that arrive as an invitation closes.
+
+## [2.1.0.0] - Draft
+
 ### Added
 
+- Receive files on Windows with Reverse Copy. Start a Standard Copy or Secure Copy session, then scan a private QR code or open the upload link on the sending device.
+- Start Standard Copy with **Receive with Snap Copy** on a folder or its background in File Explorer. Use the chosen folder for downloads and keep the download action explicit.
+- Review incoming files, previews, sizes and expiry times. Select Windows Downloads once when receiving from the app. Remember the folder for both modes and save files at its root. Ask again if the location changes or access expires. Download up to three at once or choose Sequential.
+- Show the scan instructions and reminder to keep the page open on separate lines, followed by the sender’s deadline. On the unlock screen, explain which key to enter and that it stays on the device. Left-align the deadline below these instructions and above the **Key** field. Omit the invitation deadline and folder path from the file list. Show **Pending** in orange, **Saved** in green and **Failed** in red below each file’s details. Return canceled files and retries to **Pending**. Omit the new filename when Windows resolves a naming conflict. Show the progress bar and saved and failed counts directly above the download buttons. Keep files available for download after the invitation expires and confirm before switching to a new File Explorer selection.
 - Document proposed Windows features and their acceptance tests in the [implementation handoffs](handoffs/README.md).
+
+### Improved
+
+- Use sentence case for buttons throughout file selection, key setup, uploads, receiving and results. Keep **Secure Copy**, **Standard Copy** and **Private by Design** unchanged.
+- Center **Choose files** on the start screen and use the same primary button style in review. Place **Private by Design** at the bottom right inside the card. Highlight its lock and label in fuchsia on focus or hover. Keep individual file sizes and remove the selection count and total size.
+- Show the current mode in a larger header menu on every transfer screen. Keep selected files when changing send modes. Select the logo to start over, with a warning before discarding a key, selection, link or active transfer.
+- Use the web hover color for primary actions, including **Sequential** and **Download**. Match the web app’s 14 px gray supplementary text across instructions, menus, dialogs, file details and progress. Keep distinct colors for errors and download status. Add space below the header, a rounded hover background behind the logo and mode selector, and a darker inset highlight with a hand cursor across each menu row.
+- Use a 24 px gap above the buttons on the start, upload and result screens and below receive QR codes. Fit the receive code and spacing to shorter windows. Keep the buttons visible and allow scrolling when space runs out.
+- Explain when the server does not support receiving files. Allow users to leave a failed invitation without a confirmation.
+- Use the Snap Copy logo and heading on both key screens. Match the upload and receive icons to the menu, with arrows for Standard Copy and arrows inside shields for Secure Copy. Keep the same headings in both modes.
+- Separate **Pause** and **Resume** from cancellation during Standard and Secure uploads. Resume from the interrupted file without resending confirmed files. Show the completed count while paused.
+- Keep the upload running or paused when **Cancel** opens the confirmation. Update the file count while it is open. **Continue** dismisses the dialog and **Close** stops the transfer and closes the window.
+- Show **Close** and **Copy link** below the QR code on **Ready to share**. Keep **Cancel** and **Copy link** below the receive code. Remove the separate URL field and copy the address used to generate the code. Show **Copied** for two seconds after each successful copy, then restore **Copy link** unless the action has changed.
+- Share the key reveal control and file row styling across sending and receiving. Use round selection controls and keep the download buttons visible as the list scrolls.
+- Update the Windows guide and privacy information. Refresh all five Store screenshots and show how to set a Secure Copy key, follow the upload and share the download link.
+
+### Security
+
+- Keep receive credentials out of download requests. Request capture protection for private codes and key entry, and exclude copied upload links from clipboard history and sync.
+- Unlock Secure Copy files and previews locally. Check filenames, authenticated records and the latest file metadata before saving. Preserve existing files when names collide.
+
+### Technical Changes
+
+- Register and validate separate file and folder commands in every package identity. Test Explorer command visibility and selection resets.
+- Subscribe to receive events with single-use tickets. Recheck file availability over HTTP after a notification or reconnect. Retry automatically if live updates or file checks fail.
+- Cover receive requests, socket events, encrypted downloads, cancellation and safe file handling in the offline transfer suite. Test repeated pauses, late upload receipts, resuming during cleanup and closing while paused.
 
 ## [2.0.3.0] - Draft
 

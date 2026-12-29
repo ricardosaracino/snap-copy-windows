@@ -19,16 +19,24 @@ internal static class StoreTests
             package.WriteManifest("Packaging/Package.appxmanifest", target);
             var generated = XElement.Load(target);
             Package.VerifyExplorer(generated);
-            var verb = generated.Descendants(generated.GetNamespaceOfPrefix("desktop5")! + "Verb").Single();
+            var verbs = generated.Descendants(generated.GetNamespaceOfPrefix("desktop5")! + "Verb").ToArray();
+            var verb = verbs.Single(v => (string?)v.Attribute("Id") == "ShareWithSnapCopy");
+            foreach (var receive in verbs.Where(v => v != verb))
+            {
+                var original = (string?)receive.Parent!.Attribute("Type");
+                receive.Parent.SetAttributeValue("Type", "*");
+                Rejects(() => Package.VerifyExplorer(generated), "Invalid Receive with Snap Copy command");
+                receive.Parent.SetAttributeValue("Type", original);
+            }
             var extra = new XElement(verb);
             extra.SetAttributeValue("Id", "ExtraShare");
             verb.AddAfterSelf(extra);
-            Rejects(() => Package.VerifyExplorer(generated), "exactly one Explorer command");
+            Rejects(() => Package.VerifyExplorer(generated), "three Explorer verbs");
             extra.Remove();
             verb.SetAttributeValue("Clsid", Guid.Empty);
             Rejects(() => Package.VerifyExplorer(generated), "Invalid Share with Snap Copy command");
             verb.Remove();
-            Rejects(() => Package.VerifyExplorer(generated), "exactly one Explorer command");
+            Rejects(() => Package.VerifyExplorer(generated), "three Explorer verbs");
             var visual = generated.Descendants(generated.GetNamespaceOfPrefix("uap")! + "VisualElements").Single();
             Check((string?)visual.Attribute("AppListEntry") == "default", $"{package.PackageName} appears in Start");
         }

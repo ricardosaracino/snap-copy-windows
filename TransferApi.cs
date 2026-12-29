@@ -14,18 +14,18 @@ using Windows.Web.Http.Headers;
 
 namespace SnapCopy {
     // One instance per transfer. Only authenticated writes carry the sender token.
-    internal sealed class TransferApi {
+    internal sealed partial class TransferApi {
 
 #if SNAPCOPY_LOCAL_SERVER
         // The development API listens directly, without the web proxy's /api/v2 prefix.
-        private const string Site = "http://localhost:4200";
+        internal const string Site = "http://localhost:4200";
         internal const string Api = "http://localhost:3000";
 #else
-        private const string Site = "https://snapcopy.cc";
-        private const string Api = Site + "/api/v2";
+        internal const string Site = "https://snapcopy.cc";
+        internal const string Api = Site + "/api/v2";
 #endif
         private const string DeadlineHeader = "Transfer-Expires-At";
-        private static readonly HttpClient Client = CreateClient();
+        internal static readonly HttpClient Client = CreateClient();
         private readonly string _baseUrl;
         private readonly Guid _id;
         private readonly HttpClient _client;
@@ -98,8 +98,7 @@ namespace SnapCopy {
                     var grant = await SendAsync(request, cancellation, 201);
                     var token = grant.GetNamedString("writeToken", "");
 
-                    if (!Regex.IsMatch(token, @"\A[A-Za-z0-9_-]{43}\z") ||
-                        !TryDate(grant.GetNamedString("expiresAt", ""), out var expires)) {
+                    if (!ValidGrant(token) || !TryDate(grant.GetNamedString("expiresAt", ""), out var expires)) {
                         throw new InvalidOperationException("Invalid transfer credentials.");
                     }
 
@@ -155,12 +154,16 @@ namespace SnapCopy {
             }
         }
 
-        internal async Task<Dictionary<string, DateTimeOffset>> ListAsync(CancellationToken cancellation) {
+        internal Task<Dictionary<string, DateTimeOffset>> ListAsync(CancellationToken cancellation) =>
+            ReadListingAsync(cancellation);
+
+        private async Task<Dictionary<string, DateTimeOffset>> ReadListingAsync(CancellationToken cancellation,
+            List<ReceivedFile> files = null) {
 
             using (var request = Request(HttpMethod.Get, "download")) {
                 var data = await SendAsync(request, cancellation, 200);
                 var entries = data.GetNamedArray("files");
-                var files = new Dictionary<string, DateTimeOffset>(entries.Count);
+                var expiries = new Dictionary<string, DateTimeOffset>(entries.Count);
 
                 foreach (var item in entries) {
                     var file = item.GetObject();
@@ -168,16 +171,24 @@ namespace SnapCopy {
                     var name = file.GetNamedString("filename");
                     var size = file.GetNamedNumber("size");
 
-                    if (!ValidSlug(slug) || files.ContainsKey(slug) || string.IsNullOrEmpty(name) ||
-                        (Secure && name != slug) || size < 0 || size > 9007199254740991 || !size.Equals(Math.Truncate(size))) {
+                    if (!ValidSlug(slug) || expiries.ContainsKey(slug) || string.IsNullOrEmpty(name) ||
+                        (Secure && name != slug) || !ValidCount(size)) {
                         throw new InvalidOperationException("Invalid file listing.");
                     }
 
                     TryDate(file.GetNamedString("expiresAt", ""), out var expires);
-                    files.Add(slug, expires);
+                    expiries.Add(slug, expires);
+
+                    if (files == null) {
+                        continue;
+                    }
+
+                    var preview = file.TryGetValue("thumbnailUrl", out var value) &&
+                        value.ValueType == JsonValueType.String && value.GetString().Length > 0;
+                    files.Add(new ReceivedFile(slug, name, (long)size, expires, preview));
                 }
 
-                return files;
+                return expiries;
             }
         }
 
@@ -309,9 +320,15 @@ namespace SnapCopy {
             }
         }
 
+        // Windows.Data.Json represents numbers as doubles. Accept only nonnegative safe integers.
+        internal static bool ValidCount(double value) =>
+            value >= 0 && value <= 9007199254740991 && value.Equals(Math.Truncate(value));
+
+        internal static bool ValidGrant(string value) => Regex.IsMatch(value, @"\A[A-Za-z0-9_-]{43}\z");
+
         private static bool ValidSlug(string value) => Regex.IsMatch(value, @"\A[A-Za-z0-9_-]{1,255}\z");
 
-        private static bool TryDate(string value, out DateTimeOffset date) =>
+        internal static bool TryDate(string value, out DateTimeOffset date) =>
             DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out date);
     }
 }

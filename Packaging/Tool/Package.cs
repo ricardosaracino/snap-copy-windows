@@ -6,11 +6,13 @@ using System.Xml.Linq;
 
 internal static class Package {
 
-    private static readonly XNamespace Foundation = "http://schemas.microsoft.com/appx/manifest/foundation/windows10";
+    internal static readonly XNamespace Foundation = "http://schemas.microsoft.com/appx/manifest/foundation/windows10";
     private static readonly XNamespace Uap = "http://schemas.microsoft.com/appx/manifest/uap/windows10";
     private static readonly XNamespace Com = "http://schemas.microsoft.com/appx/manifest/com/windows10";
     private static readonly XNamespace Desktop = "http://schemas.microsoft.com/appx/manifest/desktop/windows10/5";
     private static readonly XNamespace Restricted = "http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities";
+
+    private const string ExplorerLibrary = @"ShellExtension\SnapCopy.ShellExtension.dll";
 
     private static void Require(bool condition, string message) {
 
@@ -61,10 +63,22 @@ internal static class Package {
     public static void Verify(string path, PackageConfig expected, string? dependencies = null) {
 
         using var outer = ZipFile.OpenRead(path);
-        using var nested = GetExtension(path) == ".msixupload" ? OpenUpload(outer) : null;
+        using var nested = GetExtension(path).Equals(".msixupload", StringComparison.OrdinalIgnoreCase)
+            ? OpenUpload(outer) : null;
         var zip = nested ?? outer;
         var manifest = ReadXml(zip);
-        var id = manifest.Element(Foundation + "Identity")!;
+        VerifyIdentity(manifest, expected);
+        VerifyDependencies(manifest, dependencies);
+        VerifyApplication(zip, manifest);
+        VerifyPayload(zip, expected);
+        VerifyBlocks(zip);
+        Console.WriteLine($"Verified {GetFileName(path)}");
+    }
+
+    private static void VerifyIdentity(XElement manifest, PackageConfig expected) {
+
+        var id = manifest.Element(Foundation + "Identity")
+            ?? throw new InvalidDataException("Missing package identity.");
 
         Require((string?)id.Attribute("Name") == expected.PackageName &&
             (string?)id.Attribute("Publisher") == expected.Publisher,
@@ -74,8 +88,12 @@ internal static class Package {
         Require((string?)id.Attribute("ProcessorArchitecture") == "x64", "Expected an x64 package.");
         Require((string?)manifest.Element(Foundation + "Properties")?.Element(Foundation + "PublisherDisplayName")
             == expected.PublisherDisplayName, "Publisher display name mismatch.");
+    }
 
-        var requirements = manifest.Element(Foundation + "Dependencies")!;
+    private static void VerifyDependencies(XElement manifest, string? dependencies) {
+
+        var requirements = manifest.Element(Foundation + "Dependencies")
+            ?? throw new InvalidDataException("Missing package dependencies.");
         var family = requirements.Element(Foundation + "TargetDeviceFamily")!;
 
         Require((string?)family.Attribute("Name") == "Windows.Desktop" &&
@@ -97,6 +115,9 @@ internal static class Package {
         if (dependencies != null) {
             Runtimes.Verify(requirements, dependencies);
         }
+    }
+
+    private static void VerifyApplication(ZipArchive zip, XElement manifest) {
 
         var app = manifest.Descendants(Foundation + "Application").Single();
         Require((string?)app.Attribute("EntryPoint") == "SnapCopy.App" && (string?)app.Attribute("Id") == "App",
@@ -120,7 +141,11 @@ internal static class Package {
             capabilities.Elements().Count() == 2, "Expected only the two reviewed capabilities.");
 
         VerifyExplorer(app);
-        using var dll = Entry(zip, @"ShellExtension\SnapCopy.ShellExtension.dll").Open();
+    }
+
+    private static void VerifyPayload(ZipArchive zip, PackageConfig expected) {
+
+        using var dll = Entry(zip, ExplorerLibrary).Open();
         using var bytes = new MemoryStream();
         dll.CopyTo(bytes);
         string native = Encoding.Unicode.GetString(bytes.GetBuffer(), 0, (int)bytes.Length);
@@ -150,23 +175,26 @@ internal static class Package {
         using var settings = Entry(zip, "AppSettings.json").Open();
         using var json = JsonDocument.Parse(settings);
         Require(json.RootElement.GetProperty("privacyPolicyUrl").GetString() == expected.PrivacyPolicyUrl, "Privacy URL mismatch.");
-
-        VerifyBlocks(zip);
-        Console.WriteLine($"Verified {GetFileName(path)}");
     }
 
     internal static void VerifyExplorer(XElement app) {
 
-        const string commandId = "f671511c-2c34-4ef6-bafe-de89cff5cb09";
+        const string share = "f671511c-2c34-4ef6-bafe-de89cff5cb09";
+        const string receive = "6938ed37-5e2c-4eb5-8287-41ac6330ce4f";
         var verbs = app.Descendants(Desktop + "Verb").ToArray();
         var servers = app.Descendants(Com + "Class").ToArray();
 
-        Require(verbs.Length == 1 && servers.Length == 1, "Expected exactly one Explorer command.");
-        Require(verbs[0].Parent?.Name == Desktop + "ItemType" && (string?)verbs[0].Parent?.Attribute("Type") == "*" &&
-            (string?)verbs[0].Attribute("Id") == "ShareWithSnapCopy" && (string?)verbs[0].Attribute("Clsid") == commandId &&
-            (string?)servers[0].Attribute("Id") == commandId &&
-            (string?)servers[0].Attribute("Path") == @"ShellExtension\SnapCopy.ShellExtension.dll" &&
-            (string?)servers[0].Attribute("ThreadingModel") == "STA", "Invalid Share with Snap Copy command.");
+        Require(verbs.Length == 3 && servers.Length == 2, "Expected three Explorer verbs and two command classes.");
+        Require(Registered("*", "ShareWithSnapCopy", share), "Invalid Share with Snap Copy command.");
+        Require(Registered("Directory", "ReceiveWithSnapCopy", receive) &&
+            Registered(@"Directory\Background", "ReceiveHereWithSnapCopy", receive), "Invalid Receive with Snap Copy command.");
+
+        bool Registered(string type, string verb, string id) =>
+            verbs.Any(v => v.Parent?.Name == Desktop + "ItemType" && (string?)v.Parent.Attribute("Type") == type &&
+                (string?)v.Attribute("Id") == verb && (string?)v.Attribute("Clsid") == id) &&
+            servers.Any(s => (string?)s.Attribute("Id") == id &&
+                (string?)s.Attribute("Path") == ExplorerLibrary &&
+                (string?)s.Attribute("ThreadingModel") == "STA");
     }
 
     private static void VerifyBlocks(ZipArchive zip) {

@@ -3,7 +3,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.Core;
-using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.System;
 using Windows.UI.Core;
@@ -17,13 +16,22 @@ namespace SnapCopy {
         private readonly TaskCompletionSource<SecureTransfer> _result =
             new TaskCompletionSource<SecureTransfer>(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TextCommandBarFlyout _copyMenu = GetCopyMenu();
+        private readonly bool _hasSelection;
         private string[] _words;
 
         internal Task<SecureTransfer> Result => _result.Task;
+        internal TransferMode NextMode { get; private set; } = TransferMode.SendStandard;
 
-        internal SecureKeyView() {
+        internal SecureKeyView(bool canReturnHome, bool hasSelection) {
 
             InitializeComponent();
+            Header.SetMode(TransferMode.SendSecure);
+            Header.Requested += OnNavigate;
+            if (!canReturnHome) {
+                Header.RestrictToSending();
+            }
+
+            _hasSelection = hasSelection;
             var copy = new AppBarButton { Label = "Copy key", Icon = new SymbolIcon(Symbol.Copy) };
             copy.Click += (s, e) => {
                 if (_copyMenu.Target is PasswordBox field) {
@@ -61,6 +69,25 @@ namespace SnapCopy {
         }
 
         private void OnCancel(object sender, RoutedEventArgs args) => Close(null);
+
+        private async void OnNavigate(TransferMode target) {
+
+            try {
+
+                var hasKey = Key.Password.Length > 0 || Confirmation.Password.Length > 0;
+                var loseSelection = _hasSelection && target != TransferMode.SendStandard;
+                if ((loseSelection || hasKey) && !await UploadPrivacy.ConfirmModeChangeAsync(target == TransferMode.Home, loseSelection, hasKey)) {
+                    return;
+                }
+
+                NextMode = target;
+                Close(null);
+
+            } catch (Exception error) {
+
+                ActivationError.Report(error, null, ShowError);
+            }
+        }
 
         private void Close(SecureTransfer transfer) {
 
@@ -113,24 +140,11 @@ namespace SnapCopy {
                 return;
             }
 
-            try {
-
-                var data = new DataPackage();
-                data.SetText(field.Password);
-                var options = new ClipboardContentOptions { IsAllowedInHistory = false, IsRoamable = false };
-
-                if (Clipboard.SetContentWithOptions(data, options)) {
-                    UpdateValidation();
-
-                    return;
-                }
-
-            } catch (Exception) {
-
-                // The clipboard can be temporarily unavailable.
+            if (UploadPrivacy.TryCopyPrivateText(field.Password)) {
+                UpdateValidation();
+            } else {
+                ShowError("Couldn’t copy the key. Try again.");
             }
-
-            ShowError("Couldn’t copy the key. Try again.");
         }
 
         private async void OnGenerate(object sender, RoutedEventArgs args) {

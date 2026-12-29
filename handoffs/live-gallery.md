@@ -19,6 +19,6 @@ Keep the existing receipt availability checks in `TransferApi.cs`. Introduce a t
 
 ## Acceptance
 
-Replace a name during download, delete the final file, exercise manual Refresh and reconnect after suspension. Confirm old completion cannot mark a replacement saved.
+Replace a name during download, delete the final file, verify automatic updates and reconnect after suspension. Confirm old completion cannot mark a replacement saved.
 
 **Cross-client check [LG](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/TESTING.md#scenarios)** — Add, replace and remove files while one is saving. Preserve progress, selection and scroll for unchanged revisions. Rejoin after a missed event.

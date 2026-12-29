@@ -11,10 +11,96 @@ using namespace Microsoft::WRL;
 
 static HMODULE moduleHandle;
 
-class __declspec(uuid("f671511c-2c34-4ef6-bafe-de89cff5cb09")) ShareCommand final
-    : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IExplorerCommand, IObjectWithSite> {
+// Both commands activate the same app, regardless of the package identity used for this build.
+static HRESULT GetApplicationId(PWSTR appId, size_t capacity) {
+    PACKAGE_ID identity = {};
+
+    identity.name = const_cast<PWSTR>(SNAPCOPY_PACKAGE_NAME);
+    identity.publisher = const_cast<PWSTR>(SNAPCOPY_PACKAGE_PUBLISHER);
+
+    WCHAR family[PACKAGE_FAMILY_NAME_MAX_LENGTH + 1];
+    UINT32 length = ARRAYSIZE(family);
+    LONG error = PackageFamilyNameFromId(&identity, &length, family);
+
+    if (error != ERROR_SUCCESS) {
+        return HRESULT_FROM_WIN32(error);
+    }
+
+    return StringCchPrintfW(appId, capacity, L"%s!%s", family, SNAPCOPY_APPLICATION_ID);
+}
+
+template <typename Command, bool receive>
+class ExplorerCommand : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IExplorerCommand, IObjectWithSite> {
 
     ComPtr<IUnknown> site;
+
+    HRESULT GetDestination(IShellItemArray* items, DWORD count, IShellItem** destination) {
+        if (count == 1) {
+            return items->GetItemAt(0, destination);
+        }
+
+        if (count || !site) {
+            return E_INVALIDARG;
+        }
+
+        // A background click has no selection. Ask the originating Explorer view for its folder.
+        ComPtr<IFolderView> view;
+        HRESULT result = IUnknown_QueryService(site.Get(), __uuidof(IFolderView), IID_PPV_ARGS(&view));
+        if (FAILED(result)) {
+            return result;
+        }
+
+        ComPtr<IPersistFolder2> folder;
+        result = view->GetFolder(IID_PPV_ARGS(&folder));
+        if (FAILED(result)) {
+            return result;
+        }
+
+        PIDLIST_ABSOLUTE pidl = nullptr;
+        result = folder->GetCurFolder(&pidl);
+        if (SUCCEEDED(result)) {
+            result = SHCreateItemFromIDList(pidl, IID_PPV_ARGS(destination));
+        }
+        CoTaskMemFree(pidl);
+        return result;
+    }
+
+    HRESULT GetStateAndDestination(IShellItemArray* items, EXPCMDSTATE* state, IShellItem** destination) {
+        *state = ECS_HIDDEN;
+        DWORD count = 0;
+        HRESULT result = items ? items->GetCount(&count) : S_OK;
+        if (FAILED(result)) {
+            return result;
+        }
+
+        // Menu construction must not open files or use the network.
+        if constexpr (receive) {
+            if (FAILED(GetDestination(items, count, destination))) {
+                return S_OK;
+            }
+
+            constexpr SFGAOF required = SFGAO_FOLDER | SFGAO_FILESYSTEM;
+            SFGAOF attributes = 0;
+            result = (*destination)->GetAttributes(required | SFGAO_STREAM, &attributes);
+            if (SUCCEEDED(result) && attributes == required) {
+                *state = ECS_ENABLED;
+            }
+        } else if (count) {
+            SFGAOF folders = 0;
+            result = items->GetAttributes(SIATTRIBFLAGS_OR, SFGAO_FOLDER, &folders);
+            if (FAILED(result) || (folders & SFGAO_FOLDER)) {
+                return result;
+            }
+
+            SFGAOF attributes = 0;
+            result = items->GetAttributes(SIATTRIBFLAGS_AND, SFGAO_FILESYSTEM, &attributes);
+            if (SUCCEEDED(result) && (attributes & SFGAO_FILESYSTEM)) {
+                *state = ECS_ENABLED;
+            }
+        }
+
+        return FAILED(result) ? result : S_OK;
+    }
 
 public:
     IFACEMETHODIMP GetTitle(IShellItemArray*, PWSTR* title) override {
@@ -23,7 +109,7 @@ public:
             return E_POINTER;
         }
 
-        return SHStrDupW(L"Share with Snap Copy", title);
+        return SHStrDupW(receive ? L"Receive with Snap Copy" : L"Share with Snap Copy", title);
     }
 
     IFACEMETHODIMP GetIcon(IShellItemArray*, PWSTR* icon) override {
@@ -53,7 +139,9 @@ public:
             return E_POINTER;
         }
 
-        return SHStrDupW(L"Review the selected files in Snap Copy before uploading.", tooltip);
+        constexpr PCWSTR receiveText = L"Receive files in this folder with Standard Copy.";
+        constexpr PCWSTR shareText = L"Review the selected files in Snap Copy before uploading.";
+        return SHStrDupW(receive ? receiveText : shareText, tooltip);
     }
 
     IFACEMETHODIMP GetCanonicalName(GUID* name) override {
@@ -62,7 +150,7 @@ public:
             return E_POINTER;
         }
 
-        *name = __uuidof(ShareCommand);
+        *name = __uuidof(Command);
 
         return S_OK;
     }
@@ -73,55 +161,15 @@ public:
             return E_POINTER;
         }
 
-        *state = ECS_HIDDEN;
-
-        if (!items) {
-            return S_OK;
-        }
-
-        DWORD count = 0;
-        HRESULT result = items->GetCount(&count);
-
-        if (FAILED(result)) {
-            return result;
-        }
-
-        if (!count) {
-            return S_OK;
-        }
-
-        // Only inspect shell attributes here; menu construction must not open files or use the network.
-        SFGAOF folders = 0;
-
-        result = items->GetAttributes(SIATTRIBFLAGS_OR, SFGAO_FOLDER, &folders);
-
-        if (FAILED(result)) {
-            return result;
-        }
-
-        if (folders & SFGAO_FOLDER) {
-            return S_OK;
-        }
-
-        SFGAOF attributes = 0;
-
-        result = items->GetAttributes(SIATTRIBFLAGS_AND, SFGAO_FILESYSTEM, &attributes);
-
-        if (FAILED(result)) {
-            return result;
-        }
-
-        if (attributes & SFGAO_FILESYSTEM) {
-            *state = ECS_ENABLED;
-        }
-
-        return S_OK;
+        ComPtr<IShellItem> destination;
+        return GetStateAndDestination(items, state, &destination);
     }
 
     IFACEMETHODIMP Invoke(IShellItemArray* items, IBindCtx*) override {
 
         EXPCMDSTATE state;
-        HRESULT result = GetState(items, TRUE, &state);
+        ComPtr<IShellItem> destination;
+        HRESULT result = GetStateAndDestination(items, &state, &destination);
 
         if (FAILED(result)) {
             return result;
@@ -131,23 +179,17 @@ public:
             return E_INVALIDARG;
         }
 
-        PACKAGE_ID identity = {};
-
-        identity.name = const_cast<PWSTR>(SNAPCOPY_PACKAGE_NAME);
-        identity.publisher = const_cast<PWSTR>(SNAPCOPY_PACKAGE_PUBLISHER);
-
-        WCHAR family[PACKAGE_FAMILY_NAME_MAX_LENGTH + 1];
-        UINT32 length = ARRAYSIZE(family);
-        LONG error = PackageFamilyNameFromId(&identity, &length, family);
-
-        if (error != ERROR_SUCCESS) {
-            return HRESULT_FROM_WIN32(error);
+        ComPtr<IShellItemArray> folderItems;
+        if constexpr (receive) {
+            result = SHCreateShellItemArrayFromShellItem(destination.Get(), IID_PPV_ARGS(&folderItems));
+            if (FAILED(result)) {
+                return result;
+            }
+            items = folderItems.Get();
         }
 
         WCHAR appId[APPLICATION_USER_MODEL_ID_MAX_LENGTH + 1];
-
-        result = StringCchPrintfW(appId, ARRAYSIZE(appId), L"%s!%s", family, SNAPCOPY_APPLICATION_ID);
-
+        result = GetApplicationId(appId, ARRAYSIZE(appId));
         if (FAILED(result)) {
             return result;
         }
@@ -162,8 +204,9 @@ public:
 
             DWORD processId;
 
-            // Windows brokers the selected StorageFiles to the UWP app, preserving file access.
-            result = activation->ActivateForFile(appId, items, L"SnapCopyShare", &processId);
+            // Windows brokers access to the selected files or destination folder.
+            result =
+                activation->ActivateForFile(appId, items, receive ? L"SnapCopyReceive" : L"SnapCopyShare", &processId);
         }
 
         if (FAILED(result)) {
@@ -173,11 +216,14 @@ public:
                 IUnknown_GetWindow(site.Get(), &owner);
             }
 
+            constexpr PCWSTR receiveError =
+                L"Couldn’t open Snap Copy (0x%08X). Open Snap Copy from Start to receive files.";
+            constexpr PCWSTR shareError =
+                L"Couldn’t open Snap Copy (0x%08X). Try Share > Snap Copy or check for updates in Microsoft Store.";
             WCHAR message[256];
 
-            StringCchPrintfW(message, ARRAYSIZE(message),
-                L"Couldn’t open Snap Copy (0x%08X). Try Share > Snap Copy or check for updates in Microsoft Store.",
-                static_cast<unsigned int>(result));
+            StringCchPrintfW(
+                message, ARRAYSIZE(message), receive ? receiveError : shareError, static_cast<unsigned int>(result));
             MessageBoxW(owner, message, L"Snap Copy", MB_OK | MB_ICONERROR);
         }
 
@@ -225,7 +271,14 @@ public:
     }
 };
 
+class __declspec(uuid("f671511c-2c34-4ef6-bafe-de89cff5cb09")) ShareCommand final
+    : public ExplorerCommand<ShareCommand, false> {};
+
+class __declspec(uuid("6938ed37-5e2c-4eb5-8287-41ac6330ce4f")) ReceiveCommand final
+    : public ExplorerCommand<ReceiveCommand, true> {};
+
 CoCreatableClass(ShareCommand);
+CoCreatableClass(ReceiveCommand);
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
 

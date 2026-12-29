@@ -7,7 +7,7 @@
   xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap mp com desktop4 desktop5 rescap">
-  <Identity Name="SnapCopy.Explorer" Publisher="CN=SnapCopy" Version="2.0.3.0" />
+  <Identity Name="SnapCopy.Explorer" Publisher="CN=SnapCopy" Version="2.1.0.0" />
   <mp:PhoneIdentity
     PhoneProductId="471e2736-3020-4d86-b74a-f3307f4574d1"
     PhonePublisherId="00000000-0000-0000-0000-000000000000" />
@@ -66,6 +66,10 @@
                 Id="f671511c-2c34-4ef6-bafe-de89cff5cb09"
                 Path="ShellExtension\SnapCopy.ShellExtension.dll"
                 ThreadingModel="STA" />
+              <com:Class
+                Id="6938ed37-5e2c-4eb5-8287-41ac6330ce4f"
+                Path="ShellExtension\SnapCopy.ShellExtension.dll"
+                ThreadingModel="STA" />
             </com:SurrogateServer>
           </com:ComServer>
         </com:Extension>
@@ -74,6 +78,12 @@
           <desktop4:FileExplorerContextMenus>
             <desktop5:ItemType Type="*">
               <desktop5:Verb Id="ShareWithSnapCopy" Clsid="f671511c-2c34-4ef6-bafe-de89cff5cb09" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory">
+              <desktop5:Verb Id="ReceiveWithSnapCopy" Clsid="6938ed37-5e2c-4eb5-8287-41ac6330ce4f" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory\Background">
+              <desktop5:Verb Id="ReceiveHereWithSnapCopy" Clsid="6938ed37-5e2c-4eb5-8287-41ac6330ce4f" />
             </desktop5:ItemType>
           </desktop4:FileExplorerContextMenus>
         </desktop4:Extension>

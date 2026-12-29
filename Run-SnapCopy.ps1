@@ -89,7 +89,8 @@ if ($LocalServer) {
     Write-Output 'Local API http://localhost:3000 and download pages http://localhost:4200'
 }
 
-Add-Type -TypeDefinition @'
+if (-not ('SnapCopyShellRefresh' -as [type])) {
+    Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 
@@ -99,10 +100,11 @@ public static class SnapCopyShellRefresh {
     public static extern void SHChangeNotify(uint change, uint flags, IntPtr item1, IntPtr item2);
 }
 '@
+}
 
 [SnapCopyShellRefresh]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)
 
-Write-Output "Deployed Snap Copy $($package.Version), including the Explorer command."
+Write-Output "Deployed Snap Copy $($package.Version), including both Explorer commands."
 
 if (!$NoLaunch) {
     Start-Process explorer.exe -ArgumentList "shell:AppsFolder\$($package.PackageFamilyName)!App"

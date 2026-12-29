@@ -2,18 +2,19 @@ using System.Linq;
 using Windows.Devices.Input;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
 
 namespace SnapCopy {
-    // UWP owns one cursor per window, including buttons in dialogs and flyouts.
+    // UWP owns one cursor per window, including buttons and menu items in flyouts.
     internal sealed class ButtonCursor {
 
         private readonly CoreCursor _hand = new CoreCursor(CoreCursorType.Hand, 0);
         private readonly CoreCursor _arrow = new CoreCursor(CoreCursorType.Arrow, 0);
         private readonly CoreWindow _window;
-        private ButtonBase _button;
+        private Control _target;
 
         private ButtonCursor(CoreWindow window) {
 
@@ -34,43 +35,43 @@ namespace SnapCopy {
             DependencyObject hit = VisualTreeHelper.FindElementsInHostCoordinates(args.CurrentPoint.Position, null)
                 .FirstOrDefault();
 
-            while (hit != null && !(hit is ButtonBase)) {
+            while (hit != null && !(hit is ButtonBase) && !(hit is MenuFlyoutItem)) {
                 hit = VisualTreeHelper.GetParent(hit);
             }
 
-            SetButton(hit is RepeatButton ? null : hit as ButtonBase);
+            SetTarget(hit is RepeatButton ? null : hit as Control);
         }
 
-        private void OnPointerExited(CoreWindow sender, PointerEventArgs args) => SetButton(null);
+        private void OnPointerExited(CoreWindow sender, PointerEventArgs args) => SetTarget(null);
 
         // Release the hand before the next control sets its own cursor, such as a text caret.
-        private void OnButtonExited(object sender, PointerRoutedEventArgs args) {
+        private void OnTargetExited(object sender, PointerRoutedEventArgs args) {
 
             if (args.Pointer.PointerDeviceType == PointerDeviceType.Mouse) {
-                SetButton(null);
+                SetTarget(null);
             }
         }
 
-        private void OnUnloaded(object sender, RoutedEventArgs args) => SetButton(null);
+        private void OnUnloaded(object sender, RoutedEventArgs args) => SetTarget(null);
 
-        private void SetButton(ButtonBase button) {
+        private void SetTarget(Control target) {
 
-            if (_button == button) {
+            if (_target == target) {
                 return;
             }
 
-            if (_button != null) {
-                _button.PointerExited -= OnButtonExited;
-                _button.IsEnabledChanged -= UpdateCursor;
-                _button.Unloaded -= OnUnloaded;
+            if (_target != null) {
+                _target.PointerExited -= OnTargetExited;
+                _target.IsEnabledChanged -= UpdateCursor;
+                _target.Unloaded -= OnUnloaded;
             }
 
-            _button = button;
+            _target = target;
 
-            if (_button != null) {
-                _button.PointerExited += OnButtonExited;
-                _button.IsEnabledChanged += UpdateCursor;
-                _button.Unloaded += OnUnloaded;
+            if (_target != null) {
+                _target.PointerExited += OnTargetExited;
+                _target.IsEnabledChanged += UpdateCursor;
+                _target.Unloaded += OnUnloaded;
             }
 
             UpdateCursor(null, null);
@@ -78,7 +79,7 @@ namespace SnapCopy {
 
         private void UpdateCursor(object sender, DependencyPropertyChangedEventArgs args) {
 
-            if (_button?.IsEnabled == true) {
+            if (_target?.IsEnabled == true) {
                 _window.PointerCursor = _hand;
             } else if (_window.PointerCursor?.Type == CoreCursorType.Hand) {
                 _window.PointerCursor = _arrow;

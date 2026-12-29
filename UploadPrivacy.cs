@@ -1,5 +1,7 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Data.Json;
 using Windows.Storage;
 using Windows.UI.Xaml;
@@ -33,6 +35,23 @@ namespace SnapCopy {
             ApplicationData.Current.LocalSettings.Values.TryGetValue(ConsentSetting, out var version) &&
             version is int accepted && accepted == ConsentVersion;
 
+        internal static bool TryCopyPrivateText(string value) {
+
+            try {
+
+                var data = new DataPackage();
+                data.SetText(value);
+
+                return Clipboard.SetContentWithOptions(data,
+                    new ClipboardContentOptions { IsAllowedInHistory = false, IsRoamable = false });
+
+            } catch (Exception) {
+
+                // The clipboard can be temporarily unavailable.
+                return false;
+            }
+        }
+
         internal static async Task<bool> EnsureConsentAsync(bool secure) {
 
             if (HasSavedApproval) {
@@ -62,7 +81,9 @@ namespace SnapCopy {
                 new Run { Text = "You’ll see this notice before your next upload." };
             var dialog = new ContentDialog {
                 Title = "Privacy & sharing",
-                Content = await CreateContentAsync(ProductionDestination, action),
+                Content = await CreateContentAsync(ProductionDestination + "\n\n" +
+                    "Keep receive codes private. Anyone with the upload link can add, replace or delete files " +
+                    "until receiving stops. Save selected files to Downloads or the folder you chose in File Explorer.", action),
                 CloseButtonText = "Close",
                 CloseButtonStyle = (Style)Application.Current.Resources["PrimaryButton"],
                 // UWP replaces the default button's custom style with its own accent style.
@@ -89,25 +110,73 @@ namespace SnapCopy {
             }
         }
 
-        internal static async Task<bool> AskToContinueAsync(int uploaded, int total) {
+        internal static async Task<bool> ConfirmCancelUploadAsync(TransferProgress progress, CancellationToken finished) {
 
-            var status = uploaded == 0 ? "No files have finished uploading yet." :
-                $"{uploaded} of {total} {(total == 1 ? "file" : "files")} uploaded.";
-            var message = status + " Files already uploaded stay on the server until they expire.\n\n" +
-                "Select Close to exit Snap Copy or Continue to finish the upload.";
-            var dialog = CreateConfirmationDialog("Cancel upload?", CreatePanel(message), "Close", "Continue");
+            var panel = CreatePanel("Select Close to stop the upload and close this window. " +
+                "Select Continue to return to the upload.");
+            var status = CreateMessage();
+            panel.Children.Insert(0, status);
+            var dialog = CreateConfirmationDialog("Cancel upload?", panel, "Close", "Continue");
+            UpdateCount();
+            progress.FileConfirmed += UpdateCount;
 
-            return await dialog.ShowAsync() != ContentDialogResult.Primary;
+            try {
+
+                // The upload may finish while the user is deciding.
+                using (finished.Register(dialog.Hide)) {
+                    return await dialog.ShowAsync() == ContentDialogResult.Primary;
+                }
+
+            } finally {
+
+                progress.FileConfirmed -= UpdateCount;
+            }
+
+            void UpdateCount() {
+
+                status.Text = progress.Summary + " Files already uploaded stay on the server until they expire.";
+            }
         }
 
-        internal static async Task<bool> AskToStartNewTransferAsync(bool linkVisible) {
+        internal static Task<bool> AskToStartNewTransferAsync(bool linkVisible, bool receive = false) {
 
+            var next = receive ? "start receiving in the selected folder" : "open the new files for review";
             var message = linkVisible
-                ? "Continuing will close this screen and open the new files for review. " +
+                ? $"Continuing will close this screen and {next}. " +
                     "Select Cancel if you need to copy the current link first."
-                : "Continuing will stop any upload in progress and open the new files for review. " +
+                : $"Continuing will stop any upload in progress and {next}. " +
                     "Files already uploaded stay on the server until they expire.";
-            var dialog = CreateConfirmationDialog("Start a new transfer?", CreatePanel(message), "Cancel", "Continue");
+            return ConfirmReplacementAsync(message);
+        }
+
+        internal static Task<bool> ConfirmModeChangeAsync(bool home, bool selection, bool key) {
+
+            var message = key ? "Your Secure Copy key will be discarded." : "";
+            if (selection) {
+                message = (key ? message + " " : "") + "Your file selection will be cleared. The original files will stay on your PC.";
+            }
+
+            return ConfirmReplacementAsync(message, home ? "Discard changes?" : "Switch modes?");
+        }
+
+        internal static Task<bool> AskToLeaveReceiveAsync(bool home) =>
+            ConfirmReplacementAsync("Continuing will stop receiving and cancel any unfinished downloads. " +
+                "You’ll lose access to unsaved files from this screen. Files already saved on your PC will stay in your folder.",
+                home ? "Stop receiving?" : "Start a new transfer?");
+
+        internal static Task<bool> ConfirmLeaveTransferAsync(bool uploading) {
+
+            var message = uploading
+                ? "Continuing will stop the upload. You won’t be able to copy the link from this screen."
+                : "You won’t be able to reopen this link in Snap Copy. Copy it first if you need it.";
+
+            return ConfirmReplacementAsync(message + " Uploaded files will stay available until they expire.",
+                uploading ? "Stop uploading?" : "Leave this link?");
+        }
+
+        private static async Task<bool> ConfirmReplacementAsync(string message, string title = "Start a new transfer?") {
+
+            var dialog = CreateConfirmationDialog(title, CreatePanel(message), "Cancel", "Continue");
 
             return await dialog.ShowAsync() == ContentDialogResult.Secondary;
         }
@@ -126,19 +195,39 @@ namespace SnapCopy {
             };
         }
 
+        private static TextBlock CreateMessage(string text = "") => new TextBlock {
+            Text = text,
+            Style = (Style)Application.Current.Resources["SupplementaryText"],
+            TextWrapping = TextWrapping.Wrap
+        };
+
         private static StackPanel CreatePanel(string message) {
 
             var panel = new StackPanel { Spacing = 12 };
             panel.Loaded += OnContentLoaded;
-            panel.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
+            panel.Children.Add(CreateMessage(message));
 
             return panel;
         }
 
         private static void OnContentLoaded(object sender, RoutedEventArgs args) {
 
-            if (!(VisualTreeHelper.GetParent((StackPanel)sender) is FrameworkElement presenter) ||
-                !(presenter.FindName("CommandSpace") is Grid buttons)) {
+            if (!(VisualTreeHelper.GetParent((StackPanel)sender) is FrameworkElement presenter)) {
+                return;
+            }
+
+            // Leave 12 px inside the card's 16 x 24 px window margin. Keep the overlay full size.
+            if (presenter.FindName("BackgroundElement") is Border surface) {
+                surface.MinWidth = 0;
+                surface.MinHeight = 0;
+                surface.Margin = new Thickness(28, 36, 28, 36);
+            }
+
+            if (presenter.FindName("ContentScrollViewer") is ScrollViewer content) {
+                content.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            }
+
+            if (!(presenter.FindName("CommandSpace") is Grid buttons)) {
                 return;
             }
 
@@ -162,16 +251,13 @@ namespace SnapCopy {
                 $" Files normally stay available for {settingsNow.UploadRetentionMinutes:N0} minutes.";
             var panel = CreatePanel($"Snap Copy checks public limits on startup. {destination}\n\n" + Disclosure + retention);
 
-            panel.Children.Add(new TextBlock {
-                TextWrapping = TextWrapping.Wrap,
-                Inlines = {
-                    new Run {
-                        Text = "Choose Standard Share or Secure Share to start each transfer. " +
-                            "Snap Copy remembers your approval on this device. "
-                    },
-                    action
-                }
+            var approval = CreateMessage();
+            approval.Inlines.Add(new Run {
+                Text = "Choose Standard share or Secure share to start each transfer. " +
+                    "Snap Copy remembers your approval on this device. "
             });
+            approval.Inlines.Add(action);
+            panel.Children.Add(approval);
 
             var file = await StorageFile.GetFileFromApplicationUriAsync(new Uri("ms-appx:///AppSettings.json"));
             var settings = JsonObject.Parse(await FileIO.ReadTextAsync(file));
@@ -185,7 +271,11 @@ namespace SnapCopy {
                 throw new InvalidOperationException("The privacy policy address must use HTTPS.");
             }
 
-            panel.Children.Add(new HyperlinkButton { Content = "Read the privacy policy", NavigateUri = policy });
+            panel.Children.Add(new HyperlinkButton {
+                Content = "Read the privacy policy",
+                Foreground = (Brush)Application.Current.Resources["SnapCopyAccentBrush"],
+                NavigateUri = policy
+            });
 
             return panel;
         }

@@ -6,16 +6,15 @@ internal sealed record PackageConfig(string PackageName, string Publisher, strin
     string Version, string PrivacyPolicyUrl) {
 
     private const string Preview = "SnapCopy.StorePreview";
-    private static readonly XNamespace Foundation = "http://schemas.microsoft.com/appx/manifest/foundation/windows10";
 
     private static PackageConfig Source() {
 
         var package = XElement.Load("Packaging/Package.appxmanifest");
-        var identity = package.Element(Foundation + "Identity")!;
+        var identity = package.Element(Package.Foundation + "Identity")!;
         using var settings = JsonDocument.Parse(File.ReadAllText("AppSettings.json"));
 
         return new((string)identity.Attribute("Name")!, (string)identity.Attribute("Publisher")!,
-            package.Element(Foundation + "Properties")!.Element(Foundation + "PublisherDisplayName")!.Value,
+            package.Element(Package.Foundation + "Properties")!.Element(Package.Foundation + "PublisherDisplayName")!.Value,
             (string)identity.Attribute("Version")!, settings.RootElement.GetProperty("privacyPolicyUrl").GetString()!);
     }
 
@@ -24,7 +23,7 @@ internal sealed record PackageConfig(string PackageName, string Publisher, strin
         var source = Source();
         var app = XElement.Load("Package.appxmanifest");
 
-        if ((string?)app.Element(Foundation + "Identity")?.Attribute("Version") != source.Version) {
+        if ((string?)app.Element(Package.Foundation + "Identity")?.Attribute("Version") != source.Version) {
             throw new InvalidDataException("The app and packaging manifests must have the same release version.");
         }
 
@@ -62,7 +61,7 @@ internal sealed record PackageConfig(string PackageName, string Publisher, strin
 
         if (!System.Version.TryParse(version, out var v) || v.Revision != 0 || v.ToString() != version ||
             v.Major is < 1 or > 65535 || v.Minor > 65535 || v.Build > 65535) {
-            throw new InvalidDataException("Use a four-part version with a zero final component, such as 2.0.3.0.");
+            throw new InvalidDataException("Use a four-part version with a zero final component, such as 2.1.0.0.");
         }
     }
 
@@ -93,12 +92,12 @@ internal sealed record PackageConfig(string PackageName, string Publisher, strin
     public void WriteManifest(string source, string destination) {
 
         var manifest = XElement.Load(source);
-        var identity = manifest.Element(Foundation + "Identity")!;
+        var identity = manifest.Element(Package.Foundation + "Identity")!;
 
         identity.SetAttributeValue("Name", PackageName);
         identity.SetAttributeValue("Publisher", Publisher);
         identity.SetAttributeValue("Version", Version);
-        manifest.Element(Foundation + "Properties")!.SetElementValue(Foundation + "PublisherDisplayName", PublisherDisplayName);
+        manifest.Element(Package.Foundation + "Properties")!.SetElementValue(Package.Foundation + "PublisherDisplayName", PublisherDisplayName);
         manifest.Descendants(manifest.GetNamespaceOfPrefix("uap")! + "VisualElements").Single()
             .SetAttributeValue("AppListEntry", "default");
         manifest.Save(destination);

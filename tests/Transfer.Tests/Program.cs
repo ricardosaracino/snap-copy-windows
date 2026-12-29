@@ -14,6 +14,7 @@ using Windows.Web.Http;
 using Windows.Web.Http.Filters;
 
 await CheckUploadQueueAsync();
+await ReceiveTests.RunAsync(Check);
 
 int attempts = 0;
 try
@@ -104,6 +105,10 @@ foreach (int size in new[] { 0, 1, 1048575, 1048576, 1048577, 2097152 })
     using var input = new MemoryStream(new byte[size]);
     using var output = new MemoryStream();
     await secure.EncryptAsync(input, output, filename, false, CancellationToken.None);
+    output.Position = 0;
+    using var decoded = new MemoryStream();
+    await secure.DecryptAsync(output, decoded, filename, output.Length, false, default);
+    Check(decoded.Length == size, $"Verify and decrypt all {size} bytes.");
     Check((ulong)output.Length == SecureTransfer.EncryptedSize((ulong)size), $"Frame {size} bytes including a final record.");
 }
 
@@ -253,26 +258,28 @@ finally
 
 static async Task CheckUploadQueueAsync()
 {
-    // The dialog opens after cleanup, with a fresh attempt only for the interrupted file.
     var queue = new UploadQueue();
     var sent = new List<int>();
     var confirmed = new List<int>();
-    var decisions = 0;
-    var cleanedUp = false;
     var progressEvents = new List<int>();
     var batch = new TransferProgress(3, 300, progressEvents.Add);
+    var counts = new List<int>();
+    batch.FileConfirmed += () => counts.Add(batch.Uploaded);
     batch.ResetAttempt();
-    var finished = await queue.RunAsync(3, async (index, token) =>
+    var cleanedUp = false;
+    var resets = 0;
+    var secondPause = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var upload = queue.RunAsync(3, (index, token) =>
     {
         sent.Add(index);
-        if (index == 1 && decisions < 2)
+        if (index == 1 && resets < 2)
         {
             try
             {
                 cleanedUp = false;
                 batch.Report(100, 50, 100);
-                await Task.Yield();
-                queue.Cancel();
+                queue.Pause();
+                queue.Pause();
                 token.ThrowIfCancellationRequested();
             }
             finally
@@ -280,46 +287,83 @@ static async Task CheckUploadQueueAsync()
                 cleanedUp = true;
             }
         }
-        token.ThrowIfCancellationRequested();
         confirmed.Add(index);
         batch.Confirm(100);
+        return Task.CompletedTask;
     }, () =>
     {
-        decisions++;
+        resets++;
         batch.ResetAttempt();
         Check(cleanedUp && batch.Uploaded == 1 && progressEvents.Last() == 33,
-            "Cancel waits for cleanup and preserves confirmed progress.");
-        return Task.FromResult(true);
+            "Pause waits for cleanup and keeps confirmed progress.");
+        if (resets == 2) secondPause.SetResult();
     }, CancellationToken.None);
-    Check(finished && decisions == 2 && sent.SequenceEqual(new[] { 0, 1, 1, 1, 2 }) &&
+    Check(queue.Paused && !upload.IsCompleted && sent.SequenceEqual(new[] { 0, 1 }),
+        "Pause holds the queue until Resume is selected.");
+    queue.Resume();
+    await secondPause.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    Check(queue.Paused && !upload.IsCompleted && sent.SequenceEqual(new[] { 0, 1, 1 }),
+        "A second pause still holds the same unconfirmed file.");
+    queue.Resume();
+    await upload.WaitAsync(TimeSpan.FromSeconds(5));
+    Check(!queue.Paused && resets == 2 && sent.SequenceEqual(new[] { 0, 1, 1, 1, 2 }) &&
             confirmed.SequenceEqual(new[] { 0, 1, 2 }) && progressEvents.Last() == 100,
-        "Continue resumes the interrupted file without resending confirmed files.");
+        "Resume restarts the interrupted file without resending confirmed files.");
+    Check(counts.SequenceEqual(new[] { 1, 2, 3 }) && batch.Summary == "3 of 3 files uploaded.",
+        "The confirmation count updates exactly once per receipt, including after a pause.");
 
     sent.Clear();
-    finished = await queue.RunAsync(2, (index, token) =>
+    using var stopped = new CancellationTokenSource();
+    var paused = queue.RunAsync(2, (index, token) =>
     {
         sent.Add(index);
-        queue.Cancel();
+        queue.Pause();
         token.ThrowIfCancellationRequested();
         return Task.CompletedTask;
-    }, () => Task.FromResult(false), CancellationToken.None);
-    Check(!finished && sent.SequenceEqual(new[] { 0 }), "Close ends the queue before the first receipt.");
+    }, () => { }, stopped.Token);
+    stopped.Cancel();
+    try
+    {
+        await paused.WaitAsync(TimeSpan.FromSeconds(5));
+        throw new Exception("Close should stop a paused upload.");
+    }
+    catch (OperationCanceledException)
+    {
+        Check(!queue.Paused && sent.SequenceEqual(new[] { 0 }), "Closing while paused releases the wait without retrying.");
+    }
 
     sent.Clear();
-    finished = await queue.RunAsync(2, (index, _) =>
+    var lateReceipt = queue.RunAsync(2, (index, _) =>
     {
         sent.Add(index);
-        if (index == 0) queue.Cancel();
+        if (index == 0) queue.Pause();
         return Task.CompletedTask;
-    }, () => Task.FromResult(true), CancellationToken.None);
-    Check(finished && sent.SequenceEqual(new[] { 0, 1 }), "A receipt arriving during cancellation is counted only once.");
+    }, () => { }, CancellationToken.None);
+    Check(!lateReceipt.IsCompleted && queue.Paused && sent.SequenceEqual(new[] { 0 }),
+        "A receipt during pause does not start the next file.");
+    queue.Resume();
+    await lateReceipt.WaitAsync(TimeSpan.FromSeconds(5));
+    Check(sent.SequenceEqual(new[] { 0, 1 }), "A receipt arriving during pause is counted only once.");
 
-    finished = await queue.RunAsync(1, (_, _) =>
+    await queue.RunAsync(1, (_, _) =>
     {
-        queue.Cancel();
+        queue.Pause();
         return Task.CompletedTask;
-    }, () => throw new Exception("Unexpected prompt after the last receipt."), CancellationToken.None);
-    Check(finished, "A late cancel cannot ask to resume an already completed batch.");
+    }, () => throw new Exception("Unexpected reset after the last receipt."), CancellationToken.None);
+    Check(!queue.Paused, "A late pause cannot hold an already completed batch.");
+
+    var attempts = 0;
+    await queue.RunAsync(1, async (_, token) =>
+    {
+        if (++attempts == 1)
+        {
+            queue.Pause();
+            queue.Resume();
+            await Task.Yield();
+            token.ThrowIfCancellationRequested();
+        }
+    }, () => { }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+    Check(attempts == 2 && !queue.Paused, "Selecting Resume during cleanup does not lose the resume request.");
 
     using var closed = new CancellationTokenSource();
     try
@@ -329,7 +373,7 @@ static async Task CheckUploadQueueAsync()
             closed.Cancel();
             token.ThrowIfCancellationRequested();
             return Task.CompletedTask;
-        }, () => throw new Exception("Unexpected dialog after window closure."), closed.Token);
+        }, () => throw new Exception("Unexpected retry after window closure."), closed.Token);
         throw new Exception("Closing the window should stop the upload.");
     }
     catch (OperationCanceledException)
@@ -381,6 +425,7 @@ sealed class TestFilter : IHttpFilter
             {
                 Content = new HttpStringContent(text)
             };
+            response.Content.Headers.ContentLength = (ulong)Encoding.UTF8.GetByteCount(text);
             if (DeadlineHeader != null) response.Headers.Append("Transfer-Expires-At", DeadlineHeader);
             return response;
         });

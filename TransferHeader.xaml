@@ -1,0 +1,119 @@
+<UserControl
+    x:Class="SnapCopy.TransferHeader"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    FontFamily="{StaticResource ContentControlThemeFontFamily}" Foreground="White" IsTabStop="False">
+    <UserControl.Resources>
+        <Style x:Key="ModeItem" TargetType="MenuFlyoutItem">
+            <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuFlyoutItem">
+                        <Grid x:Name="Row" Background="Transparent" CornerRadius="4" Padding="14,9" ColumnSpacing="14">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="Row.Background" Value="{StaticResource SnapCopyInsetBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="Row.Background" Value="{StaticResource SnapCopyInsetBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="28" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ContentControl Template="{Binding}" IsTabStop="False" AutomationProperties.AccessibilityView="Raw" />
+                            <StackPanel Grid.Column="1" Spacing="2">
+                                <TextBlock Text="{TemplateBinding Text}" FontSize="16" Foreground="White"
+                                    Style="{StaticResource SemiBoldText}" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                                    FontFamily="{StaticResource ContentControlThemeFontFamily}"
+                                    Style="{StaticResource SupplementaryText}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Grid ColumnSpacing="8" Margin="0,0,0,12">
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="WideHeader">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="544" />
+                    </VisualState.StateTriggers>
+                </VisualState>
+                <VisualState x:Name="NarrowHeader">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="0" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="ModeButton.(Grid.Row)" Value="1" />
+                        <Setter Target="ModeButton.(Grid.Column)" Value="0" />
+                        <Setter Target="ModeButton.(Grid.ColumnSpan)" Value="3" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Button x:Name="HomeButton" x:FieldModifier="internal" Width="42" Height="42" TabIndex="0" Click="OnHome"
+            Template="{StaticResource RoundActionTemplate}" Background="{StaticResource HeaderGlowBrush}" Padding="0"
+            VerticalAlignment="Center" AutomationProperties.Name="Snap Copy home" UseSystemFocusVisuals="True">
+            <!-- Paths from Assets/SnapCopyExplorer.svg. -->
+            <Path Width="28" Height="28" Stretch="Uniform" Fill="{StaticResource SnapCopyAccentBrush}"
+                Data="M0 94Q0 0 96 0H600Q690 0 690 94V128H623V95Q623 72 601 72H98Q70 72 70 100V595Q70 622 94 622H110V690H94Q0 690 0 595Z
+                    M120 240Q120 145 216 145H726Q824 145 824 243V739Q824 836 727 836H217Q120 836 120 739Z
+                    M459 245H615L504 442H639L346 760L432 526H307Z" />
+        </Button>
+        <Viewbox Grid.Row="0" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center">
+            <TextBlock Text="Snap Copy" FontSize="24" Style="{StaticResource BoldText}"
+                Foreground="White" AutomationProperties.HeadingLevel="Level1" />
+        </Viewbox>
+        <HyperlinkButton x:Name="ModeButton" x:FieldModifier="internal" Grid.Row="0" Grid.Column="2" TabIndex="1"
+            HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource TransferModeButton}"
+            Content="Send with Standard Copy" Click="OnModeMenu">
+            <FlyoutBase.AttachedFlyout>
+                <MenuFlyout x:Name="ModeMenu" Placement="BottomEdgeAlignedRight">
+                    <MenuFlyout.MenuFlyoutPresenterStyle>
+                        <Style TargetType="MenuFlyoutPresenter">
+                            <Setter Property="MaxWidth" Value="384" />
+                            <!-- UWP adds 4 px above and below the items and draws the border over the padding. -->
+                            <Setter Property="Padding" Value="5,1" />
+                            <Setter Property="Background" Value="{StaticResource SnapCopyCardBrush}" />
+                            <Setter Property="BorderBrush" Value="{StaticResource SnapCopyBorderBrush}" />
+                            <Setter Property="CornerRadius" Value="{StaticResource SnapCopyCardRadius}" />
+                        </Style>
+                    </MenuFlyout.MenuFlyoutPresenterStyle>
+                    <MenuFlyoutItem x:Name="SendStandard" DataContext="{StaticResource StandardUploadIcon}"
+                        Text="Send with Standard Copy" Click="OnModeSelected"
+                        Style="{StaticResource ModeItem}" Tag="Choose files on your PC. Scan the QR code with your phone to download them." />
+                    <MenuFlyoutItem x:Name="ReceiveStandard" DataContext="{StaticResource StandardDownloadIcon}"
+                        Text="Receive with Standard Copy" Click="OnModeSelected"
+                        Style="{StaticResource ModeItem}" Tag="Scan the QR code and choose files on your phone. Download them on your PC." />
+                    <MenuFlyoutItem x:Name="SendSecure" DataContext="{StaticResource SecureUploadIcon}"
+                        Text="Send with Secure Copy" Click="OnModeSelected"
+                        Style="{StaticResource ModeItem}" Tag="Set a key and choose files on your PC. Scan the QR code and enter the key on your phone." />
+                    <MenuFlyoutItem x:Name="ReceiveSecure" DataContext="{StaticResource SecureDownloadIcon}"
+                        Text="Receive with Secure Copy" Click="OnModeSelected"
+                        Style="{StaticResource ModeItem}" Tag="Scan the QR code, set a key and choose files on your phone. Enter the key on your PC." />
+                </MenuFlyout>
+            </FlyoutBase.AttachedFlyout>
+        </HyperlinkButton>
+    </Grid>
+</UserControl>

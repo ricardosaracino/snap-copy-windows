@@ -13,6 +13,7 @@ using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media.Imaging;
+using Brush = Windows.UI.Xaml.Media.Brush;
 using CompositionTarget = Windows.UI.Xaml.Media.CompositionTarget;
 using SelectedFile = SnapCopy.SelectedFile<Windows.Storage.StorageFile>;
 
@@ -29,47 +30,38 @@ namespace SnapCopy {
         private bool _submitting;
         private SecureTransfer _secure;
         private Task _choosingKey;
+        private Task _switching;
 
         internal PreviewView(ShareOperation operation) {
 
             InitializeComponent();
             _operation = operation;
+            Header.Requested += Navigate;
             Files.ItemsSource = _selection.Files;
             Loaded += (sender, args) => FocusPrimaryButton();
             Unloaded += (sender, args) => _secure?.Dispose();
             TransferSettings.Load();
 
             if (operation == null) {
+                UpdateControls();
+
                 return;
             }
 
             // Windows hosts the Share target separately and doesn't allow a file picker there.
             DropSurface.AllowDrop = false;
+            Header.RestrictToSending();
             AddButton.Visibility = Visibility.Collapsed;
             CancelButton.Visibility = Visibility.Visible;
-            ReviewModeButton.Visibility = Visibility.Visible;
             EmptyState.Visibility = Visibility.Collapsed;
             ReadingProgress.Visibility = Visibility.Visible;
         }
 
-        private async void OnSwitchMode(object sender, RoutedEventArgs args) {
+        private async void Navigate(TransferMode mode) {
 
             try {
 
-                if (_submitting || _pendingAdds != 0 || _choosingKey != null) {
-                    return;
-                }
-
-                if (_secure != null) {
-                    _secure.Dispose();
-                    _secure = null;
-                    UpdateMode();
-
-                    return;
-                }
-
-                _choosingKey = ShowKeyScreenAsync();
-                await _choosingKey;
+                await SwitchAsync(mode);
 
             } catch (Exception error) {
 
@@ -77,10 +69,104 @@ namespace SnapCopy {
             }
         }
 
+        internal async Task ReceiveHereAsync(StorageFolder folder) {
+
+            if (_switching != null) {
+                await _switching;
+            }
+
+            await SwitchAsync(TransferMode.ReceiveStandard, folder);
+        }
+
+        internal async Task SwitchAsync(TransferMode target, StorageFolder folder = null) {
+
+            if (_switching != null || _pendingAdds != 0 || _submitting || _choosingKey != null) {
+                return;
+            }
+
+            try {
+
+                _switching = ChangeModeAsync(target, folder);
+                await _switching;
+
+            } finally {
+
+                _switching = null;
+            }
+        }
+
+        private async Task ChangeModeAsync(TransferMode target, StorageFolder folder) {
+
+            var receive = target == TransferMode.ReceiveStandard || target == TransferMode.ReceiveSecure;
+            var secure = target == TransferMode.SendSecure || target == TransferMode.ReceiveSecure;
+            var home = target == TransferMode.Home;
+
+            if (_operation != null && (receive || home)) {
+                return;
+            }
+
+            if (Content is ReceiveView current) {
+                if (receive && folder == null && current.Secure == secure) {
+                    return;
+                }
+
+                folder = folder ?? current.Destination;
+
+                if (!await current.ConfirmNewTransferAsync(home) || !IsLoaded) {
+                    return;
+                }
+            } else {
+                if (!receive && !home && secure == (_secure != null)) {
+                    return;
+                }
+
+                var loseSelection = (receive || home) && _selection.Count > 0;
+                if (loseSelection || _secure != null) {
+                    if (!await UploadPrivacy.ConfirmModeChangeAsync(home, loseSelection, _secure != null) || !IsLoaded) {
+                        return;
+                    }
+                }
+            }
+
+            if (target == TransferMode.SendSecure) {
+                _choosingKey = ShowKeyScreenAsync();
+                await _choosingKey;
+
+                return;
+            }
+
+            ApplyMode(target, folder);
+        }
+
+        private void ApplyMode(TransferMode target, StorageFolder folder) {
+
+            var receive = target == TransferMode.ReceiveStandard || target == TransferMode.ReceiveSecure;
+            _secure?.Dispose();
+            _secure = null;
+            if (receive || target == TransferMode.Home) {
+                _selection.Clear();
+                ShowNotice(null);
+            }
+
+            UpdateMode();
+
+            if (!receive) {
+                return;
+            }
+
+            var view = new ReceiveView(target == TransferMode.ReceiveSecure, folder);
+            view.Header.Requested += Navigate;
+            view.Closed += () => {
+                Content = DropSurface;
+                Header.ModeButton.Focus(FocusState.Programmatic);
+            };
+            Content = view;
+        }
+
         private async Task ShowKeyScreenAsync() {
 
             HideFilePreview();
-            var screen = new SecureKeyView();
+            var screen = new SecureKeyView(_operation == null, _selection.Count > 0);
             var view = ApplicationView.GetForCurrentView();
             var captureWasEnabled = view.IsScreenCaptureEnabled;
 
@@ -101,6 +187,10 @@ namespace SnapCopy {
                 view.IsScreenCaptureEnabled = captureWasEnabled;
                 _choosingKey = null;
                 UpdateMode();
+            }
+
+            if (screen.NextMode != TransferMode.SendStandard && IsLoaded) {
+                ApplyMode(screen.NextMode, null);
             }
         }
 
@@ -139,10 +229,9 @@ namespace SnapCopy {
         private void UpdateMode() {
 
             var secure = _secure != null;
-            ModeLabel.Text = secure ? "Standard Copy" : "Secure Copy";
-            ModeIcon.Glyph = secure ? "\uE785" : "\uE72E";
-            ShareLabel.Text = secure ? "Secure Share" : "Standard Share";
-            UpdateControls();
+            Header.SetMode(secure ? TransferMode.SendSecure : TransferMode.SendStandard);
+            ShareLabel.Text = secure ? "Secure share" : "Standard share";
+            RefreshSelection();
         }
 
         private async void OnAddFilesClicked(object sender, RoutedEventArgs args) {
@@ -214,6 +303,15 @@ namespace SnapCopy {
         }
 
         internal async Task AddFilesAsync(IReadOnlyList<IStorageItem> items) {
+
+            // A new Explorer selection must not be cleared by an earlier switch confirmation.
+            if (_switching != null && _choosingKey == null) {
+                await _switching;
+            }
+
+            if (Content is ReceiveView receiving && !await receiving.ConfirmNewTransferAsync()) {
+                return;
+            }
 
             if (_choosingKey != null) {
                 await _choosingKey;
@@ -320,18 +418,14 @@ namespace SnapCopy {
         private void RefreshSelection() {
 
             HideFilePreview();
-            var count = _selection.Count;
-            var reading = _pendingAdds > 0;
+            var hasFiles = _selection.Count > 0;
+            var empty = !hasFiles && _operation == null && _pendingAdds == 0;
 
-            Summary.Text = count > 0
-                ? $"{count} {(count == 1 ? "file" : "files")} · {SelectedFile.FormatSize(_selection.TotalBytes)}"
-                : reading ? "Reading files…" : "No files selected.";
-
-            var empty = count == 0 && _operation == null && !reading;
-
+            SelectionStatus.Text = _pendingAdds > 0 ? "Reading files…" : "No files selected.";
+            SelectionStatus.Visibility = empty || hasFiles ? Visibility.Collapsed : Visibility.Visible;
             EmptyState.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
-            ReviewModeButton.Visibility = Summary.Visibility = Actions.Visibility = Files.Visibility =
-                empty ? Visibility.Collapsed : Visibility.Visible;
+            Actions.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+            Files.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
             UpdateControls();
         }
 
@@ -344,7 +438,8 @@ namespace SnapCopy {
             }
 
             ReadingProgress.Visibility = _pendingAdds > 0 ? Visibility.Visible : Visibility.Collapsed;
-            ModeButton.IsEnabled = ReviewModeButton.IsEnabled = editable;
+            Header.HomeButton.IsEnabled = editable && _operation == null && (_selection.Count > 0 || _secure != null);
+            Header.ModeButton.IsEnabled = editable;
             Files.IsEnabled = ChooseButton.IsEnabled = AddButton.IsEnabled = editable;
             PrivacyButton.IsEnabled = CancelButton.IsEnabled = !_submitting;
             UploadButton.IsEnabled = editable && _selection.Count > 0;
@@ -434,6 +529,12 @@ namespace SnapCopy {
 
                 ActivationError.Report(error, null, ShowNotice);
             }
+        }
+
+        private void OnPrivacyFocusChanged(object sender, RoutedEventArgs args) {
+
+            var color = PrivacyButton.FocusState == FocusState.Unfocused ? "SnapCopyMutedBrush" : "SnapCopyAccentBrush";
+            PrivacyButton.Foreground = (Brush)Application.Current.Resources[color];
         }
 
         private async void OnPrivacyClicked(object sender, RoutedEventArgs args) {
