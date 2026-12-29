@@ -2,12 +2,13 @@
 
 [Shared proposal](https://github.com/ricardosaracino/snap-copy-proposal) · [Roadmap](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/ROADMAP.md) · [All projects](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/handoffs/README.md) · [Acceptance tests](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/TESTING.md)
 
-Planning branch based on [main at 0c0a9b3](https://github.com/ricardosaracino/snap-copy-windows/tree/0c0a9b36579486958eb9e28d5839e31f86029e0c). These briefs describe proposed work.
+The original proposals were based on [main at 0c0a9b3](https://github.com/ricardosaracino/snap-copy-windows/tree/0c0a9b36579486958eb9e28d5839e31f86029e0c). These briefs describe proposed work.
 
-Windows 2.1 supports sending and receiving. For current behavior, see [Receive files](../README.md#receive-files) and [Reverse Copy requests](../README.md#reverse-copy-requests). The briefs below preserve the original proposals.
+Windows 2.1 supports sending and receiving. For current behavior, see [Receive files](../README.md#receive-files) and [Reverse Copy requests](../README.md#reverse-copy-requests). The file UUID handoff targets the current sender and receiver.
 
 | Handoff                                       | Outcome                                                                             | Test |
 | --------------------------------------------- | ----------------------------------------------------------------------------------- | ---- |
+| [File UUIDs](file-uuids.md)                   | Match uploads, listings and received files by UUID.                                 | DB   |
 | [Shared WebSockets](websockets.md)            | Keep one connection while a receive, pairing or receipt view is visible.            | WS   |
 | [Reverse Copy](reverse-copy.md)               | Receive phone files into a reviewed Windows folder.                                 | RC   |
 | [Live gallery](live-gallery.md)               | Display new incoming files without rebuilding the download queue.                   | LG   |

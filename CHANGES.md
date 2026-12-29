@@ -10,6 +10,7 @@
 
 ### Technical Changes
 
+- Document the [file UUID migration](handoffs/file-uuids.md) for uploads, Reverse Copy and Secure Copy.
 - Share file-list styles, transfer validation and Secure Copy stream setup across sending and receiving. Consolidate invitation refresh and closure handling and remove redundant state updates.
 - Separate package identity, dependencies, application registration and payload checks. Share Explorer activation setup and test both commands against the same metadata and selection requirements.
 - Cover overlapping downloads, sequential cancellation, invalid counts, malformed grants and final uploads that arrive as an invitation closes.

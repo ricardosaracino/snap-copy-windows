@@ -6,15 +6,15 @@ Display new incoming files without rebuilding the download queue.
 
 Requires versioned snapshots and transfer events.
 
-Related handoffs — [Shared WebSockets](websockets.md)
+Related handoffs — [File UUIDs](file-uuids.md) · [Shared WebSockets](websockets.md)
 
 ## Integration points
 
-Keep the existing receipt availability checks in `TransferApi.cs`. Introduce a typed incoming listing with revisions and integrate it into the receive view.
+Keep the existing receipt availability checks in `TransferApi.cs`. Update the current `ReceivedFile` and `ReceiveView` mapping to reconcile by file UUID.
 
 ## Implementation
 
-1. Coalesce updates on the UI thread. Merge selection, progress, preview and saved state by stable revision. Cancel obsolete preview work and ignore stale completion callbacks.
+1. Coalesce updates on the UI thread. Merge selection, progress, preview and saved state by file UUID within the transfer. Reuse state only for an unchanged revision. Cancel obsolete preview work and ignore stale completion callbacks.
 2. Preserve keyboard focus, ordering and scroll. Mark additions outside a running batch. Remove remote availability on expiry while keeping a completed local file intact.
 
 ## Acceptance

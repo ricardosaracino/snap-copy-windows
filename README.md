@@ -247,6 +247,8 @@ flowchart TD
 
 ### Requests and download links
 
+The [file UUID handoff](handoffs/file-uuids.md) describes the planned API migration. The following section covers the current v2 client.
+
 Production requests use `https://snapcopy.cc/api/v2`. The initial `GET /environment` loads public limits once per app session. The remaining paths are relative to that API base.
 
 | Operation                   | Standard Copy                  | Secure Copy                           |
