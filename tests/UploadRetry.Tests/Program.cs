@@ -135,13 +135,14 @@ Check(ReferenceEquals(error, finalError) && attempts == 2,
     "A permanent failure returns the final error after two attempts.");
 
 attempts = 0;
+int resetCount = 0;
 error = await UploadRetry.RunAsync(attempt =>
 {
     attempts++;
     throw new IOException("Cannot open file.");
-});
-Check(error is IOException && attempts == 2,
-    "Synchronous file-open failures also obey the retry limit.");
+}, onAttemptFailed: () => resetCount++);
+Check(error is IOException && attempts == 2 && resetCount == attempts,
+    "Synchronous file-open failures reset progress on both attempts.");
 
 int policyChecks = 0;
 int failedAttempts = 0;
@@ -203,12 +204,6 @@ error = await UploadRetry.RunAsync(async attempt =>
 Check(ReferenceEquals(error, finalError) && progressEvents.SequenceEqual(new[] { 50, 0, 50, 0 }),
     "Exhausting both attempts clears unconfirmed progress and returns the final error.");
 
-int resetCount = 0;
-error = await UploadRetry.RunAsync(attempt => throw new IOException("Cannot open file."),
-    onAttemptFailed: () => resetCount++);
-Check(error is IOException && resetCount == 2,
-    "File-open failures reset progress for each failed attempt.");
-
 // Exercise the same progress calculation used by the transfer view.
 progressEvents.Clear();
 var batch = new TransferProgress(2, 1000, progressEvents.Add);
@@ -257,8 +252,4 @@ batch.Confirm(100);
 Check(error == finalError && batch.Uploaded == 1 && progressEvents.SequenceEqual(new[] { 0, 75, 0, 75, 0, 25 }),
     "Exhausted retries do not count toward a later file's progress or success count.");
 
-static void Check(bool condition, string message)
-{
-    if (!condition) throw new Exception(message);
-    Console.WriteLine("PASS: " + message);
-}
+Summary("upload retry and selection");

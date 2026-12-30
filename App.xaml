@@ -11,10 +11,10 @@
         <SolidColorBrush x:Key="SnapCopyBorderBrush" Color="#3f3f46" />
         <Color x:Key="SnapCopyMutedColor">#A1A1AA</Color>
         <SolidColorBrush x:Key="SnapCopyMutedBrush" Color="{StaticResource SnapCopyMutedColor}" />
-        <SolidColorBrush x:Key="SnapCopyErrorBrush" Color="#fca5a5" />
+        <!-- Tailwind red-400, oklch(0.704 0.191 22.216) clipped to sRGB. -->
+        <SolidColorBrush x:Key="SnapCopyErrorBrush" Color="#FF6467" />
         <SolidColorBrush x:Key="DownloadPendingBrush" Color="#FF8904" />
         <SolidColorBrush x:Key="DownloadSavedBrush" Color="#05DF72" />
-        <SolidColorBrush x:Key="DownloadFailedBrush" Color="#FF6467" />
         <SolidColorBrush x:Key="SnapCopyBodyBrush" Color="#D4D4D8" />
         <Style x:Key="SemiBoldText" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource OpenSansSemiBold}" />
@@ -41,11 +41,21 @@
             <Setter Property="Foreground" Value="{StaticResource SnapCopyErrorBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
+        <Style x:Key="InputError" TargetType="TextBlock" BasedOn="{StaticResource ErrorText}">
+            <Setter Property="TextAlignment" Value="Left" />
+            <Setter Property="Margin" Value="0,12,0,0" />
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+        </Style>
         <x:Double x:Key="ScreenIconHeight">82</x:Double>
         <Thickness x:Key="ScreenIconMargin">0,18,0,0</Thickness>
-        <Thickness x:Key="ScreenHeadingMargin">0,24,0,30</Thickness>
+        <Thickness x:Key="ScreenHeadingMargin">0,24,0,0</Thickness>
+        <Thickness x:Key="ScreenSubtitleMargin">0,30,0,0</Thickness>
         <Thickness x:Key="ScreenActionMargin">0,24,0,0</Thickness>
+        <Thickness x:Key="ErrorActionMargin">0,16,0,0</Thickness>
         <Thickness x:Key="TransferSectionMargin">0,12,0,0</Thickness>
+        <Thickness x:Key="HeaderErrorMargin">0,0,0,12</Thickness>
+        <x:Double x:Key="FileErrorsMaxHeight">164</x:Double>
         <!-- Primary and hover colors from the web UI, clipped to sRGB. -->
         <Color x:Key="SnapCopyAccentColor">#ED6AFF</Color>
         <Color x:Key="SnapCopyHoverColor">#EF79FF</Color>

@@ -4,8 +4,6 @@ global using static PackagingTests;
 
 internal static class PackagingTests
 {
-    private static int checks;
-
     private static void Main(string[] args)
     {
         if (args.Length > 2)
@@ -25,22 +23,13 @@ internal static class PackagingTests
             if (args.Length > 0)
                 StoreTests.Archive(work.FullName, args[0], args.ElementAtOrDefault(1) ?? "Packaging/StoreConfig.json");
 
-            Console.WriteLine($"Passed {checks} packaging checks.");
+            Summary("packaging");
         }
         finally
         {
             if (work.Parent?.FullName == root.FullName && !work.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 work.Delete(recursive: true);
         }
-    }
-
-    public static void Check(bool condition, string description)
-    {
-        if (!condition)
-            throw new InvalidOperationException(description);
-
-        checks++;
-        Console.WriteLine($"PASS: {description}");
     }
 
     public static void Rejects(Action action, string reason)

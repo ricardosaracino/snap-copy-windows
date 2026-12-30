@@ -14,7 +14,7 @@ using Windows.Web.Http;
 using Windows.Web.Http.Filters;
 
 await CheckUploadQueueAsync();
-await ReceiveTests.RunAsync(Check);
+await ReceiveTests.RunAsync();
 
 int attempts = 0;
 try
@@ -151,26 +151,48 @@ try
         SecureUpload staged = null;
         if (encrypted)
         {
-            await AssertInvalid(() => api.UploadAsync(file, null, default, null), "Never fall back to plaintext for Secure Copy.");
+            await RejectsAsync<InvalidOperationException>(() => api.UploadAsync(file, null, default, null), "Never fall back to plaintext for Secure Copy.");
             staged = new SecureUpload();
             await staged.PrepareAsync(secure, file, filename, folder, default);
         }
-        var slug = encrypted ? filename : "cmVzdW1l";
+        var storedName = encrypted ? filename : file.Name;
+        var fileId = Guid.NewGuid();
         filter.Reply = (method, route, auth, body) =>
         {
             Check(method == "POST" && route == $"{prefix}/upload/{id:D}" && auth &&
                     body.Contains("file") && (!encrypted || (body.Contains(filename) && !body.Contains(file.Name) && !body.Contains("local fixture"))),
                 "Authenticate multipart uploads without disclosing secure names.");
-            return (200, JsonSerializer.Serialize(new { slug, filename = encrypted ? slug : file.Name }));
+            return (200, JsonSerializer.Serialize(new { uuid = fileId, filename = storedName }));
         };
         var receipt = await api.UploadAsync(file, staged, CancellationToken.None, new Progress<HttpProgress>());
-        Check(receipt == slug, "Read the file slug from the upload receipt.");
-        filter.Reply = (_, _, _, _) => (200, JsonSerializer.Serialize(new { filename = slug }));
-        await AssertInvalid(() => api.UploadAsync(file, staged, default, null), "Reject a receipt with no slug.");
+        Check(receipt == fileId && api.HasUploads, "Read the file UUID independently of the name and transfer UUID.");
+        await RejectsAsync<InvalidOperationException>(() => api.UploadAsync(file, staged, default, null), "Reject duplicate file UUIDs across receipts.");
+        filter.Reply = (_, _, _, _) => (200, JsonSerializer.Serialize(new { filename = storedName }));
+        await RejectsAsync<InvalidOperationException>(() => api.UploadAsync(file, staged, default, null), "Reject a receipt with no UUID.");
+        foreach (var uuid in TestFilter.InvalidIds)
+        {
+            filter.Reply = (_, _, _, _) => (200, JsonSerializer.Serialize(new { uuid, filename = storedName }));
+            await RejectsAsync<InvalidOperationException>(() => api.UploadAsync(file, staged, default, null), "Reject a noncanonical file UUID.");
+        }
+
+        var replacement = Guid.NewGuid();
+        var sent = await File.ReadAllBytesAsync((staged?.File ?? file).Path);
+        int posts = 0;
+        filter.Reply = (method, route, auth, body) =>
+        {
+            Check(method == "POST" && route == $"{prefix}/upload/{id:D}" && auth &&
+                filter.RequestBytes.AsSpan().IndexOf(sent) >= 0 && (!encrypted || body.Contains(filename)),
+                "Retry under the original multipart name with the exact prepared bytes.");
+            if (++posts == 1) return (504, "");
+            return (200, JsonSerializer.Serialize(new { uuid = replacement, filename = storedName }));
+        };
+        var retry = await UploadRetry.RunAsync(_ => api.UploadAsync(file, staged, default, null),
+            shouldRetry: UploadError.CanRetry);
+        Check(retry == null && posts == 2, "Retry once after a lost upload response.");
         if (encrypted)
         {
-            filter.Reply = (_, _, _, _) => (200, """{"slug":"other","filename":"other"}""");
-            await AssertInvalid(() => api.UploadAsync(file, staged, default, null), "Reject a mismatched encrypted receipt.");
+            filter.Reply = (_, _, _, _) => (200, JsonSerializer.Serialize(new { uuid = Guid.NewGuid(), filename = "other" }));
+            await RejectsAsync<InvalidOperationException>(() => api.UploadAsync(file, staged, default, null), "Reject a mismatched encrypted receipt.");
             await staged.ClearAsync();
             Check(Directory.GetFiles(root.FullName).Length == 1, "Remove staged ciphertext after upload.");
 
@@ -184,7 +206,7 @@ try
                 Check(method == "POST" && route == $"/secure/upload/{id:D}" && auth &&
                         body.Contains("thumbnail") && body.Contains(picture.Name) && !body.Contains(image.Name),
                     "Send the encrypted preview with its matching file.");
-                return (200, JsonSerializer.Serialize(new { slug = picture.Name, filename = picture.Name }));
+                return (200, JsonSerializer.Serialize(new { uuid = Guid.NewGuid(), filename = picture.Name }));
             };
             await api.UploadAsync(image, picture, default, null);
             await picture.ClearAsync();
@@ -193,27 +215,34 @@ try
         }
         api.FinishUploads();
         Check(api.Ready && !api.Authorized, "Release sender credentials before showing the download link.");
-        await AssertInvalid(() => api.UploadAsync(file, staged, default, null), "Block writes after finishing uploads.");
+        await RejectsAsync<InvalidOperationException>(() => api.UploadAsync(file, staged, default, null), "Block writes after finishing uploads.");
         filter.Reply = (method, route, auth, body) =>
         {
             Check(method == "GET" && route == $"{prefix}/download/{id:D}" && !auth, "List without sender authorization.");
-            var entry = new { slug, filename = encrypted ? slug : file.Name, size = 50, expiresAt = TestFilter.Deadline };
+            var entry = new { uuid = replacement, filename = storedName, size = 50, expiresAt = TestFilter.Deadline };
             return (200, JsonSerializer.Serialize(new { files = new[] { entry } }));
         };
         var files = await api.ListAsync(CancellationToken.None);
-        Check(files[receipt] > api.Now, "Match the listed file deadline to the upload receipt by slug.");
+        Check(files[replacement] > api.Now && !files.ContainsKey(receipt) && api.GetAvailability(files, api.Now).Count == 1,
+            "Only the current UUID counts after replacement under the same name.");
         var now = api.Deadline.AddMinutes(-10);
-        var receipts = new HashSet<string> { receipt, "earlier", "expired", "missing" };
-        files["earlier"] = now.AddMinutes(2);
-        files["expired"] = now;
-        files["unconfirmed"] = now.AddMinutes(1);
+        files[replacement] = now;
+        files[Guid.NewGuid()] = now.AddMinutes(1);
+        Check(api.GetAvailability(files, now).Count == 0, "An unrelated UUID cannot revive an expired upload.");
+        files[replacement] = now.AddMinutes(2);
         files[receipt] = api.Deadline.AddMinutes(1);
-        Check(api.GetAvailability(receipts, files, now) == (2, files["earlier"]),
+        Check(api.GetAvailability(files, now) == (2, files[replacement]),
             "Count only confirmed, unexpired files and ignore unrelated deadlines.");
-        Check(api.GetAvailability(receipts, files, files["earlier"]) == (1, api.Deadline),
+        Check(api.GetAvailability(files, files[replacement]) == (1, api.Deadline),
             "Drop files at their expiry and cap the next check at the transfer deadline.");
-        Check(api.GetAvailability(receipts, files, api.Deadline).Count == 0,
+        Check(api.GetAvailability(files, api.Deadline).Count == 0,
             "Hide even later-dated files when the transfer expires.");
+        if (encrypted)
+        {
+            var entry = new { uuid = replacement, filename = secure.EncryptName(file.Name), size = 50, expiresAt = TestFilter.Deadline };
+            filter.Reply = (_, _, _, _) => (200, JsonSerializer.Serialize(new { files = new[] { entry } }));
+            await RejectsAsync<InvalidOperationException>(() => api.ListAsync(default), "Reject a changed encrypted name for a confirmed file UUID.");
+        }
         filter.Reply = (method, route, auth, body) =>
         {
             Check(method == "HEAD" && route == $"{prefix}/transfer/{id:D}" && !auth, "Check transfer access without renewing it.");
@@ -221,9 +250,9 @@ try
         };
         await api.CheckAsync(CancellationToken.None);
         filter.DeadlineHeader = null;
-        await AssertInvalid(() => api.CheckAsync(default), "A HEAD response requires a transfer deadline.");
+        await RejectsAsync<InvalidOperationException>(() => api.CheckAsync(default), "A HEAD response requires a transfer deadline.");
         filter.DeadlineHeader = DateTimeOffset.UtcNow.AddMinutes(-1).ToString("O");
-        await AssertInvalid(() => api.CheckAsync(default), "Reject an expired transfer.");
+        await RejectsAsync<InvalidOperationException>(() => api.CheckAsync(default), "Reject an expired transfer.");
         filter.DeadlineHeader = TestFilter.Deadline;
         foreach (int status in new[] { 400, 401, 403, 404, 408, 409, 413, 415, 422, 429, 500, 502, 503, 504 })
         {
@@ -240,21 +269,23 @@ try
         }
         api.Forget();
         Check(!api.Authorized && !api.Ready && api.Deadline == default, "Closing a transfer clears the sender credentials, deadline and upload state.");
-        Check(api.GetAvailability(receipts, files, now).Count == 0, "A closed transfer cannot expose a cached link.");
-        await AssertInvalid(() => api.UploadAsync(file, null, default, null), "Reject uploads after closing a transfer.");
+        Check(!api.HasUploads && api.GetAvailability(files, now).Count == 0, "A closed transfer cannot expose a cached link.");
+        await RejectsAsync<InvalidOperationException>(() => api.UploadAsync(file, null, default, null), "Reject uploads after closing a transfer.");
         filter.Reply = (method, route, auth, _) =>
         {
             Check(method == "PUT" && route == $"{prefix}/transfer/{id:D}" && !auth,
                 "A new grant request never reuses the previous sender token.");
             return (201, JsonSerializer.Serialize(new { writeToken = "invalid", expiresAt = TestFilter.Deadline }));
         };
-        await AssertInvalid(() => api.InitializeAsync(encrypted ? secure : null, default), "Reject a malformed write token.");
+        await RejectsAsync<InvalidOperationException>(() => api.InitializeAsync(encrypted ? secure : null, default), "Reject a malformed write token.");
     }
 }
 finally
 {
     root.Delete(true);
 }
+
+Summary("transfer");
 
 static async Task CheckUploadQueueAsync()
 {
@@ -382,33 +413,17 @@ static async Task CheckUploadQueueAsync()
     }
 }
 
-static async Task AssertInvalid(Func<Task> run, string description)
-{
-    try
-    {
-        await run();
-    }
-    catch (InvalidOperationException)
-    {
-        Check(true, description);
-        return;
-    }
-    throw new Exception(description);
-}
-
-static void Check(bool condition, string description)
-{
-    if (!condition) throw new InvalidOperationException(description);
-    Console.WriteLine("PASS: " + description);
-}
-
 // Use the actual Windows HTTP objects but never forward requests to the network.
 sealed class TestFilter : IHttpFilter
 {
     public static readonly string Token = new('a', 43);
     public static readonly string Deadline = DateTimeOffset.UtcNow.AddMinutes(60).ToString("O");
+    public static readonly string[] InvalidIds = { "", "bad", Guid.Empty.ToString(), Guid.NewGuid().ToString("N"),
+        "5B1ACC83-EF69-42F0-A82B-E297D053184D", Guid.NewGuid() + " ", "../" + Guid.NewGuid() };
     public string DeadlineHeader { get; set; } = Deadline;
-    public Func<string, string, bool, string, (int, string)> Reply { get; set; }
+    public DateTimeOffset? ServerDate { get; set; }
+    public byte[] RequestBytes { get; private set; }
+    public Func<string, string, bool, string, (int, object)> Reply { get; set; }
 
     public IAsyncOperationWithProgress<HttpResponseMessage, HttpProgress> SendRequestAsync(HttpRequestMessage request)
     {
@@ -416,16 +431,18 @@ sealed class TestFilter : IHttpFilter
         {
             var url = request.RequestUri.AbsoluteUri;
             const string api = "https://snapcopy.cc/api/v2";
-            if (!url.StartsWith(api + "/")) throw new InvalidOperationException("Wrong API URL.");
-            var body = request.Content == null ? "" : Encoding.UTF8.GetString((await request.Content.ReadAsBufferAsync()).ToArray());
+            if (!url.StartsWith(api + "/")) throw new Exception("Wrong API URL.");
+            RequestBytes = request.Content == null ? [] : (await request.Content.ReadAsBufferAsync()).ToArray();
             var auth = request.Headers.Authorization;
-            if (auth != null && auth.ToString() != "Bearer " + Token) throw new InvalidOperationException("Wrong credentials.");
-            var (status, text) = Reply(request.Method.Method, url[api.Length..], auth != null, body);
+            if (auth != null && auth.ToString() != "Bearer " + Token) throw new Exception("Wrong credentials.");
+            var (status, data) = Reply(request.Method.Method, url[api.Length..], auth != null, Encoding.UTF8.GetString(RequestBytes));
+            var bytes = data as byte[] ?? Encoding.UTF8.GetBytes((string)data);
             var response = new HttpResponseMessage((HttpStatusCode)status)
             {
-                Content = new HttpStringContent(text)
+                Content = new HttpBufferContent(bytes.AsBuffer())
             };
-            response.Content.Headers.ContentLength = (ulong)Encoding.UTF8.GetByteCount(text);
+            response.Content.Headers.ContentLength = (ulong)bytes.Length;
+            if (ServerDate.HasValue) response.Headers.Date = ServerDate.Value;
             if (DeadlineHeader != null) response.Headers.Append("Transfer-Expires-At", DeadlineHeader);
             return response;
         });

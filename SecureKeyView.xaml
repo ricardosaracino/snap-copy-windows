@@ -13,6 +13,7 @@
                 HorizontalContentAlignment="Stretch" IsTabStop="False">
                 <StackPanel MaxWidth="{StaticResource TransferControlsMaxWidth}">
                     <local:TransferHeader x:Name="Header" />
+                    <local:ErrorSection x:Name="PageError" Margin="{StaticResource HeaderErrorMargin}" />
                     <TextBlock
                         Text="Your key encrypts your files before upload. Your key stays on this device."
                         Style="{StaticResource KeyDescription}" />
@@ -36,6 +37,7 @@
                             <FontIcon Glyph="&#xE7B3;" FontSize="16" />
                         </ToggleButton>
                     </Grid>
+                    <TextBlock x:Name="KeyError" Style="{StaticResource InputError}" />
                     <TextBlock Text="Confirm key" FontSize="16" Style="{StaticResource SemiBoldText}" Margin="0,16,0,8" />
                     <Grid>
                         <PasswordBox x:Name="Confirmation" Style="{StaticResource KeyField}" AutomationProperties.Name="Confirm key"
@@ -45,9 +47,8 @@
                             <FontIcon Glyph="&#xE7B3;" FontSize="16" />
                         </ToggleButton>
                     </Grid>
-                    <TextBlock x:Name="Error" Visibility="Collapsed" Style="{StaticResource ErrorText}"
-                        Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite" />
-                    <Grid Margin="0,16,0,0" ColumnSpacing="12">
+                    <TextBlock x:Name="ConfirmationError" Style="{StaticResource InputError}" />
+                    <Grid Margin="{StaticResource ErrorActionMargin}" ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />

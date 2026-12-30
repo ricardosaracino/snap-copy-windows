@@ -11,6 +11,7 @@ The app and Windows icons use Tailwind v4 fuchsia `#ED6AFF`. The [Windows icon g
 | Secure Copy           | [Set the key](secure-key.png), [upload progress](secure-upload.png) and [share the link](secure-ready.png)                           | 550 × 761      |
 | Reverse Copy          | [Private invitation](receive.png), [unlock](receive-unlock.png) and [review](received-files.png)                                     | 550 × 761      |
 | Download controls     | [Save one file](download-active.png) and [save sequentially](sequential-active.png)                                                  | 550 × 761      |
+| Error examples        | [Upload](upload-error.png), [key entry](receive-key-error.png) and [downloads](download-errors.png)                                  | 550 × 728      |
 | Windows privacy guide | [Private by Design](privacy-start.png) and [Privacy & sharing](privacy-and-sharing.png)                                              | 550 × 761      |
 | Microsoft Store       | [Five screenshots in listing order](store/LISTING.md#listing-assets)                                                                 | 1920 × 1080    |
 | Microsoft Store       | [Hero](store/snap-copy-super-hero-3840x2160.png)                                                                                     | 3840 × 2160    |
@@ -20,7 +21,9 @@ The app and Windows icons use Tailwind v4 fuchsia `#ED6AFF`. The [Windows icon g
 
 The [README](../README.md) displays all five Store screenshots in listing order. The Store example sends [14 sample photos](../tests/fixtures/photos/README.md). The separate [overview](snap-copy-windows.png) shows a Secure Copy invitation and three of those photos arriving on Windows. Use inactive `snapcopy.example` addresses for all screenshots and a dummy upload token for receive codes. Follow the [artwork and privacy review](store/SUBMISSION.md#artwork-and-privacy-review) when refreshing the screenshots.
 
-The [transfer menu](transfer-menu.png) shows all four modes before files are selected. The [switch confirmation](switch-mode.png) shows the warning before clearing a selection. Keep both outside the Store listing.
+The [troubleshooting examples](../README.md#troubleshooting-a-transfer) show the window content without the system title bar. Capture all three at the same size using simulated failures. In the download example, use the first four sample photos in order and show two failed rows, one saved photo and one pending photo. Use a dummy key for the unlock example.
+
+The [transfer menu](transfer-menu.png) shows all four modes before files are selected. The [switch confirmation](switch-mode.png) shows the warning before clearing a selection. Keep these and the error examples outside the Store listing.
 
 Show the gray hover circle around **×** in the Store review screenshot and the fuchsia tint behind a download arrow in the receive walkthrough. Use sample progress for the download examples. Show the remaining rows available during a single save and the list disabled during **Sequential**. Keep **Cancel** visible in both examples.
 

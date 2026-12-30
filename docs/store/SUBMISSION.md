@@ -1,6 +1,6 @@
 # Microsoft Store release
 
-Use the existing [Snap Copy product](https://apps.microsoft.com/detail/9N5R51NHG5RN) in [Partner Center](https://partner.microsoft.com/dashboard). Snap Copy is a UWP app for Windows 10 build 17763 or later and Windows 11 on x64. The current source version is `2.1.0.0`.
+Use the existing [Snap Copy product](https://apps.microsoft.com/detail/9N5R51NHG5RN) in [Partner Center](https://partner.microsoft.com/dashboard). Snap Copy is a UWP app for Windows 10 build 17763 or later and Windows 11 on x64. The current source version is `2.1.1.0`.
 
 | Identity                | Purpose                                                                   |
 | ----------------------- | ------------------------------------------------------------------------- |
@@ -11,6 +11,8 @@ Use the existing [Snap Copy product](https://apps.microsoft.com/detail/9N5R51NHG
 Snap Copy opens from Start and accepts files from Explorer and Windows Share. The [packaging tool](../../Packaging/Tool/Program.cs) sets [`AppListEntry="default"`](https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/uapmanifestschema/element-uap-visualelements) for preview and submission builds. It generates the app and packaging manifests and settings under `obj\Store`. Both native Explorer commands use the same identity and version as the app. Building leaves the source manifests and local registration unchanged.
 
 ## Build
+
+Before distribution, verify the [file UUID contract](../../handoffs/file-uuids.md) on `/api/v2` for both Standard and Secure Copy. Test upload receipts, listings, previews and downloads, including replacement of a file with the same name.
 
 Use Windows PowerShell from the repository root with the .NET 9 SDK, Visual Studio 2022 UWP and Windows Application Packaging Project tools, MSVC v143 and Windows SDK 10.0.19041.0. See [local setup](../../README.md#install-from-source).
 
@@ -59,9 +61,9 @@ Find the submission in `bin\Store\Submission`. Preview builds produce the same l
 
 | File                                          | Purpose                                                                |
 | --------------------------------------------- | ---------------------------------------------------------------------- |
-| `SnapCopy.Package_2.1.0.0_x64.msixupload`     | Partner Center **Packages** archive with the MSIX and matching symbols |
+| `SnapCopy.Package_2.1.1.0_x64.msixupload`     | Partner Center **Packages** archive with the MSIX and matching symbols |
 | `*.msixupload.sha256`                         | Local archive integrity check                                          |
-| `SnapCopy.Package_2.1.0.0_x64_Test\`          | Local certification MSIX, dependencies and deployment tools            |
+| `SnapCopy.Package_2.1.1.0_x64_Test\`          | Local certification MSIX, dependencies and deployment tools            |
 | `Listing\01-*.png` through `Listing\05-*.png` | Five 1920 × 1080 desktop screenshots                                   |
 | `Listing\AppTile.png`                         | Transparent 300 × 300 tile                                             |
 | `Listing\snap-copy-super-hero-3840x2160.png`  | 3840 × 2160 hero image                                                 |

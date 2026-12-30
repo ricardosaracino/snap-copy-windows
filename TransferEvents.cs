@@ -153,22 +153,21 @@ namespace SnapCopy {
                         using (var reader = args.GetDataReader()) {
                             var change = subscription.Read(reader.ReadString(reader.UnconsumedBufferLength));
 
-                            switch (change) {
-                                case null:
-                                    return;
-                                case ReceiveEvent.Ended:
-                                case ReceiveEvent.Offline:
-                                    completion.TrySetResult(change == ReceiveEvent.Ended);
-
-                                    return;
-                                default:
-                                    if (change == ReceiveEvent.Snapshot) {
-                                        subscribed.TrySetResult(true);
-                                    }
-
-                                    events.Report(change.Value);
-                                    break;
+                            if (change == null) {
+                                return;
                             }
+
+                            if (change == ReceiveEvent.Ended || change == ReceiveEvent.Offline) {
+                                completion.TrySetResult(change == ReceiveEvent.Ended);
+
+                                return;
+                            }
+
+                            if (change == ReceiveEvent.Snapshot) {
+                                subscribed.TrySetResult(true);
+                            }
+
+                            events.Report(change.Value);
                         }
 
                     } catch (Exception) {

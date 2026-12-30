@@ -32,8 +32,4 @@ ActivationError.Report(original, null, _ =>
 });
 Check(fallbackCalls == 1, "Closing a directly activated window cannot cause a reporting exception.");
 
-static void Check(bool condition, string message)
-{
-    if (!condition) throw new Exception(message);
-    Console.WriteLine("PASS: " + message);
-}
+Summary("activation");

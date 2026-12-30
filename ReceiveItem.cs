@@ -20,6 +20,7 @@ namespace SnapCopy {
 
         private bool _selected;
         private bool _downloading;
+        private CancellationTokenSource _preview;
         private DownloadStatus _status;
         private readonly string _problem;
         private readonly Action _selectionChanged;
@@ -58,10 +59,12 @@ namespace SnapCopy {
         }
 
         public string StatusText => _problem ?? Status.ToString();
+        public string StatusHint => Status == DownloadStatus.Failed
+            ? "Check the folder, free space and connection, then try again." : null;
 
         public Brush StatusBrush {
             get {
-                var resource = !Allowed || Status == DownloadStatus.Failed ? "DownloadFailedBrush"
+                var resource = !Allowed || Status == DownloadStatus.Failed ? "SnapCopyErrorBrush"
                     : Saved ? "DownloadSavedBrush" : "DownloadPendingBrush";
 
                 return (Brush)Application.Current.Resources[resource];
@@ -77,6 +80,7 @@ namespace SnapCopy {
 
                 _status = value;
                 Changed(nameof(StatusText));
+                Changed(nameof(StatusHint));
                 Changed(nameof(StatusBrush));
             }
         }
@@ -88,7 +92,7 @@ namespace SnapCopy {
 
             try {
 
-                var name = key == null ? file.Name : key.DecryptName(file.Slug);
+                var name = file.DisplayName(key);
                 Size = key == null ? file.Size : SecureTransfer.OriginalSize(file.Size);
                 Allowed = ReceivedFile.SafeName(name);
                 Name = Allowed ? name : "Unsupported filename";
@@ -104,26 +108,42 @@ namespace SnapCopy {
             }
         }
 
-        internal async Task LoadPreviewAsync(TransferApi api, SecureTransfer key, CancellationToken cancellation) {
+        internal void CancelPreview() => _preview?.Cancel();
 
-            if (!Allowed || !File.HasPreview) {
+        internal async Task LoadPreviewAsync(TransferApi api, SecureTransfer key, SemaphoreSlim slots) {
+
+            if (!Allowed || !File.HasPreview || _preview != null) {
                 return;
             }
 
+            _preview = new CancellationTokenSource();
+            var token = _preview.Token;
+            var acquired = false;
+
             try {
 
+                await slots.WaitAsync(token);
+                acquired = true;
                 using (var stream = new MemoryStream()) {
-                    await api.DownloadAsync(File, key, stream, true, cancellation);
+                    await api.DownloadAsync(File, key, stream, true, token);
                     stream.Position = 0;
                     var bitmap = new BitmapImage { DecodePixelWidth = 104 };
-                    await bitmap.SetSourceAsync(stream.AsRandomAccessStream()).AsTask(cancellation);
-                    cancellation.ThrowIfCancellationRequested();
+                    await bitmap.SetSourceAsync(stream.AsRandomAccessStream()).AsTask(token);
+                    token.ThrowIfCancellationRequested();
                     Preview = bitmap;
                     Changed(nameof(Preview));
                 }
 
             } catch (Exception) {
-                // A missing or unsupported preview must not prevent downloading the original.
+                // A canceled, missing or unsupported preview must not block the original.
+            } finally {
+
+                if (acquired) {
+                    slots.Release();
+                }
+
+                _preview.Dispose();
+                _preview = null;
             }
         }
 

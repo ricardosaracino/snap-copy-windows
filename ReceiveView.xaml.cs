@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -31,11 +32,13 @@ namespace SnapCopy {
             new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         private SecureTransfer _key;
         private IReadOnlyList<ReceivedFile> _displayed;
-        private CancellationTokenSource _previews = new CancellationTokenSource();
         private DownloadQueue<ReceiveItem> _batch;
         private Task<StorageFolder> _batchFolder;
         private Task<bool> _confirmation;
-        private string _message;
+        private string _pageError;
+        private int _failedDownloads;
+        private double _totalBytes;
+        private double _completedBytes;
         private bool _unlocking;
         private bool _leaving;
         private bool _closed;
@@ -146,7 +149,8 @@ namespace SnapCopy {
             // Keep the normal action gap until it would make the code too small to scan.
             const double minCode = 220;
             var available = Math.Floor(Page.ActualHeight - Layout.ActualHeight + QrSection.ActualHeight + Actions.Margin.Top);
-            var gap = Math.Max(_compactMargin.Top, Math.Min(_actionMargin.Top, available - minCode));
+            var gap = Feedback.Visibility == Visibility.Visible ? ErrorSection.ActionMargin.Top
+                : Math.Max(_compactMargin.Top, Math.Min(_actionMargin.Top, available - minCode));
             Actions.Margin = new Thickness(0, gap, 0, 0);
             QrSection.MaxHeight = Math.Max(minCode, available - gap);
         }
@@ -171,6 +175,11 @@ namespace SnapCopy {
             if (_view.IsScreenCaptureEnabled != capture) {
                 _view.IsScreenCaptureEnabled = capture;
             }
+            if (Invitation.Visibility != Show(!HasFiles) || KeyPanel.Visibility != Show(Locked)) {
+                _pageError = null;
+                ErrorSection.SetInputError(KeyError, null);
+            }
+
             Invitation.Visibility = Show(!HasFiles);
             KeyPanel.Visibility = Show(Locked);
             ProgressRow.Visibility = Review.Visibility = Show(Reviewing);
@@ -221,12 +230,35 @@ namespace SnapCopy {
                     : _receive.Checking ? "Checking for files…" : "No files received.";
             }
 
-            var message = _message ?? _receive.Error;
-            Feedback.Visibility = Show(!string.IsNullOrEmpty(message));
-            Feedback.Text = message ?? "";
+            UpdateFeedback();
 
             if (focusKey) {
                 Key.Focus(FocusState.Programmatic);
+            }
+        }
+
+        internal void ShowPageError(string message) {
+
+            _pageError = message;
+            UpdateFeedback();
+        }
+
+        private void UpdateFeedback() {
+
+            var message = _pageError ?? _receive.Error;
+            var failed = Reviewing ? _failedDownloads : 0;
+            if (message == null && !Busy && failed > 1) {
+                message = "Some files could not be downloaded. Use the download arrow beside each failed file to try again.";
+            }
+
+            Feedback.Margin = (Thickness)Application.Current.Resources[HasFiles ? "HeaderErrorMargin" : "TransferSectionMargin"];
+            Feedback.Show(message);
+            var error = Feedback.Visibility == Visibility.Visible;
+            Instructions.Visibility = Show(!HasFiles && (!error || _receive.Active));
+            if (error || failed > 0 || KeyError.Visibility == Visibility.Visible) {
+                Actions.Margin = ErrorSection.ActionMargin;
+            } else if (QrHost.Child == null) {
+                Actions.Margin = HasFiles ? _compactMargin : _actionMargin;
             }
         }
 
@@ -242,20 +274,18 @@ namespace SnapCopy {
 
                 } catch (Exception) {
 
-                    _message = "Couldn’t display the QR code. Copy the private link instead.";
+                    _pageError = "Couldn’t display the QR code. Copy the private link instead.";
                 }
             }
 
             QrSection.Visibility = Show(QrHost.Child != null);
-            if (QrHost.Child == null) {
-                Actions.Margin = HasFiles ? _compactMargin : _actionMargin;
-            }
         }
 
         private void Reconcile() {
 
             if (!Reviewing) {
                 _displayed = null;
+                CancelPreviews();
                 _rows.Clear();
 
                 return;
@@ -263,74 +293,72 @@ namespace SnapCopy {
 
             // Keep selections, previews and completed downloads for unchanged versions only.
             _displayed = _receive.Files;
-            var previous = _rows.ToDictionary(item => item.File.Slug);
-            var i = 0;
+            for (var index = _rows.Count - 1; index >= 0; index--) {
+                var item = _rows[index];
+                if (_receive.IsCurrent(item.File)) {
+                    continue;
+                }
 
-            foreach (var file in _receive.Files) {
-                if (previous.TryGetValue(file.Slug, out var row) && row.File.Matches(file)) {
-                    if (_rows[i] != row) {
-                        _rows.Move(_rows.IndexOf(row), i);
-                    }
+                item.CancelPreview();
+                _rows.RemoveAt(index);
+            }
+
+            Dictionary<Guid, ReceiveItem> previous = null;
+            for (var i = 0; i < _displayed.Count; i++) {
+                var file = _displayed[i];
+                if (i < _rows.Count && _rows[i].File.FileId == file.FileId) {
+                    continue;
+                }
+
+                // Appending or removing files leaves the other rows in order.
+                if (i < _rows.Count && previous == null) {
+                    previous = _rows.ToDictionary(item => item.File.FileId);
+                }
+
+                if (previous != null && previous.TryGetValue(file.FileId, out var row)) {
+                    _rows.Move(_rows.IndexOf(row), i);
                 } else {
                     row = new ReceiveItem(file, _key, _receive.Downloads.Now, UpdateSummary);
                     _rows.Insert(i, row);
 
-                    if (file.HasPreview) {
-                        _ = LoadPreviewAsync(row, _previews.Token);
-                    }
+                    _ = row.LoadPreviewAsync(_receive.Downloads, _key, _previewSlots);
                 }
-
-                i++;
-            }
-
-            while (_rows.Count > i) {
-                _rows.RemoveAt(_rows.Count - 1);
             }
         }
 
-        private async Task LoadPreviewAsync(ReceiveItem item, CancellationToken token) {
+        private void CancelPreviews() {
 
-            try {
-
-                await _previewSlots.WaitAsync(token);
-
-            } catch (OperationCanceledException) {
-
-                return;
-            }
-
-            try {
-
-                if (!token.IsCancellationRequested && _rows.Contains(item)) {
-                    await item.LoadPreviewAsync(_receive.Downloads, _key, token);
-                }
-
-            } finally {
-
-                _previewSlots.Release();
+            foreach (var row in _rows) {
+                row.CancelPreview();
             }
         }
 
         private void UpdateSummary() {
 
             var saved = 0;
-            var failed = 0;
             var selected = false;
-            double total = 0, done = 0;
+            _failedDownloads = 0;
+            _totalBytes = _completedBytes = 0;
 
             foreach (var item in _rows) {
-                selected |= item.Selected && _batch?.Contains(item) != true;
+                selected = selected || item.Selected && _batch?.Contains(item) != true;
                 saved += item.Saved ? 1 : 0;
-                failed += item.Status == DownloadStatus.Failed ? 1 : 0;
+                _failedDownloads += item.Status == DownloadStatus.Failed ? 1 : 0;
                 var size = Math.Max(1, item.Size);
-                total += size;
-                done += item.Saved ? size : item.Bytes;
+                _totalBytes += size;
+                _completedBytes += item.Saved ? size : item.Bytes;
             }
 
-            Progress.Value = total == 0 ? 0 : 100 * done / total;
-            Summary.Text = $"{saved} of {_rows.Count} saved" + (failed > 0 ? $" · {failed} failed" : "");
+            UpdateProgress();
+            SavedSummary.Text = $"{saved} of {_rows.Count} saved";
+            FailedSummary.Text = _failedDownloads > 0 ? $" · {_failedDownloads} failed" : "";
             Primary.IsEnabled = Available && selected;
             Secondary.IsEnabled = Primary.IsEnabled || _batch != null;
+        }
+
+        private void UpdateProgress() {
+
+            Progress.Value = _totalBytes == 0 ? 0 : 100 * _completedBytes / _totalBytes;
         }
 
         private void OnReveal(object sender, RoutedEventArgs args) {
@@ -354,6 +382,11 @@ namespace SnapCopy {
                 return;
             }
 
+            if (KeyError.Visibility == Visibility.Visible) {
+                ErrorSection.SetInputError(KeyError, null);
+                UpdateFeedback();
+            }
+
             Primary.IsEnabled = Available && SecureTransfer.NormalizeKey(Key.Password) != null;
         }
 
@@ -370,7 +403,7 @@ namespace SnapCopy {
         private async Task UnlockAsync() {
 
             _unlocking = true;
-            _message = null;
+            ErrorSection.SetInputError(KeyError, null);
             Render();
 
             try {
@@ -385,9 +418,13 @@ namespace SnapCopy {
 
                 _key = key;
 
+            } catch (InvalidDataException) {
+
+                ErrorSection.SetInputError(KeyError, "Couldn’t unlock these files. Check the key and try again.");
+
             } catch (Exception) {
 
-                _message = "Couldn’t unlock these files. Check the key and try again.";
+                _pageError = "Couldn’t open Secure Copy. Check your connection and try again.";
 
             } finally {
 
@@ -398,8 +435,7 @@ namespace SnapCopy {
 
         private void ReleasePreviewsAndKey() {
 
-            _previews.Cancel();
-            _previews.Dispose();
+            CancelPreviews();
             _key?.Dispose();
             _key = null;
         }
@@ -443,21 +479,19 @@ namespace SnapCopy {
 
         private async Task ContinueAsync() {
 
-            _message = null;
+            _pageError = null;
             if (Locked) {
                 await UnlockAsync();
             } else if (_receive.Link is string link) {
                 if (UploadPrivacy.TryCopyPrivateText(link)) {
-                    Feedback.Visibility = Visibility.Collapsed;
+                    UpdateFeedback();
                     _copyLink.Show();
                 } else {
                     _copyLink.Stop();
-                    _message = "Couldn’t copy the upload link. Try again.";
-                    Render();
+                    ShowPageError("Couldn’t copy the upload link. Try again.");
                 }
             } else if (!_receive.Active) {
                 ReleasePreviewsAndKey();
-                _previews = new CancellationTokenSource();
                 await _receive.StartAsync();
             }
         }
@@ -469,8 +503,7 @@ namespace SnapCopy {
             }
 
             _leaving = false;
-            Feedback.Text = "Couldn’t finish that action. Please try again.";
-            Feedback.Visibility = Visibility.Visible;
+            ShowPageError("Couldn’t finish that action. Please try again.");
         }
 
         private async Task DownloadAsync(ReceiveItem single, bool sequential) {
@@ -486,7 +519,7 @@ namespace SnapCopy {
             if (_batch == null) {
                 // Freeze incoming changes until the last overlapping request finishes.
                 _receive.BeginBatch();
-                _message = null;
+                _pageError = null;
                 _batch = new DownloadQueue<ReceiveItem>(sequential);
                 _batchFolder = GetBatchFolderAsync(_batch.Token);
                 Render();
@@ -496,9 +529,10 @@ namespace SnapCopy {
 
             try {
 
-                var requests = new List<Task>(selected.Length);
-                foreach (var item in selected) {
-                    requests.Add(batch.SaveAsync(item, single != null, row => row.Selected, SaveFileAsync));
+                var requests = new Task[selected.Length];
+                Func<ReceiveItem, Task> save = SaveFileAsync;
+                for (var i = 0; i < selected.Length; i++) {
+                    requests[i] = batch.SaveAsync(selected[i], single != null, row => row.Selected, save);
                 }
 
                 await Task.WhenAll(requests);
@@ -524,7 +558,7 @@ namespace SnapCopy {
             } catch (Exception) {
 
                 if (!token.IsCancellationRequested) {
-                    _message = "Select your Windows Downloads folder and choose Use Downloads.";
+                    _pageError = "Select your Windows Downloads folder and choose Use Downloads.";
                 }
 
                 return null;
@@ -535,7 +569,7 @@ namespace SnapCopy {
 
             var token = _batch.Token;
             var folder = await _batchFolder;
-            if (folder == null || token.IsCancellationRequested) {
+            if (folder == null || !Current()) {
                 return;
             }
 
@@ -543,32 +577,45 @@ namespace SnapCopy {
             item.Status = DownloadStatus.Pending;
             UpdateSummary();
 
-            var progress = new Progress<long>(bytes => {
-                if (_batch?.Token != token || token.IsCancellationRequested || !item.Downloading) {
-                    return;
-                }
-
-                item.Bytes = bytes;
-                UpdateSummary();
-            });
+            var progress = new Progress<long>();
+            progress.ProgressChanged += OnProgress;
 
             try {
 
                 await _receive.Downloads.SaveAsync(item.File, _key, folder, token, progress);
-                item.Status = DownloadStatus.Saved;
-                item.Selected = false;
+                if (Current()) {
+                    item.Status = DownloadStatus.Saved;
+                    item.Selected = false;
+                }
 
             } catch (Exception) {
 
-                if (!token.IsCancellationRequested) {
+                if (Current()) {
                     item.Status = DownloadStatus.Failed;
-                    _message = "Check the folder, free space and connection, then try again.";
                 }
             } finally {
 
+                progress.ProgressChanged -= OnProgress;
                 item.Bytes = 0;
                 item.Downloading = false;
-                UpdateSummary();
+                if (!_closed) {
+                    UpdateSummary();
+                }
+            }
+
+            return;
+
+            bool Current() => !token.IsCancellationRequested && _batch?.Token == token && _receive.IsCurrent(item.File);
+
+            void OnProgress(object sender, long bytes) {
+
+                if (!Current() || bytes <= item.Bytes) {
+                    return;
+                }
+
+                _completedBytes += bytes - item.Bytes;
+                item.Bytes = bytes;
+                UpdateProgress();
             }
         }
 
@@ -579,7 +626,7 @@ namespace SnapCopy {
             }
 
             _leaving = true;
-            _message = null;
+            _pageError = null;
             if ((Locked || _rows.Any(row => !row.Saved)) && !await UploadPrivacy.AskToLeaveReceiveAsync(true)) {
                 _leaving = false;
                 Render();
@@ -587,10 +634,10 @@ namespace SnapCopy {
                 return;
             }
 
-            var before = _receive.Files.ToDictionary(file => file.Slug);
+            var before = _receive.Files.ToDictionary(file => file.FileId);
 
             if (!await _receive.StopAsync() ||
-                _receive.Files.Any(file => !before.TryGetValue(file.Slug, out var prior) || !file.Matches(prior))) {
+                _receive.Files.Any(file => !before.TryGetValue(file.FileId, out var prior) || !file.Matches(prior))) {
                 _leaving = false;
                 Render();
 

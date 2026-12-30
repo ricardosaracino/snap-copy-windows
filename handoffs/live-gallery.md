@@ -2,20 +2,15 @@
 
 [Project handoffs](README.md) · [Shared feature brief](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/handoffs/live-gallery.md) · [Event protocol](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/WEBSOCKETS.md)
 
-Display new incoming files without rebuilding the download queue.
+## Current behavior
 
-Requires versioned snapshots and transfer events.
+[ReceiveController](../ReceiveController.cs) coalesces [change notifications](websockets.md) and checks the latest HTTP listing. It tracks the next expiry and indexes current files by [UUID](file-uuids.md). [ReceiveView](../ReceiveView.xaml.cs) keeps the selection, progress and preview for unchanged rows. It cancels obsolete previews and ignores late updates for a replaced file.
 
-Related handoffs — [File UUIDs](file-uuids.md) · [Shared WebSockets](websockets.md)
+The [download queue](../DownloadQueue.cs) holds the reviewed list steady until the last overlapping request finishes. Each save rechecks the file before renaming the temporary copy. Windows then refreshes the list, including arrivals during the batch. Removing a row leaves any saved copy on disk.
 
-## Integration points
+## Proposed extension
 
-Keep the existing receipt availability checks in `TransferApi.cs`. Update the current `ReceivedFile` and `ReceiveView` mapping to reconcile by file UUID.
-
-## Implementation
-
-1. Coalesce updates on the UI thread. Merge selection, progress, preview and saved state by file UUID within the transfer. Reuse state only for an unchanged revision. Cancel obsolete preview work and ignore stale completion callbacks.
-2. Preserve keyboard focus, ordering and scroll. Mark additions outside a running batch. Remove remote availability on expiry while keeping a completed local file intact.
+Show new arrivals separately while the current batch runs. Keep keyboard focus and scroll position stable when rows change order.
 
 ## Acceptance
 

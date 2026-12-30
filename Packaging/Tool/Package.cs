@@ -7,7 +7,7 @@ using System.Xml.Linq;
 internal static class Package {
 
     internal static readonly XNamespace Foundation = "http://schemas.microsoft.com/appx/manifest/foundation/windows10";
-    private static readonly XNamespace Uap = "http://schemas.microsoft.com/appx/manifest/uap/windows10";
+    internal static readonly XNamespace Uap = "http://schemas.microsoft.com/appx/manifest/uap/windows10";
     private static readonly XNamespace Com = "http://schemas.microsoft.com/appx/manifest/com/windows10";
     private static readonly XNamespace Desktop = "http://schemas.microsoft.com/appx/manifest/desktop/windows10/5";
     private static readonly XNamespace Restricted = "http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities";
@@ -20,6 +20,25 @@ internal static class Package {
             throw new InvalidDataException(message);
         }
     }
+
+    internal static XElement RequiredElement(XElement parent, XName name) {
+
+        var matches = parent.Elements(name).Take(2).ToArray();
+
+        return matches.Length == 1 ? matches[0]
+            : throw new InvalidDataException($"Expected one {name.LocalName} in {parent.Name.LocalName}.");
+    }
+
+    internal static string RequiredAttribute(XElement element, string name) {
+
+        var value = (string?)element.Attribute(name);
+
+        return !string.IsNullOrWhiteSpace(value) ? value
+            : throw new InvalidDataException($"Missing {name} on {element.Name.LocalName}.");
+    }
+
+    internal static XElement Application(XElement manifest) =>
+        RequiredElement(RequiredElement(manifest, Foundation + "Applications"), Foundation + "Application");
 
     private static ZipArchiveEntry Entry(ZipArchive zip, string path) {
 
@@ -77,8 +96,7 @@ internal static class Package {
 
     private static void VerifyIdentity(XElement manifest, PackageConfig expected) {
 
-        var id = manifest.Element(Foundation + "Identity")
-            ?? throw new InvalidDataException("Missing package identity.");
+        var id = RequiredElement(manifest, Foundation + "Identity");
 
         Require((string?)id.Attribute("Name") == expected.PackageName &&
             (string?)id.Attribute("Publisher") == expected.Publisher,
@@ -92,16 +110,15 @@ internal static class Package {
 
     private static void VerifyDependencies(XElement manifest, string? dependencies) {
 
-        var requirements = manifest.Element(Foundation + "Dependencies")
-            ?? throw new InvalidDataException("Missing package dependencies.");
-        var family = requirements.Element(Foundation + "TargetDeviceFamily")!;
+        var requirements = RequiredElement(manifest, Foundation + "Dependencies");
+        var family = RequiredElement(requirements, Foundation + "TargetDeviceFamily");
 
         Require((string?)family.Attribute("Name") == "Windows.Desktop" &&
             (string?)family.Attribute("MinVersion") == "10.0.17763.0",
             "Unexpected Windows target.");
 
         var names = requirements.Elements(Foundation + "PackageDependency")
-            .Select(e => (string)e.Attribute("Name")!)
+            .Select(e => RequiredAttribute(e, "Name"))
             .ToArray();
 
         Require(!names.Any(n => n.Contains(".Debug") ||
@@ -112,19 +129,17 @@ internal static class Package {
             names.Contains("Microsoft.VCLibs.140.00") && names.Contains("Microsoft.VCLibs.140.00.UWPDesktop"),
             "Expected Release .NET Native and Visual C++ dependencies.");
 
-        if (dependencies != null) {
-            Runtimes.Verify(requirements, dependencies);
-        }
+        Runtimes.Verify(requirements, dependencies);
     }
 
     private static void VerifyApplication(ZipArchive zip, XElement manifest) {
 
-        var app = manifest.Descendants(Foundation + "Application").Single();
+        var app = Application(manifest);
         Require((string?)app.Attribute("EntryPoint") == "SnapCopy.App" && (string?)app.Attribute("Id") == "App",
             "Unexpected app activation target.");
         Require((string?)app.Element(Uap + "VisualElements")?.Attribute("AppListEntry") == "default",
             "Snap Copy must be visible in Start.");
-        Entry(zip, (string)app.Attribute("Executable")!);
+        Entry(zip, RequiredAttribute(app, "Executable"));
 
         var extensions = app.Descendants(Uap + "Extension");
         Require(extensions.Any(e => (string?)e.Attribute("Category") == "windows.shareTarget" &&
@@ -134,7 +149,7 @@ internal static class Package {
             .Descendants(Uap + "FileType").Select(e => e.Value);
         Require(types.SequenceEqual([".snapcopy"]), "Only .snapcopy may be associated.");
 
-        var capabilities = manifest.Element(Foundation + "Capabilities")!;
+        var capabilities = RequiredElement(manifest, Foundation + "Capabilities");
         Require((string?)capabilities.Element(Foundation + "Capability")?.Attribute("Name") == "internetClient",
             "Internet access is missing.");
         Require((string?)capabilities.Element(Restricted + "Capability")?.Attribute("Name") == "runFullTrust" &&
@@ -218,10 +233,11 @@ internal static class Package {
         Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
 
         foreach (var file in map.Elements(ns + "File")) {
-            string name = ((string)file.Attribute("Name")!).Replace('\\', '/');
+            string name = RequiredAttribute(file, "Name").Replace('\\', '/');
             var entry = zip.GetEntry(name);
 
-            if (entry == null || entry.Length != (long?)file.Attribute("Size")) {
+            if (entry == null || !long.TryParse((string?)file.Attribute("Size"), out long sizeInBytes) ||
+                entry.Length != sizeInBytes) {
                 throw new InvalidDataException($"Block map size mismatch for {name}.");
             }
 

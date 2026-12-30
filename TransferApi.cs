@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -29,12 +30,14 @@ namespace SnapCopy {
         private readonly string _baseUrl;
         private readonly Guid _id;
         private readonly HttpClient _client;
+        private readonly Dictionary<Guid, string> _receipts = new Dictionary<Guid, string>();
         private string _writeToken;
         private TimeSpan _clockOffset;
 
         internal bool Secure { get; }
         internal bool Authorized => _writeToken != null;
         internal bool Ready { get; private set; }
+        internal bool HasUploads => _receipts.Count != 0;
         internal DateTimeOffset Deadline { get; private set; }
         internal DateTimeOffset Now => DateTimeOffset.UtcNow + _clockOffset;
         internal string Link { get; }
@@ -122,7 +125,7 @@ namespace SnapCopy {
             Ready = true;
         }
 
-        internal async Task<string> UploadAsync(StorageFile original, SecureUpload encrypted,
+        internal async Task<Guid> UploadAsync(StorageFile original, SecureUpload encrypted,
             CancellationToken cancellation, IProgress<HttpProgress> progress) {
 
             if (!Ready || !Authorized || (Secure ? encrypted?.Id != _id || encrypted.File == null : encrypted != null)) {
@@ -144,48 +147,63 @@ namespace SnapCopy {
 
                 request.Content = form;
                 var receipt = await SendAsync(request, cancellation, 200, progress);
-                var slug = receipt.GetNamedString("slug", "");
+                var fileId = ReadFileId(receipt);
 
-                if (!ValidSlug(slug) || (Secure && (slug != filename || receipt.GetNamedString("filename", "") != slug))) {
+                if (_receipts.ContainsKey(fileId) || (Secure && receipt.GetNamedString("filename", "") != filename)) {
                     throw new InvalidOperationException("Snap Copy returned an invalid upload receipt.");
                 }
 
-                return slug;
+                // A retry may publish a replacement. Only IDs still in the listing count.
+                _receipts.Add(fileId, encrypted?.Name);
+
+                return fileId;
             }
         }
 
-        internal Task<Dictionary<string, DateTimeOffset>> ListAsync(CancellationToken cancellation) =>
+        internal Task<Dictionary<Guid, DateTimeOffset>> ListAsync(CancellationToken cancellation) =>
             ReadListingAsync(cancellation);
 
-        private async Task<Dictionary<string, DateTimeOffset>> ReadListingAsync(CancellationToken cancellation,
-            List<ReceivedFile> files = null) {
+        private async Task<Dictionary<Guid, DateTimeOffset>> ReadListingAsync(CancellationToken cancellation,
+            List<ReceivedFile> files = null, ReceivedFile reviewed = null) {
 
             using (var request = Request(HttpMethod.Get, "download")) {
                 var data = await SendAsync(request, cancellation, 200);
                 var entries = data.GetNamedArray("files");
-                var expiries = new Dictionary<string, DateTimeOffset>(entries.Count);
+                var expiries = new Dictionary<Guid, DateTimeOffset>(entries.Count);
+                var matched = false;
+                if (files != null) {
+                    files.Capacity = entries.Count;
+                }
 
                 foreach (var item in entries) {
                     var file = item.GetObject();
-                    var slug = file.GetNamedString("slug");
-                    var name = file.GetNamedString("filename");
-                    var size = file.GetNamedNumber("size");
+                    var fileId = ReadFileId(file);
+                    var name = file.GetNamedString("filename", "");
+                    var size = file.GetNamedNumber("size", -1);
 
-                    if (!ValidSlug(slug) || expiries.ContainsKey(slug) || string.IsNullOrEmpty(name) ||
-                        (Secure && name != slug) || !ValidCount(size)) {
+                    if (expiries.ContainsKey(fileId) || string.IsNullOrEmpty(name) || !ValidCount(size) ||
+                        !TryDate(file.GetNamedString("expiresAt", ""), out var expires) ||
+                        (Secure && (!SecureTransfer.ValidEncryptedName(name) ||
+                            (_receipts.TryGetValue(fileId, out var expected) && name != expected)))) {
                         throw new InvalidOperationException("Invalid file listing.");
                     }
 
-                    TryDate(file.GetNamedString("expiresAt", ""), out var expires);
-                    expiries.Add(slug, expires);
+                    expiries.Add(fileId, expires);
 
-                    if (files == null) {
+                    // A final save check still validates the full listing, but only needs one row.
+                    if (files == null && reviewed?.FileId != fileId) {
                         continue;
                     }
 
                     var preview = file.TryGetValue("thumbnailUrl", out var value) &&
                         value.ValueType == JsonValueType.String && value.GetString().Length > 0;
-                    files.Add(new ReceivedFile(slug, name, (long)size, expires, preview));
+                    var current = new ReceivedFile(_id, Secure, fileId, name, (long)size, expires, preview);
+                    files?.Add(current);
+                    matched |= reviewed != null && reviewed.Matches(current);
+                }
+
+                if (reviewed != null && (!matched || reviewed.Expires <= Now)) {
+                    throw new InvalidDataException("The file changed or expired. Review the available files and try again.");
                 }
 
                 return expiries;
@@ -200,8 +218,8 @@ namespace SnapCopy {
             }
         }
 
-        internal (int Count, DateTimeOffset NextCheck) GetAvailability(HashSet<string> receipts,
-            IReadOnlyDictionary<string, DateTimeOffset> listing, DateTimeOffset now) {
+        internal (int Count, DateTimeOffset NextCheck) GetAvailability(
+            IReadOnlyDictionary<Guid, DateTimeOffset> listing, DateTimeOffset now) {
 
             if (!Ready || now >= Deadline) {
                 return (0, Deadline);
@@ -210,8 +228,8 @@ namespace SnapCopy {
             var next = Deadline;
             var count = 0;
 
-            foreach (var slug in receipts) {
-                if (!listing.TryGetValue(slug, out var expiry) || expiry <= now) {
+            foreach (var fileId in _receipts.Keys) {
+                if (!listing.TryGetValue(fileId, out var expiry) || expiry <= now) {
                     continue;
                 }
 
@@ -231,6 +249,7 @@ namespace SnapCopy {
         internal void Forget() {
 
             FinishUploads();
+            _receipts.Clear();
             Ready = false;
             Deadline = default;
         }
@@ -326,7 +345,15 @@ namespace SnapCopy {
 
         internal static bool ValidGrant(string value) => Regex.IsMatch(value, @"\A[A-Za-z0-9_-]{43}\z");
 
-        private static bool ValidSlug(string value) => Regex.IsMatch(value, @"\A[A-Za-z0-9_-]{1,255}\z");
+        private static Guid ReadFileId(JsonObject file) {
+
+            var value = file.GetNamedString("uuid", "");
+            if (!Guid.TryParseExact(value, "D", out var id) || id == Guid.Empty || value != id.ToString("D")) {
+                throw new InvalidOperationException("Snap Copy returned an invalid file UUID.");
+            }
+
+            return id;
+        }
 
         internal static bool TryDate(string value, out DateTimeOffset date) =>
             DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out date);

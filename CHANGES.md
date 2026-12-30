@@ -4,13 +4,42 @@
 
 ### Improved
 
+- Show page and transfer errors below the heading in a shared dark section. Put key errors under the affected field and file errors in individual rows. Keep long lists of skipped or failed files scrollable.
+- Use the same red for error messages, transfer failure icons, failed file statuses and failure counts. Keep normal progress and saved counts in their usual color.
+- Update download progress without scanning the file list for every chunk. Track the next expiry and keep unchanged rows when the list refreshes.
+- Add a Windows troubleshooting guide with screenshots for connection failures, incorrect keys and failed downloads.
+
+### Fixed
+
+- Discard the temporary download if the file expires during the save, even when the service still lists it.
+- Select only the app’s x64 Debug package when running locally so a newer dependency cannot be mistaken for Snap Copy.
+
+### Technical Changes
+
+- Share assertions across the five offline suites. Check specific failure types, retry behavior, file replacements and malformed package metadata.
+- Report missing manifest fields and invalid runtime versions during package validation. Reduce Explorer attribute queries for single items.
+
+## [2.1.1.0] - Draft
+
+### Improved
+
 - Keep other files and navigation available during individual and parallel downloads. Share the three-file limit across requests, skip unchecked files waiting in the queue and prevent duplicate saves. Lock the list and navigation during **Sequential** and keep cancellation available.
 - Inset dialogs inside the main card and keep their buttons visible while longer notices scroll. Give file actions round hover backgrounds, gray for removal and fuchsia-tinted for download and selection.
 - Refresh the Windows guide, download examples and Store screenshots.
 
+### Fixed
+
+- Track each upload by its file UUID. A replacement gets its own selection, preview and download status even when the name, size and expiry match. Ignore late progress and cancel previews for removed files.
+- Recheck the reviewed file UUID before saving. If it disappeared during the download, discard the temporary file and leave existing copies intact.
+
+### Breaking Changes
+
+- Require the [file UUID contract](handoffs/file-uuids.md) on `/api/v2`. Before distributing this build, verify that Standard and Secure Copy return a unique `uuid` per file in upload receipts and listings and accept it on download and thumbnail routes. Public links and invitation codes still use the transfer UUID.
+
 ### Technical Changes
 
-- Document the [file UUID migration](handoffs/file-uuids.md) for uploads, Reverse Copy and Secure Copy.
+- Validate file UUIDs separately from filenames. Reuse the prepared Secure Copy upload on retry and authenticate originals and previews with the encrypted filename. Keep the v2 manifest and encryption format unchanged.
+- Test receipt validation, replacements, stale requests, expiry and encrypted downloads with the offline HTTP filter.
 - Share file-list styles, transfer validation and Secure Copy stream setup across sending and receiving. Consolidate invitation refresh and closure handling and remove redundant state updates.
 - Separate package identity, dependencies, application registration and payload checks. Share Explorer activation setup and test both commands against the same metadata and selection requirements.
 - Cover overlapping downloads, sequential cancellation, invalid counts, malformed grants and final uploads that arrive as an invitation closes.
@@ -123,7 +152,7 @@
 
 ### Technical Changes
 
-- Match upload receipts to listed files by `slug` in Standard and Secure Copy. Count available files and find the next expiry in one pass, ignoring unrelated entries. Before distributing this release, deploy the v2 API and compatible download pages. Verify that `GET /api/v2/environment` returns the public limits and both listing responses include `slug`.
+- Match upload receipts to listed files by their stored name identifiers in Standard and Secure Copy. Count available files and find the next expiry in one pass, ignoring unrelated entries. Before distributing this release, deploy the v2 API and compatible download pages. Verify that `GET /api/v2/environment` returns the public limits and both listing responses include the file identifiers.
 - Wait for approval before copying the selection. Reuse the bundled word list while the key screen is open and validate matching keys after a single normalization of each field.
 - Open the verified symbols entry directly during Store package validation. Test missing, mismatched and empty symbols archives, missing debug symbols and unexpected files without a release build. Keep temporary archives open while copying and editing them so other processes cannot interrupt the tests by locking a copy.
 - Remove unused file and transfer deletion requests from the Windows client. Share the retry logic across attempts and the button setup across upload confirmation dialogs.

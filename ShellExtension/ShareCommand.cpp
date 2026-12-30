@@ -86,15 +86,18 @@ class ExplorerCommand : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IExpl
                 *state = ECS_ENABLED;
             }
         } else if (count) {
-            SFGAOF folders = 0;
-            result = items->GetAttributes(SIATTRIBFLAGS_OR, SFGAO_FOLDER, &folders);
-            if (FAILED(result) || (folders & SFGAO_FOLDER)) {
-                return result;
+            // One query is enough for a single item. A mixed selection must exclude every folder.
+            if (count > 1) {
+                SFGAOF folders = 0;
+                result = items->GetAttributes(SIATTRIBFLAGS_OR, SFGAO_FOLDER, &folders);
+                if (FAILED(result) || (folders & SFGAO_FOLDER)) {
+                    return result;
+                }
             }
 
             SFGAOF attributes = 0;
-            result = items->GetAttributes(SIATTRIBFLAGS_AND, SFGAO_FILESYSTEM, &attributes);
-            if (SUCCEEDED(result) && (attributes & SFGAO_FILESYSTEM)) {
+            result = items->GetAttributes(SIATTRIBFLAGS_AND, SFGAO_FILESYSTEM | SFGAO_FOLDER, &attributes);
+            if (SUCCEEDED(result) && attributes == SFGAO_FILESYSTEM) {
                 *state = ECS_ENABLED;
             }
         }
@@ -120,15 +123,14 @@ public:
 
         *icon = nullptr;
 
-        WCHAR path[MAX_PATH];
-        DWORD length = GetModuleFileNameW(moduleHandle, path, ARRAYSIZE(path));
+        WCHAR location[MAX_PATH + 16];
+        DWORD length = GetModuleFileNameW(moduleHandle, location, MAX_PATH);
 
-        if (!length || length >= ARRAYSIZE(path)) {
+        if (!length || length >= MAX_PATH) {
             return E_FAIL;
         }
 
-        WCHAR location[MAX_PATH + 16];
-        HRESULT result = StringCchPrintfW(location, ARRAYSIZE(location), L"%s,-101", path);
+        HRESULT result = StringCchCopyW(location + length, ARRAYSIZE(location) - length, L",-101");
 
         return FAILED(result) ? result : SHStrDupW(location, icon);
     }

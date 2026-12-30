@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using System.Collections.ObjectModel;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
@@ -19,12 +19,12 @@ namespace SnapCopy {
         private readonly SecureTransfer _secure;
         private readonly ShareOperation _operation;
         private readonly UploadQueue _uploads = new UploadQueue();
-        private readonly HashSet<string> _saved = new HashSet<string>();
-        private readonly List<string> _failures = new List<string>();
+        private readonly ObservableCollection<FileError> _failures = new ObservableCollection<FileError>();
         private readonly DispatcherTimer _timer = new DispatcherTimer();
         private readonly CopyLinkFeedback _copyLink;
-        private Dictionary<string, DateTimeOffset> _expiry = new Dictionary<string, DateTimeOffset>();
+        private Dictionary<Guid, DateTimeOffset> _expiry = new Dictionary<Guid, DateTimeOffset>();
         private string _encryptedName;
+        private string _transferError;
         private CancellationTokenSource _request;
         private TransferProgress _progress;
         private bool _closed;
@@ -60,7 +60,7 @@ namespace SnapCopy {
 
                 try {
 
-                    if (_api.GetAvailability(_saved, _expiry, _api.Now).Count == 0) {
+                    if (_api.GetAvailability(_expiry, _api.Now).Count == 0) {
                         await RefreshAsync();
 
                         return;
@@ -72,13 +72,13 @@ namespace SnapCopy {
                     Clipboard.SetContent(content);
                     Clipboard.Flush();
                     _copyLink.Show();
-                    SetStatus(null);
+                    SetError(null);
 
                 } catch (Exception) {
 
                     _copyLink.Stop();
                     View.CopyLinkButton.Content = "Try again";
-                    SetStatus("Couldn’t copy the link. Please try again.");
+                    SetError("Couldn’t copy the link. Please try again.");
                 }
             };
         }
@@ -104,7 +104,7 @@ namespace SnapCopy {
 
             } catch (Exception error) {
 
-                ActivationError.Report(error, null, SetStatus);
+                ActivationError.Report(error, null, SetError);
             }
         }
 
@@ -115,18 +115,19 @@ namespace SnapCopy {
                 if (_operation != null) {
                     _operation.ReportCompleted();
                 } else if (!await ApplicationView.GetForCurrentView().TryConsolidateAsync()) {
-                    SetStatus("Close this window to finish.");
+                    SetError("Close this window to finish.");
                 }
 
             } catch (Exception error) {
 
                 ActivationError.Report(error, null, message =>
-                    SetStatus("Couldn’t close the transfer. Close this window to finish. " + message));
+                    SetError("Couldn’t close the transfer. Close this window to finish. " + message));
             }
         }
 
         private void OnPauseClicked(object sender, RoutedEventArgs args) {
 
+            SetError(null);
             if (_uploads.Paused) {
                 _uploads.Resume();
                 VisualStateManager.GoToState(View, "TransferStatus", false);
@@ -166,7 +167,7 @@ namespace SnapCopy {
             } catch (Exception error) {
 
                 View.CancelUploadButton.IsEnabled = true;
-                ActivationError.Report(error, null, SetStatus);
+                ActivationError.Report(error, null, SetError);
             }
         }
 
@@ -198,7 +199,7 @@ namespace SnapCopy {
 
                 } catch (Exception error) {
 
-                    _failures.Add(error.Message);
+                    _transferError = error.Message;
 
                     if (error is UploadError apiError && (apiError.Unavailable || apiError.Rejected)) {
                         _api.Forget();
@@ -334,8 +335,7 @@ namespace SnapCopy {
 
                 try {
 
-                    var receipt = await _api.UploadAsync(selected.File, staged, cancellation, updates);
-                    _saved.Add(receipt);
+                    await _api.UploadAsync(selected.File, staged, cancellation, updates);
 
                 } finally {
 
@@ -359,7 +359,7 @@ namespace SnapCopy {
                 return;
             }
 
-            if (!_api.Ready || _saved.Count == 0) {
+            if (!_api.Ready || !_api.HasUploads) {
                 Release();
                 ShowResult();
 
@@ -427,6 +427,16 @@ namespace SnapCopy {
             View.ShareContent.Visibility = Visibility.Collapsed;
         }
 
+        private void SetError(string message) {
+
+            View.Errors.Show(message ?? _transferError, _failures.Count > 0 ? _failures : null);
+            var error = View.Errors.Visibility == Visibility.Visible;
+            var resources = Application.Current.Resources;
+            View.UploadActions.Margin = View.LinkActions.Margin = error
+                ? ErrorSection.ActionMargin : (Thickness)resources["ScreenActionMargin"];
+            View.Subtitle.Margin = (Thickness)resources[error ? "TransferSectionMargin" : "ScreenSubtitleMargin"];
+        }
+
         private void SetStatus(string message) {
 
             View.Status.Text = message ?? "";
@@ -435,34 +445,32 @@ namespace SnapCopy {
 
         private void ReportFailure(string name, string reason) {
 
-            // Show the latest warning during upload. Build the full report once when the batch finishes.
-            var message = $"{name} · {reason}";
-            _failures.Add(message);
-            View.FailureDetails.Text = message;
-            View.FailureDetails.Visibility = Visibility.Visible;
+            _failures.Add(new FileError(name, reason));
+            SetError(null);
         }
 
         private void ShowResult(string issue = null) {
 
             var now = _api.Now;
-            var (count, next) = _api.GetAvailability(_saved, _expiry, now);
+            var (count, next) = _api.GetAvailability(_expiry, now);
             var ready = count > 0;
+            var uploaded = _progress.Uploaded > 0;
             var updatingLink = ready && View.ShareContent.Visibility == Visibility.Visible;
 
-            VisualStateManager.GoToState(View, ready ? "ReadyToShare" : "TransferStatus", false);
+            VisualStateManager.GoToState(View, ready ? "ReadyToShare" : "TransferFailed", false);
             View.Heading.Text = ready ? "Ready to share" : issue != null ? "Check transfer" :
-                _saved.Count > 0 ? "Files unavailable" : "No files shared";
+                uploaded ? "Files unavailable" : "No files shared";
             View.Subtitle.Text = ready
                 ? $"{count} {(count == 1 ? "file" : "files")} available. " +
                     (_api.Secure ? "Send the key separately." : "Scan the QR code to download.")
-                : string.Join("\n", issue == null ? _failures : _failures.Prepend(issue));
+                : "";
 
-            if (!ready && View.Subtitle.Text.Length == 0 && _saved.Count > 0) {
-                View.Subtitle.Text = "Share the original files again to create a new link.";
+            if (!ready && issue == null && _transferError == null && _failures.Count == 0) {
+                issue = uploaded ? "Share the original files again to create a new link." : "Choose files and try again.";
             }
 
-            View.Subtitle.Visibility = View.Subtitle.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-            View.Subtitle.IsTextSelectionEnabled = !ready;
+            SetError(issue);
+            View.Subtitle.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
             View.UploadIcon.Visibility = Visibility.Collapsed;
             View.StateIcon.Glyph = ready ? "\uE73E" : "\uE7BA";
             View.StateIcon.Visibility = Visibility.Visible;
@@ -473,10 +481,7 @@ namespace SnapCopy {
 
             if (!ready) {
                 _copyLink.Stop();
-                View.FailureDetails.Visibility = Visibility.Collapsed;
             } else if (!updatingLink) {
-                View.FailureDetails.Text = string.Join("\n", _failures);
-                View.FailureDetails.Visibility = _failures.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
                 View.CopyLinkButton.Content = _copyLink.Label;
 
                 try {
@@ -492,6 +497,7 @@ namespace SnapCopy {
             }
 
             if (ready && View.QrSection.Visibility == Visibility.Collapsed) {
+                SetError("Couldn’t display the QR code.");
                 View.Subtitle.Text = _api.Secure ? "Copy the link and send the key separately." : "Copy the link to share.";
             }
 
@@ -523,7 +529,7 @@ namespace SnapCopy {
 
             } catch (Exception error) {
 
-                ActivationError.Report(error, null, SetStatus);
+                ActivationError.Report(error, null, SetError);
             }
         }
     }

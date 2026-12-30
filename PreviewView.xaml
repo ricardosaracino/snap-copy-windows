@@ -24,9 +24,7 @@
                         <Setter Target="PreviewPanel.Padding" Value="0,4" />
                         <Setter Target="LeftInset.Width" Value="16" />
                         <Setter Target="RightInset.Width" Value="16" />
-                        <Setter Target="Actions.Margin" Value="0,4,0,0" />
                         <Setter Target="Footer.Margin" Value="0" />
-                        <Setter Target="Notice.Margin" Value="0,4,0,0" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
@@ -44,7 +42,6 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -75,7 +72,9 @@
                     <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center" Margin="{StaticResource ScreenHeadingMargin}">
                         <TextBlock Text="Drop files anywhere" Style="{StaticResource ScreenHeading}" />
                     </Viewbox>
-                    <TextBlock Style="{StaticResource ScreenSubtitle}">
+                    <local:ErrorSection x:Name="EmptyNotice" Margin="{StaticResource TransferSectionMargin}"
+                        MaxHeight="{StaticResource FileErrorsMaxHeight}" />
+                    <TextBlock x:Name="Instructions" Style="{StaticResource ScreenSubtitle}" Margin="{StaticResource ScreenSubtitleMargin}">
                         You can also right-click files in File Explorer and choose
                         <LineBreak />
                         <Run FontFamily="{StaticResource OpenSansSemiBold}" FontWeight="SemiBold" Text="Share with Snap Copy." />
@@ -100,6 +99,10 @@
                 <ListView.Resources>
                     <Style TargetType="ScrollBar" BasedOn="{StaticResource FileListScrollBar}" />
                 </ListView.Resources>
+                <ListView.Header>
+                    <!-- Scroll skipped items with the selection so short windows only need one scrollbar. -->
+                    <local:ErrorSection x:Name="Notice" Margin="12,0,12,8" />
+                </ListView.Header>
                 <ListView.ItemTemplate>
                     <DataTemplate>
                         <Grid Style="{StaticResource FileRow}">
@@ -149,7 +152,7 @@
                         <FontIcon x:Name="PreviewGlyph" Glyph="&#xE8A5;" FontSize="32" Foreground="{StaticResource SnapCopyMutedBrush}" />
                         <Image x:Name="PreviewImage" Stretch="Uniform" />
                     </Grid>
-                <TextBlock x:Name="PreviewName" Grid.Row="1" Margin="6,8,6,0" Style="{StaticResource FileName}" />
+                    <TextBlock x:Name="PreviewName" Grid.Row="1" Margin="6,8,6,0" Style="{StaticResource FileName}" />
                     <TextBlock
                         x:Name="PreviewSize" Grid.Row="2" Margin="6,2,6,2" Style="{StaticResource SupplementaryText}"
                         TextTrimming="CharacterEllipsis" />
@@ -164,13 +167,8 @@
                 MaxWidth="{StaticResource TransferControlsMaxWidth}"
                 IsIndeterminate="True" Visibility="Collapsed" Foreground="{StaticResource SnapCopyAccentBrush}"
                 AutomationProperties.Name="Reading files" />
-            <TextBlock
-                x:Name="Notice" Grid.Row="3" Grid.Column="1" Margin="0,12,0,0"
-                Visibility="Collapsed" Style="{StaticResource ErrorText}"
-                MaxLines="2" TextTrimming="CharacterEllipsis"
-                ToolTipService.ToolTip="{Binding Text, ElementName=Notice}" AutomationProperties.LiveSetting="Polite" />
             <Grid
-                x:Name="Actions" Grid.Row="4" Grid.Column="1" Margin="0,18,0,0" ColumnSpacing="12"
+                x:Name="Actions" Grid.Row="3" Grid.Column="1" Margin="0,18,0,0" ColumnSpacing="12"
                 MaxWidth="{StaticResource TransferControlsMaxWidth}" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -205,7 +203,7 @@
                     </Viewbox>
                 </Button>
             </Grid>
-            <Grid x:Name="Footer" Grid.Row="5" Grid.Column="1" Style="{StaticResource ScreenFooter}">
+            <Grid x:Name="Footer" Grid.Row="4" Grid.Column="1" Style="{StaticResource ScreenFooter}">
                 <HyperlinkButton
                     x:Name="PrivacyButton" HorizontalAlignment="Right"
                     Style="{StaticResource TextAction}" Foreground="{StaticResource SnapCopyMutedBrush}" Click="OnPrivacyClicked" TabIndex="5"

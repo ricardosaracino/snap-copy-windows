@@ -2,18 +2,15 @@
 
 [Project handoffs](README.md) · [Shared feature brief](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/handoffs/websockets.md) · [Event protocol](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/WEBSOCKETS.md)
 
-Keep one connection while a receive, pairing or receipt view is visible.
+## Current receive subscription
 
-Implement the shared transport before enabling any live views.
+[ReceiveSession](../ReceiveSession.cs) requests a one-use ticket for the open invitation. [TransferEvents](../TransferEvents.cs) subscribes with a Windows MessageWebSocket and ignores stale revisions. A snapshot or a change prompts [ReceiveController](../ReceiveController.cs) to refresh over HTTP. Only the HTTP result changes the reviewed files.
 
-## Integration points
+Suspending or closing the view cancels the subscription. On return, Windows checks the current list. If the connection drops, HTTP checks continue every ten seconds subject to the server’s retry delay. See [Reverse Copy requests](../README.md#reverse-copy-requests) for the endpoints.
 
-Add a native transport beside `TransferApi.cs`. Use Windows MessageWebSocket with the shared JSON contract and the existing client lifecycle in `App.xaml.cs`.
+## Proposed extension
 
-## Implementation
-
-1. Get a one-use ticket per scope. Process events off the UI thread and dispatch only merged state to the active view. Do not keep a sender grant alive for events.
-2. Handle suspension, network loss and disposal. Bound reconnects and fall back to automatic HTTP checks. Reconcile once on return and ignore callbacks from closed windows or replaced transfers.
+Share a connection across receive, pairing and receipt views. Scope each subscription to its own ticket and release it when its view closes.
 
 ## Acceptance
 

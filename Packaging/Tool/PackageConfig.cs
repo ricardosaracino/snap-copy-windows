@@ -10,17 +10,19 @@ internal sealed record PackageConfig(string PackageName, string Publisher, strin
     private static PackageConfig Source() {
 
         var package = XElement.Load("Packaging/Package.appxmanifest");
-        var identity = package.Element(Package.Foundation + "Identity")!;
+        var identity = Package.RequiredElement(package, Package.Foundation + "Identity");
+        var properties = Package.RequiredElement(package, Package.Foundation + "Properties");
         using var settings = JsonDocument.Parse(File.ReadAllText("AppSettings.json"));
 
-        return new((string)identity.Attribute("Name")!, (string)identity.Attribute("Publisher")!,
-            package.Element(Package.Foundation + "Properties")!.Element(Package.Foundation + "PublisherDisplayName")!.Value,
-            (string)identity.Attribute("Version")!, settings.RootElement.GetProperty("privacyPolicyUrl").GetString()!);
+        return new(Package.RequiredAttribute(identity, "Name"), Package.RequiredAttribute(identity, "Publisher"),
+            Package.RequiredElement(properties, Package.Foundation + "PublisherDisplayName").Value,
+            Package.RequiredAttribute(identity, "Version"), settings.RootElement.GetProperty("privacyPolicyUrl").GetString() ?? "");
     }
 
     public static PackageConfig Store(string path) {
 
         var source = Source();
+        ValidateVersion(source.Version);
         var app = XElement.Load("Package.appxmanifest");
 
         if ((string?)app.Element(Package.Foundation + "Identity")?.Attribute("Version") != source.Version) {
@@ -61,7 +63,7 @@ internal sealed record PackageConfig(string PackageName, string Publisher, strin
 
         if (!System.Version.TryParse(version, out var v) || v.Revision != 0 || v.ToString() != version ||
             v.Major is < 1 or > 65535 || v.Minor > 65535 || v.Build > 65535) {
-            throw new InvalidDataException("Use a four-part version with a zero final component, such as 2.1.0.0.");
+            throw new InvalidDataException("Use a four-part version with a zero final component.");
         }
     }
 
@@ -92,14 +94,15 @@ internal sealed record PackageConfig(string PackageName, string Publisher, strin
     public void WriteManifest(string source, string destination) {
 
         var manifest = XElement.Load(source);
-        var identity = manifest.Element(Package.Foundation + "Identity")!;
+        var identity = Package.RequiredElement(manifest, Package.Foundation + "Identity");
+        var properties = Package.RequiredElement(manifest, Package.Foundation + "Properties");
+        var app = Package.Application(manifest);
 
         identity.SetAttributeValue("Name", PackageName);
         identity.SetAttributeValue("Publisher", Publisher);
         identity.SetAttributeValue("Version", Version);
-        manifest.Element(Package.Foundation + "Properties")!.SetElementValue(Package.Foundation + "PublisherDisplayName", PublisherDisplayName);
-        manifest.Descendants(manifest.GetNamespaceOfPrefix("uap")! + "VisualElements").Single()
-            .SetAttributeValue("AppListEntry", "default");
+        properties.SetElementValue(Package.Foundation + "PublisherDisplayName", PublisherDisplayName);
+        Package.RequiredElement(app, Package.Uap + "VisualElements").SetAttributeValue("AppListEntry", "default");
         manifest.Save(destination);
     }
 }

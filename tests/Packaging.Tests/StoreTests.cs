@@ -13,9 +13,11 @@ internal static class StoreTests
             "Store example matches the source version and privacy URL");
         Check(source.PackageName == "SnapCopy.StorePreview", "Preview uses a separate identity");
 
+        string target = Combine(root, "generated.appxmanifest");
+        CheckInvalidManifests(root, source);
+
         foreach (var package in new[] { source, config })
         {
-            string target = Combine(root, "generated.appxmanifest");
             package.WriteManifest("Packaging/Package.appxmanifest", target);
             var generated = XElement.Load(target);
             Package.VerifyExplorer(generated);
@@ -64,6 +66,35 @@ internal static class StoreTests
         }
     }
 
+    private static void CheckInvalidManifests(string root, PackageConfig source)
+    {
+        string input = Combine(root, "incomplete.appxmanifest");
+        string target = Combine(root, "output.appxmanifest");
+        var template = XElement.Load("Packaging/Package.appxmanifest");
+        foreach (var name in new[] { "Identity", "Properties", "Applications", "Application", "VisualElements" })
+        {
+            var incomplete = new XElement(template);
+            incomplete.Descendants().Single(element => element.Name.LocalName == name).Remove();
+            incomplete.Save(input);
+            Rejects(() => source.WriteManifest(input, target), $"Expected one {name} in");
+            Check(!File.Exists(target), $"Keep output untouched when {name} is missing");
+        }
+
+        string archive = Combine(root, "incomplete.msix");
+        source.WriteManifest("Packaging/Package.appxmanifest", target);
+        var manifest = XElement.Load(target);
+        var ns = Package.Foundation;
+        manifest.Element(ns + "Identity")!.SetAttributeValue("ProcessorArchitecture", "x64");
+        var requirements = manifest.Element(ns + "Dependencies")!;
+        var family = requirements.Element(ns + "TargetDeviceFamily")!;
+        family.Remove();
+        WriteEntry(archive, "AppxManifest.xml", manifest.ToString());
+        Rejects(() => Package.Verify(archive, source), "Expected one TargetDeviceFamily");
+        requirements.Add(family, new XElement(ns + "PackageDependency"));
+        WriteEntry(archive, "AppxManifest.xml", manifest.ToString());
+        Rejects(() => Package.Verify(archive, source), "Missing Name on PackageDependency");
+    }
+
     public static void RuntimeRequirements(string root)
     {
         string directory = Directory.CreateDirectory(Combine(root, "runtimes")).FullName;
@@ -72,6 +103,22 @@ internal static class StoreTests
                 <PackageDependency Name="Test.Runtime" Publisher="CN=StoreTests" MinVersion="2.0.0.0"/>
             </Dependencies>
             """);
+
+        foreach (var attribute in new[] { "Name", "Publisher", "MinVersion" })
+        {
+            var incomplete = new XElement(requirements);
+            incomplete.Elements().Single().SetAttributeValue(attribute, null);
+            Rejects(() => Runtimes.Verify(incomplete, null), $"Missing {attribute} on PackageDependency");
+        }
+        var invalid = new XElement(requirements);
+        invalid.Elements().Single().SetAttributeValue("MinVersion", "bad");
+        Rejects(() => Runtimes.Verify(invalid, directory), "Invalid MinVersion");
+
+        string archive = Combine(directory, "renamed.appx");
+        WriteEntry(archive, "AppxManifest.xml", """
+            <Package><Identity Name="Test.Runtime" Version="bad" ProcessorArchitecture="x64" Publisher="CN=StoreTests"/></Package>
+            """);
+        Rejects(() => Runtimes.Verify(requirements, directory), "Invalid Version on Identity");
 
         foreach (var (name, version, architecture, publisher, valid) in new[]
         {
@@ -83,7 +130,7 @@ internal static class StoreTests
             ("Test.Runtime", 2, "x64", "CN=Wrong", false)
         })
         {
-            WriteEntry(Combine(directory, "renamed.appx"), "AppxManifest.xml", $"""
+            WriteEntry(archive, "AppxManifest.xml", $"""
                 <Package><Identity Name="{name}" Version="{version}.0.0.0" ProcessorArchitecture="{architecture}" Publisher="{publisher}"/></Package>
                 """);
 

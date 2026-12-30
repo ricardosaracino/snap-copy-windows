@@ -143,7 +143,7 @@ namespace SnapCopy {
             if (UploadPrivacy.TryCopyPrivateText(field.Password)) {
                 UpdateValidation();
             } else {
-                ShowError("Couldn’t copy the key. Try again.");
+                ShowInputError(field, "Couldn’t copy the key. Try again.");
             }
         }
 
@@ -181,7 +181,7 @@ namespace SnapCopy {
 
                 SetBusy(false);
                 UpdateValidation();
-                ShowError("Couldn’t generate a passphrase. Enter your own key.");
+                ShowInputError(Key, "Couldn’t generate a passphrase. Enter your own key.");
             }
         }
 
@@ -199,10 +199,17 @@ namespace SnapCopy {
             ContinueButton.IsEnabled = false;
         }
 
-        private void ShowError(string message) {
+        internal void ShowError(string message) {
 
-            Error.Text = message ?? "";
-            Error.Visibility = message == null ? Visibility.Collapsed : Visibility.Visible;
+            PageError.Show(message);
+            ErrorSection.SetInputError(KeyError, null);
+            ErrorSection.SetInputError(ConfirmationError, null);
+        }
+
+        private void ShowInputError(PasswordBox field, string message) {
+
+            ShowError(null);
+            ErrorSection.SetInputError(field == Key ? KeyError : ConfirmationError, message);
         }
 
         private void OnChanged(object sender, RoutedEventArgs args) => UpdateValidation();

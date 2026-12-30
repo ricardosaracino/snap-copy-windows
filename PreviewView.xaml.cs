@@ -24,6 +24,8 @@ namespace SnapCopy {
         private readonly FileSelection<StorageFile> _selection = new FileSelection<StorageFile>();
         private readonly SemaphoreSlim _addLock = new SemaphoreSlim(1, 1);
         private readonly List<FrameworkElement> _coveredLabels = new List<FrameworkElement>();
+        private readonly Thickness _listMargin;
+        private readonly Thickness _reviewActionMargin;
         private Border _hoveredThumbnail;
         private CancellationTokenSource _previewRequest;
         private int _pendingAdds;
@@ -36,6 +38,8 @@ namespace SnapCopy {
 
             InitializeComponent();
             _operation = operation;
+            _listMargin = Files.Margin;
+            _reviewActionMargin = Actions.Margin;
             Header.Requested += Navigate;
             Files.ItemsSource = _selection.Files;
             Loaded += (sender, args) => FocusPrimaryButton();
@@ -367,11 +371,11 @@ namespace SnapCopy {
                 RefreshSelection();
             }
 
-            var reasons = new List<string>();
+            var skipped = new List<FileError>();
 
             foreach (var item in items) {
                 if (!(item is StorageFile file)) {
-                    reasons.Add("Choose individual files or a ZIP archive instead of a folder.");
+                    skipped.Add(new FileError(item.Name, "Choose individual files or a ZIP archive instead of a folder."));
 
                     continue;
                 }
@@ -387,7 +391,7 @@ namespace SnapCopy {
                     var reasonToSkip = TransferSettings.Rejection(name, info.Size, _secure != null, TransferSettings.Current);
 
                     if (reasonToSkip != null) {
-                        reasons.Add($"{name} · {reasonToSkip}");
+                        skipped.Add(new FileError(name, reasonToSkip));
 
                         continue;
                     }
@@ -396,12 +400,11 @@ namespace SnapCopy {
 
                 } catch (Exception) {
 
-                    reasons.Add($"Couldn’t read “{file.Name}”. Check that it’s available and try again.");
+                    skipped.Add(new FileError(file.Name, "Couldn’t read this file. Check that it’s available and try again."));
                 }
             }
 
-            var details = string.Join("\n", reasons);
-            ShowNotice(reasons.Count > 1 ? $"{reasons.Count} items skipped. {details}" : details);
+            ShowSelectionErrors(skipped.Count > 1 ? $"{skipped.Count} items skipped." : null, skipped);
         }
 
         private void OnRemoveClicked(object sender, RoutedEventArgs args) {
@@ -418,14 +421,14 @@ namespace SnapCopy {
         private void RefreshSelection() {
 
             HideFilePreview();
-            var hasFiles = _selection.Count > 0;
-            var empty = !hasFiles && _operation == null && _pendingAdds == 0;
+            var showList = _selection.Count > 0 || Notice.Visibility == Visibility.Visible;
+            var empty = !showList && _operation == null && _pendingAdds == 0;
 
             SelectionStatus.Text = _pendingAdds > 0 ? "Reading files…" : "No files selected.";
-            SelectionStatus.Visibility = empty || hasFiles ? Visibility.Collapsed : Visibility.Visible;
+            SelectionStatus.Visibility = empty || showList ? Visibility.Collapsed : Visibility.Visible;
             EmptyState.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
             Actions.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
-            Files.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
+            Files.Visibility = showList ? Visibility.Visible : Visibility.Collapsed;
             UpdateControls();
         }
 
@@ -551,8 +554,39 @@ namespace SnapCopy {
 
         internal void ShowNotice(string message) {
 
-            Notice.Text = message ?? "";
-            Notice.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
+            switch (Content) {
+                case ReceiveView receive:
+                    receive.ShowPageError(message);
+                    break;
+                case SecureKeyView setup:
+                    setup.ShowError(message);
+                    break;
+                default:
+                    ShowSelectionErrors(message, null);
+                    break;
+            }
+        }
+
+        private void ShowSelectionErrors(string message, IReadOnlyList<FileError> skipped) {
+
+            var home = _operation == null && _selection.Count == 0;
+            EmptyNotice.Show(home ? message : null, home ? skipped : null);
+            Notice.Show(home ? null : message, home ? null : skipped);
+            var resources = Application.Current.Resources;
+            var error = EmptyNotice.Visibility == Visibility.Visible;
+            Instructions.Margin = (Thickness)resources[error ? "TransferSectionMargin" : "ScreenSubtitleMargin"];
+            ChooseButton.Margin = error ? ErrorSection.ActionMargin : (Thickness)resources["ScreenActionMargin"];
+
+            var reviewError = Notice.Visibility == Visibility.Visible;
+            Actions.Margin = reviewError ? ErrorSection.ActionMargin : _reviewActionMargin;
+            Files.Margin = PreviewLayer.Margin = reviewError ? new Thickness(0) : _listMargin;
+            if (!reviewError) {
+                return;
+            }
+
+            Files.Visibility = Visibility.Visible;
+            SelectionStatus.Visibility = Visibility.Collapsed;
+            Notice.StartBringIntoView();
         }
 
         private async void OnThumbnailEntered(object sender, PointerRoutedEventArgs args) {

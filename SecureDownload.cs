@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.Data.Json;
@@ -48,15 +49,17 @@ namespace SnapCopy {
             }
         }
 
-        internal string DecryptName(string slug) {
+        internal static bool ValidEncryptedName(string filename) => Regex.IsMatch(filename, @"\A[A-Za-z0-9_-]{55,255}\z");
+
+        internal string DecryptName(string filename) {
 
             EnsureOpen();
 
-            if (slug.Length < 55 || slug.Length > 255) {
+            if (!ValidEncryptedName(filename)) {
                 throw new InvalidDataException("Invalid encrypted filename.");
             }
 
-            var bytes = Decode(slug, slug.Length * 3 / 4);
+            var bytes = Decode(filename, filename.Length * 3 / 4);
             var plain = new byte[bytes.Length - 40];
 
             try {
@@ -81,11 +84,8 @@ namespace SnapCopy {
             var records = 1 + (payload - 1) / (ChunkSize + RecordOverhead);
             var size = payload - RecordOverhead * records;
 
-            if (EncryptedSize((ulong)size) != (ulong)wireSize) {
-                throw new InvalidDataException("Invalid encrypted file size.");
-            }
-
-            return size;
+            return EncryptedSize((ulong)size) == (ulong)wireSize
+                ? size : throw new InvalidDataException("Invalid encrypted file size.");
         }
 
         private static async Task ReadExactlyAsync(Stream input, byte[] buffer, int count, CancellationToken cancellation) {
@@ -103,13 +103,13 @@ namespace SnapCopy {
             }
         }
 
-        internal async Task DecryptAsync(Stream source, Stream output, string slug, long wireSize, bool preview,
+        internal async Task DecryptAsync(Stream source, Stream output, string filename, long wireSize, bool preview,
             CancellationToken cancellation, IProgress<long> progress = null) {
 
             EnsureOpen();
             var size = OriginalSize(wireSize);
 
-            var (aad, state, header, plain, record) = CreateStreamBuffers(slug, preview, size);
+            var (aad, state, header, plain, record) = CreateStreamBuffers(filename, preview, size);
 
             try {
 

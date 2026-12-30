@@ -31,19 +31,11 @@ Snap Copy uses an online service at snapcopy.cc and requires an internet connect
 
 file sharing, file transfer, QR code, send to phone, download link, File Explorer, Windows Share
 
-## What's new in 2.1.0.0
+## What's new in 2.1.1.0
 
-- Use the larger menu to send or receive from any screen. To receive, scan the private QR code on the sending device or open the upload link there.
-- Right-click a folder or empty space inside it and choose Receive with Snap Copy to receive files there with Standard Copy.
-- Use Standard Copy or enter the sender’s key for Secure Copy. Your key stays on your PC. The QR code fits shorter windows.
-- Review files and previews as they arrive. Select Downloads once in the app, then save files directly there, together or one at a time.
-- Look for an up arrow when sending and a down arrow when receiving. A shield marks Secure Copy.
-- View instructions, file details and progress in the same text size and color as on the web. Each file shows Pending in orange, Saved in green or Failed in red.
-- Keep your selection when the connection returns. The file list updates automatically.
-- Copy link shows Copied for two seconds. Closing the QR code leaves uploaded files available.
-- Pause an upload and select Resume to continue. Cancel opens a confirmation. Choose Close to stop or Continue to return without changing the upload.
-- Select the Snap Copy logo to start over. You’ll see a warning before you lose work. Review shows individual file sizes.
-- Choose files is centered. Button spacing is consistent across the start, upload and QR screens. Hovering brightens buttons and highlights the logo, menu and Private by Design. Menu items show a hand cursor.
+- When a sender replaces a file, review the new copy with its own preview and download status. A download you already started won’t switch to the replacement.
+- Keep using other files while downloads run. Skip a waiting file by clearing its checkbox. Sequential locks the list until it finishes or you select Cancel.
+- Spot file actions with round highlights. Dialogs fit inside the card and keep their buttons visible when you scroll.
 
 ## Listing assets
 

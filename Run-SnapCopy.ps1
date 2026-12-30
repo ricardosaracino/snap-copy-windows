@@ -26,7 +26,7 @@ if (!$SkipBuild) {
     }
 }
 
-$msix = Get-ChildItem -LiteralPath $packageDir -Recurse -Filter '*.msix' |
+$msix = Get-ChildItem -LiteralPath $packageDir -File -Recurse -Filter 'SnapCopy.Package_*_x64_Debug.msix' |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
 
 if (!$msix) {

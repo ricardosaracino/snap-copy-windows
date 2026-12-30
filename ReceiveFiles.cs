@@ -12,34 +12,50 @@ using Windows.Web.Http;
 namespace SnapCopy {
     internal sealed class ReceivedFile {
 
-        internal string Slug { get; }
+        private static readonly char[] InvalidNameChars = Path.GetInvalidFileNameChars();
+        internal Guid TransferId { get; }
+        internal bool Secure { get; }
+        internal Guid FileId { get; }
         internal string Name { get; }
         internal long Size { get; }
         internal DateTimeOffset Expires { get; }
         internal bool HasPreview { get; }
 
-        internal ReceivedFile(string slug, string name, long size, DateTimeOffset expires, bool preview) {
+        internal ReceivedFile(Guid transferId, bool secure, Guid fileId, string name, long size,
+            DateTimeOffset expires, bool preview) {
 
-            Slug = slug;
+            TransferId = transferId;
+            Secure = secure;
+            FileId = fileId;
             Name = name;
             Size = size;
             Expires = expires;
             HasPreview = preview;
         }
 
-        // The same slug can be reused when an upload replaces an earlier file.
-        internal bool Matches(ReceivedFile file) => Slug == file.Slug && Name == file.Name &&
-            Size == file.Size && Expires == file.Expires && HasPreview == file.HasPreview;
+        internal bool Matches(ReceivedFile file) => TransferId == file.TransferId && Secure == file.Secure &&
+            FileId == file.FileId && Name == file.Name && Size == file.Size && Expires == file.Expires &&
+            HasPreview == file.HasPreview;
+
+        internal string DisplayName(SecureTransfer key) {
+
+            if (Secure != (key != null) || (key != null && key.Id != TransferId)) {
+                throw new InvalidOperationException("Invalid transfer mode or key.");
+            }
+
+            return Secure ? key.DecryptName(Name) : Name;
+        }
 
         internal static bool SafeName(string name) {
 
             if (string.IsNullOrWhiteSpace(name) || name.Length > 255 || name.EndsWith(".") || name.EndsWith(" ") ||
-                name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.Any(char.IsControl) ||
-                name.Any(c => (c >= '\u202a' && c <= '\u202e') || (c >= '\u2066' && c <= '\u2069'))) {
+                name.IndexOfAny(InvalidNameChars) >= 0 ||
+                name.Any(c => char.IsControl(c) || (c >= '\u202a' && c <= '\u202e') || (c >= '\u2066' && c <= '\u2069'))) {
                 return false;
             }
 
-            var stem = name.Split('.')[0].TrimEnd();
+            var dot = name.IndexOf('.');
+            var stem = (dot < 0 ? name : name.Substring(0, dot)).TrimEnd();
 
             return !Regex.IsMatch(stem, @"\A(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³])\z",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -75,7 +91,7 @@ namespace SnapCopy {
         internal async Task<string> SaveAsync(ReceivedFile file, SecureTransfer key, StorageFolder folder,
             CancellationToken cancellation, IProgress<long> progress = null) {
 
-            var name = Secure ? key?.DecryptName(file.Slug) : file.Name;
+            var name = file.DisplayName(key);
 
             if (!ReceivedFile.SafeName(name)) {
                 throw new InvalidDataException("Invalid filename.");
@@ -130,13 +146,14 @@ namespace SnapCopy {
         internal async Task DownloadAsync(ReceivedFile file, SecureTransfer key, Stream output, bool preview,
             CancellationToken cancellation, IProgress<long> progress = null) {
 
-            if (Secure != (key != null) || (key != null && key.Id != _id) || !ValidSlug(file.Slug) ||
+            if (file.TransferId != _id || file.Secure != Secure || file.FileId == Guid.Empty ||
+                Secure != (key != null) || (key != null && key.Id != _id) ||
                 file.Expires <= Now || (preview && !file.HasPreview)) {
                 throw new InvalidOperationException("File unavailable.");
             }
 
             var route = preview ? "thumbnail" : "download";
-            var uri = new Uri($"{_baseUrl}/{route}/{_id:D}/{file.Slug}");
+            var uri = new Uri($"{_baseUrl}/{route}/{_id:D}/{file.FileId:D}");
 
             using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
             using (var request = new HttpRequestMessage(HttpMethod.Get, uri)) {
@@ -156,17 +173,16 @@ namespace SnapCopy {
 
                     using (var input = (await response.Content.ReadAsInputStreamAsync().AsTask(token)).AsStreamForRead()) {
                         if (Secure) {
-                            await key.DecryptAsync(input, output, file.Slug, size, preview, token, progress);
+                            await key.DecryptAsync(input, output, file.Name, size, preview, token, progress);
                         } else {
                             await CopyAsync(input, output, size, token, progress);
                         }
                     }
                 }
 
-                // The server uses the same download path for replacements. Recheck the reviewed
-                // version before publishing the temporary file, including same-size replacements.
-                if (!preview && !(await FilesAsync(token)).Any(file.Matches)) {
-                    throw new InvalidDataException("The file changed. Review the new version before downloading.");
+                // The reviewed UUID may have disappeared while the response was streaming.
+                if (!preview) {
+                    await ReadListingAsync(token, reviewed: file);
                 }
             }
         }

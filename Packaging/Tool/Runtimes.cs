@@ -12,22 +12,31 @@ internal static class Runtimes {
             ?? throw new InvalidDataException($"Missing runtime identity in {path}.");
     }
 
-    public static void Verify(XElement requirements, string directory) {
+    private static Version ReadVersion(XElement element, string attribute) {
 
-        var available = Directory.EnumerateFiles(directory)
+        var value = Package.RequiredAttribute(element, attribute);
+
+        return Version.TryParse(value, out var version) && version.Revision >= 0 ? version
+            : throw new InvalidDataException($"Invalid {attribute} on {element.Name.LocalName}.");
+    }
+
+    public static void Verify(XElement requirements, string? directory) {
+
+        var available = directory == null ? null : Directory.EnumerateFiles(directory)
             .Where(path => GetExtension(path).ToLowerInvariant() is ".appx" or ".msix")
             .Select(Identity)
             .ToArray();
 
         foreach (var dependency in requirements.Elements(requirements.Name.Namespace + "PackageDependency")) {
-            string name = (string)dependency.Attribute("Name")!;
-            var minimum = Version.Parse((string)dependency.Attribute("MinVersion")!);
+            var name = Package.RequiredAttribute(dependency, "Name");
+            var publisher = Package.RequiredAttribute(dependency, "Publisher");
+            var minimum = ReadVersion(dependency, "MinVersion");
 
-            if (!available.Any(id =>
+            if (available != null && !available.Any(id =>
                 (string?)id.Attribute("Name") == name &&
-                (string?)id.Attribute("Publisher") == (string?)dependency.Attribute("Publisher") &&
+                (string?)id.Attribute("Publisher") == publisher &&
                 (string?)id.Attribute("ProcessorArchitecture") is "x64" or "neutral" &&
-                Version.Parse((string)id.Attribute("Version")!) >= minimum)) {
+                ReadVersion(id, "Version") >= minimum)) {
                 throw new InvalidDataException($"Missing required runtime: {name} ({minimum} or later).");
             }
         }

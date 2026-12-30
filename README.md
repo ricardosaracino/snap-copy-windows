@@ -111,7 +111,7 @@ The next transfer gets its own link. Files already uploaded remain available thr
 
 ### Check the result
 
-- **Some files failed.** Check the file count and the list of errors. Start another transfer for the missing files.
+- **Some files failed.** Check the rows under the heading for each filename and the reason it failed. Start another transfer for the missing files.
 - **No files shared** or **Check transfer**. Read the message under the heading. Snap Copy enables sharing only when it can match at least one upload receipt to an available file.
 - **Files unavailable.** Files expire individually, normally after an hour. If a recipient still needs a file, share it again from the original.
 
@@ -155,6 +155,36 @@ The next transfer gets its own link. Files already uploaded remain available thr
 
 If File Explorer sends a new selection while you’re receiving, **Cancel** keeps the session open. **Continue** stops receiving, cancels unfinished downloads and opens the new selection. Files you’ve already saved stay on your PC.
 
+## Troubleshooting a transfer
+
+| What you see                | What to do                                                                                                                                            |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **No files shared**         | Read the message under the heading. If the service did not respond, check your connection, select **Done** and share the original files again.        |
+| An error under **Key**      | Check the key with the sender, enter it again and select **Continue**. Keep the key separate from the link.                                           |
+| **Failed** under a filename | Check your connection, the destination folder and free space. Select the download arrow on that row to retry. Files marked **Saved** stay on your PC. |
+
+<table>
+  <tr>
+    <td>
+      <a href="docs/upload-error.png">
+        <img src="docs/upload-error.png" alt="No files shared with a connection error below the heading" />
+      </a>
+    </td>
+    <td>
+      <a href="docs/receive-key-error.png">
+        <img src="docs/receive-key-error.png" alt="Secure Copy with an unlock error below the Key field" />
+      </a>
+    </td>
+    <td>
+      <a href="docs/download-errors.png">
+        <img src="docs/download-errors.png" alt="Two failed downloads with individual retry arrows, one saved photo and one pending photo" />
+      </a>
+    </td>
+  </tr>
+</table>
+
+If the sender replaces or removes a file while it downloads, Snap Copy discards the unfinished copy. Review the refreshed list before choosing the new file. An expired file must be shared again.
+
 ## Privacy and upload approval
 
 1. Select **Private by Design** inside the card at the bottom right of the start or review screen.
@@ -183,9 +213,13 @@ Resetting approval changes future prompts and leaves existing uploads in place. 
 
 The [shared header](TransferHeader.xaml) displays the active mode and [handles menu and logo clicks](TransferHeader.xaml.cs) in the preview, [key setup](SecureKeyView.xaml), upload, result and receive screens. The host screen checks for unsaved work before switching.
 
+These screens share an [error section](ErrorSection.xaml) for page messages below the heading or header. Its [presentation logic](ErrorSection.xaml.cs) keeps skipped files and upload failures in individual rows. Key errors appear under the affected input and download failures stay in the received file list. File Explorer and Windows Share retain their native error dialogs.
+
 During a transfer, [`ShareView`](ShareView.xaml.cs) or [`ReceiveView`](ReceiveView.xaml.cs) asks before accepting another File Explorer selection. **Cancel** keeps the current view. **Continue** opens the new files for review or starts receiving in the selected folder.
 
 [`ReceiveController`](ReceiveController.cs) manages a [`ReceiveSession`](ReceiveSession.cs) and listens for changes through [`TransferEvents`](TransferEvents.cs). Notifications trigger a fresh HTTP check. The [receive screen](ReceiveView.xaml) displays [file rows](ReceiveItem.cs) from the resulting list. [`DownloadQueue`](DownloadQueue.cs) combines individual and bulk requests, schedules each file once and limits concurrent saves. The screen refreshes the listing after the last request finishes. [`TransferApi`](TransferApi.cs) handles the shared file listing and [streams downloads](ReceiveFiles.cs).
+
+Each [`ReceivedFile`](ReceiveFiles.cs) carries the transfer UUID, file UUID and stored filename separately. The controller indexes current files by UUID and tracks the next expiry. Progress updates use the change in bytes for the active row. A row keeps its selection, preview and download status only while the same file and metadata remain in that transfer. Replacing a file gives it a new UUID, even if the name, size and expiry are identical.
 
 For app sessions, [`DownloadDestination`](DownloadDestination.cs) checks the folder in the [Windows future-access list](https://learn.microsoft.com/en-us/windows/uwp/files/how-to-track-recently-used-files-and-folders#future-access-list) against [the current Downloads path](https://learn.microsoft.com/en-us/uwp/api/windows.storage.userdatapaths.downloads). It opens the folder picker only when a matching grant is unavailable. Explorer sessions use the supplied `StorageFolder`. Both directions draw their codes with [`TransferQr`](TransferQr.cs).
 
@@ -201,10 +235,15 @@ flowchart TD
   share[Windows Share] --> App
   App --> preview[PreviewView]
   preview -->|Receive mode or folder| receive[ReceiveView]
+  preview -.-> key[SecureKeyView]
   preview --> header[TransferHeader]
   receive --> header
   key -.-> header
   ShareView --> header
+  preview --> errors[ErrorSection]
+  receive --> errors
+  key -.-> errors
+  ShareView --> errors
   receive --> controller[ReceiveController]
   controller --> invite[ReceiveSession]
   controller --> events[TransferEvents]
@@ -213,6 +252,10 @@ flowchart TD
   invite -->|/api/v2/receive| backend
   invite -->|/api/v2/event-tickets| backend
   controller --> api[TransferApi]
+  api -->|Listing by file UUID| file[ReceivedFile]
+  receive --> row[ReceiveItem]
+  row --> file
+  row -->|Preview| api
   receive -->|Schedule saves| DownloadQueue
   DownloadQueue -->|Available slot| receive
   receive -->|App downloads| DownloadDestination
@@ -226,7 +269,6 @@ flowchart TD
   preview --> settings[TransferSettings]
   settings -->|Public limits| api
   preview --> consent[UploadPrivacy]
-  preview -.-> key[SecureKeyView]
   consent -->|Approved| transfer[Transfer]
   key -.-> session
   transfer -.-> session
@@ -239,36 +281,35 @@ flowchart TD
   transfer --> api
   transfer -.-> secure[SecureUpload]
   secure -.-> session
+  api -.->|Verify originals and previews| session
   api -->|/api/v2| backend
   api -.->|/api/v2/secure| backend
 ```
 
-[`SecureKeyView`](SecureKeyView.xaml.cs) creates a [`SecureTransfer`](SecureTransfer.cs) session. [`SecureUpload`](SecureUpload.cs) stages one encrypted file at a time and prepares optional encrypted WebP previews. A retry reuses the encrypted filename. When Windows receives a Secure Copy, [the download code](SecureDownload.cs) uses the sender’s key to unlock the manifest, decrypt names and verify each encrypted record locally.
+[`SecureKeyView`](SecureKeyView.xaml.cs) creates a [`SecureTransfer`](SecureTransfer.cs) session. [`SecureUpload`](SecureUpload.cs) stages one encrypted file at a time and prepares optional encrypted WebP previews. A network retry reuses the encrypted filename and prepared bytes. When Windows receives a Secure Copy, [the download code](SecureDownload.cs) unlocks the manifest with the sender’s key. It uses the encrypted `filename` to decrypt the name and authenticate both the original and the preview.
 
 ### Requests and download links
 
-The [file UUID handoff](handoffs/file-uuids.md) describes the planned API migration. The following section covers the current v2 client.
+Production requests use `https://snapcopy.cc/api/v2`. The initial `GET /environment` loads public limits once per app session. All routes below are relative to that API base. Windows 2.1.1.0 requires a [file UUID](handoffs/file-uuids.md) in every upload receipt and every entry in `files`.
 
-Production requests use `https://snapcopy.cc/api/v2`. The initial `GET /environment` loads public limits once per app session. The remaining paths are relative to that API base.
+| Operation                   | Standard Copy                              | Secure Copy                                       |
+| --------------------------- | ------------------------------------------ | ------------------------------------------------- |
+| Create transfer             | `PUT /transfer/{transferUuid}`             | `PUT /secure/transfer/{transferUuid}`             |
+| Publish encryption settings | —                                          | `PUT /secure/manifest/{transferUuid}`             |
+| Upload a file               | `POST /upload/{transferUuid}`              | `POST /secure/upload/{transferUuid}`              |
+| List available files        | `GET /download/{transferUuid}`             | `GET /secure/download/{transferUuid}`             |
+| Download a file             | `GET /download/{transferUuid}/{fileUuid}`  | `GET /secure/download/{transferUuid}/{fileUuid}`  |
+| Fetch a preview             | `GET /thumbnail/{transferUuid}/{fileUuid}` | `GET /secure/thumbnail/{transferUuid}/{fileUuid}` |
+| Read encryption settings    | —                                          | `GET /secure/manifest/{transferUuid}`             |
+| Recheck the deadline        | `HEAD /transfer/{transferUuid}`            | `HEAD /secure/transfer/{transferUuid}`            |
 
-| Operation                   | Standard Copy                  | Secure Copy                           |
-| --------------------------- | ------------------------------ | ------------------------------------- |
-| Create transfer             | `PUT /transfer/{uuid}`         | `PUT /secure/transfer/{uuid}`         |
-| Publish encryption settings | —                              | `PUT /secure/manifest/{uuid}`         |
-| Upload a file               | `POST /upload/{uuid}`          | `POST /secure/upload/{uuid}`          |
-| List available files        | `GET /download/{uuid}`         | `GET /secure/download/{uuid}`         |
-| Download a file             | `GET /download/{uuid}/{slug}`  | `GET /secure/download/{uuid}/{slug}`  |
-| Fetch a preview             | `GET /thumbnail/{uuid}/{slug}` | `GET /secure/thumbnail/{uuid}/{slug}` |
-| Read encryption settings    | —                              | `GET /secure/manifest/{uuid}`         |
-| Recheck the deadline        | `HEAD /transfer/{uuid}`        | `HEAD /secure/transfer/{uuid}`        |
-
-For outgoing transfers, the client sends the sender token only with manifest and upload requests. It releases the token when uploads finish. Public checks match each receipt to a listing by `slug` and check both the file expiry and transfer deadline. The app draws the QR code locally from the same public web address used by **Copy link**, either `/download/{uuid}` or `/secure/download/{uuid}`. Neither includes the API prefix, sender token or key.
+For outgoing transfers, the client sends the sender token only with manifest and upload requests. It releases the token when uploads finish. Public checks match each receipt’s `uuid` to the current listing and check both the file expiry and transfer deadline. The app draws the QR code locally from the same public web address used by **Copy link**, either `/download/{transferUuid}` or `/secure/download/{transferUuid}`. Neither includes the API prefix, sender token or key.
 
 ### Reverse Copy requests
 
-- `POST /receive` starts a session with mode `standard` or `secure`. The invitation opens `/send/{uuid}#<writeToken>` or `/secure/send/{uuid}#<writeToken>` on the website. The QR code and copied link include the write token in the URL fragment.
-- Windows uses the token as a bearer credential for `GET` and `DELETE /receive/{uuid}?mode={mode}` and `POST /event-tickets`. Each WebSocket subscription at `wss://snapcopy.cc/api/v2/events` uses a fresh, single-use ticket. The app rechecks status after subscribing, after changes and when receiving ends. If live updates fail, it checks over HTTP every ten seconds while the view is open, respecting the server’s retry delay.
-- Closing the invitation releases the credential. Listings, manifests, previews and downloads use the public read routes above. A file must still match its reviewed metadata before Windows gives the temporary download its final name.
+- `POST /receive` starts a session with mode `standard` or `secure`. The invitation opens `/send/{transferUuid}#<writeToken>` or `/secure/send/{transferUuid}#<writeToken>` on the website. The QR code and copied link include the write token in the URL fragment.
+- Windows uses the token as a bearer credential for `GET` and `DELETE /receive/{transferUuid}?mode={mode}` and `POST /event-tickets`. Each WebSocket subscription at `wss://snapcopy.cc/api/v2/events` uses a fresh, single-use ticket. The app rechecks status after subscribing, after changes and when receiving ends. If live updates fail, it checks over HTTP every ten seconds while the view is open, respecting the server’s retry delay.
+- Closing the invitation releases the credential. Listings, manifests, previews and downloads use the public read routes above. Before giving a temporary download its final name, Windows validates the full listing and checks the reviewed UUID, metadata and expiry against the server clock.
 
 ## Install from source
 
@@ -319,7 +360,7 @@ dotnet run --project tests/ActivationError.Tests
 dotnet run --project tests/Packaging.Tests
 ```
 
-The suites cover selection, photo previews, v2 requests and errors, receive sessions, event ordering, safe filenames, overlapping and sequential downloads, cancellation, encrypted downloads, secure framing, retry and progress behavior, activation errors, Store configuration, dependencies, checksums and listing files. The transfer tests use a local HTTP filter so no files leave the PC.
+Each suite uses the [shared assertions](tests/Assertions.cs) and prints a count of passing checks. The [transfer tests](tests/Transfer.Tests/ReceiveTests.cs) simulate responses locally, including a file expiring during a save, a replacement with the same name and overlapping requests for the same row. No files leave the PC. The other checks cover selection, previews, secure transfers, retries, activation, package manifests, runtime dependencies, checksums and listing files.
 
 To test the Explorer commands before installation, pass a trusted local `.msix` or `.msixupload` to `dotnet run --project tests/ShellExtension.Tests -- --package <path-to-package>`. The [Store guide](docs/store/SUBMISSION.md#validate-and-certify) covers release package checks.
 

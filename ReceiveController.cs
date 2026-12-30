@@ -10,6 +10,8 @@ namespace SnapCopy {
     internal sealed class ReceiveController : IDisposable {
 
         private readonly CancellationTokenSource _lifetime = new CancellationTokenSource();
+        private readonly Dictionary<Guid, int> _current = new Dictionary<Guid, int>();
+        private DateTimeOffset _nextExpiry = DateTimeOffset.MaxValue;
         private CancellationTokenSource _watch;
         private CancellationTokenSource _check;
         private bool _pending;
@@ -36,6 +38,9 @@ namespace SnapCopy {
         internal event Action Changed;
 
         internal ReceiveController(bool secure) => Secure = secure;
+
+        internal bool IsCurrent(ReceivedFile file) => !Lifetime.IsCancellationRequested &&
+            _current.TryGetValue(file.FileId, out var index) && Files[index].Matches(file);
 
         internal async Task StartAsync(HttpClient client = null) {
 
@@ -264,7 +269,8 @@ namespace SnapCopy {
 
                     var listing = await Downloads.FilesAsync(token);
                     var now = Downloads.Now;
-                    files = listing.Where(file => file.Expires > now).ToList();
+                    listing.RemoveAll(file => file.Expires <= now);
+                    files = listing;
 
                 } catch (UploadError error) when (error.Status == 404) {
                     // A transfer can disappear between the status and the listing.
@@ -274,9 +280,32 @@ namespace SnapCopy {
             token.ThrowIfCancellationRequested();
             Error = null;
             _received |= files.Count > 0;
+            ReplaceFiles(files);
+        }
 
-            if (Files.Count == files.Count && Files.Zip(files, (a, b) => a.Matches(b)).All(same => same)) {
+        private void ReplaceFiles(IReadOnlyList<ReceivedFile> files) {
+
+            // A refresh usually repeats the same list or appends new arrivals.
+            var first = 0;
+            while (first < Files.Count && first < files.Count && Files[first].Matches(files[first])) {
+                first++;
+            }
+
+            if (first < Files.Count) {
+                // A replacement, removal or reorder can also change the earliest expiry.
+                first = 0;
+                _current.Clear();
+                _nextExpiry = DateTimeOffset.MaxValue;
+            } else if (first == files.Count) {
                 return;
+            }
+
+            for (var i = first; i < files.Count; i++) {
+                var file = files[i];
+                _current.Add(file.FileId, i);
+                if (file.Expires < _nextExpiry) {
+                    _nextExpiry = file.Expires;
+                }
             }
 
             Files = files;
@@ -304,7 +333,8 @@ namespace SnapCopy {
 
             } catch (Exception) {
 
-                Error = Active ? "Couldn’t close the invitation. Try again." : "Checking for the last files…";
+                Error = Active ? "Couldn’t close the invitation. Try again."
+                    : "Couldn’t check for the last files. Retrying automatically…";
                 _retryAt = DateTimeOffset.UtcNow.AddSeconds(10);
 
                 if (Active) {
@@ -337,11 +367,11 @@ namespace SnapCopy {
 
             var now = Downloads.Now;
 
-            if (Paused || !Files.Any(file => file.Expires <= now)) {
+            if (Paused || now < _nextExpiry) {
                 return;
             }
 
-            Files = Files.Where(file => file.Expires > now).ToList();
+            ReplaceFiles(Files.Where(file => file.Expires > now).ToList());
             Changed?.Invoke();
         }
 

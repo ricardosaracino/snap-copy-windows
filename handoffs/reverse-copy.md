@@ -2,25 +2,15 @@
 
 [Project handoffs](README.md) · [Shared feature brief](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/handoffs/reverse-copy.md) · [HTTP contract](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/HTTP.md)
 
-> Windows 2.1 follows the current web app and API. See [Receive files](../README.md#receive-files) and [Reverse Copy requests](../README.md#reverse-copy-requests). The private upload link authorizes the sender directly. Downloads go directly to the Windows Downloads folder or to the folder chosen through **Receive with Snap Copy** in File Explorer. The matching code below is from the original proposal.
+## Windows flow
 
-Receive phone files into a reviewed Windows folder.
-
-Depends on authorized receive scopes and the shared event channel.
-
-Related handoffs — [Shared WebSockets](websockets.md)
-
-## Integration points
-
-Add Receive beside the existing selection actions in `PreviewView.xaml`. Extend `TransferApi.cs` with invitation operations, full file metadata and streamed downloads. Keep upload verification calls intact.
-
-## Implementation
-
-1. Open a waiting view, default to Downloads unless File Explorer supplied a folder, render the send QR and check the matching code. Show incoming files and require a download action. Build Secure manifest reading, decryption and verification before enabling Secure receive.
-2. Write into temporary output, reject traversal and reserved names, resolve collisions without overwriting and finalize after success. Later add Receive with Snap Copy to `ShellExtension/ShareCommand.cpp` with a validated folder activation and packaging updates.
+1. Start from the [transfer menu](../TransferHeader.xaml) or choose **Receive with Snap Copy** on a folder or its background. The [Explorer command](../ShellExtension/ShareCommand.cpp) opens Standard Copy with that folder as the destination. Starting from the app uses [Windows Downloads](../DownloadDestination.cs) after a one-time folder grant.
+2. [ReceiveSession](../ReceiveSession.cs) creates a private invitation. The sender scans the QR code or opens the link. The link authorizes uploads directly. For Secure Copy, the sender shares the key separately and the recipient enters it on Windows.
+3. [ReceiveController](../ReceiveController.cs) refreshes the file list on [notifications](websockets.md). The recipient reviews each file and chooses a download action. See [Receive files](../README.md#receive-files) for controls and [Reverse Copy requests](../README.md#reverse-copy-requests) for routes and credentials.
+4. [ReceiveFiles](../ReceiveFiles.cs) writes to a temporary file in the destination. It validates names, checks the [file UUID](file-uuids.md), metadata and expiry again, and gives the completed file a unique name. [SecureDownload](../SecureDownload.cs) verifies encrypted filenames, previews and file contents. The app never opens a received file automatically.
 
 ## Acceptance
 
-Test direct saves to Downloads, Explorer destinations, read-only folders, duplicate filenames, Explorer activation during upload, a replaced item, low disk and an invalid key. Never auto-open an incoming file.
+Run the [receive tests](../tests/Transfer.Tests/ReceiveTests.cs) for both modes. Cover replacements, expired files, duplicate names, failed writes, interruption and an invalid key. In a packaged app, check the first Downloads grant, an Explorer destination, a read-only folder and activation during a transfer.
 
-**Cross-client check [RC](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/TESTING.md#scenarios)** — Receive two phone files on the PC, reject a second claimant and verify the phone alone can write. A closed invitation cannot publish another file.
+**Cross-client check [RC](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/TESTING.md#scenarios)** — Send two photos from a phone. Save one, close the invitation and verify the phone can no longer add files. Check that the saved photo remains in the selected folder.

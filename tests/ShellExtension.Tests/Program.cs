@@ -45,7 +45,9 @@ internal static class Program
             CheckState(command, [first], 0, "A file is enabled");
             CheckState(command, [first, second], 0, "Multiple files and arbitrary extensions are enabled");
             CheckState(command, [folder], 2, "Folders are hidden");
+            CheckState(command, [directory, folder], 2, "Multiple folders are hidden");
             CheckState(command, [first, folder], 2, "Mixed file and folder selections are hidden");
+            CheckState(command, [folder, first], 2, "Folder order does not affect file sharing");
 
             CheckState(receive, [folder], 0, "Receive is enabled on a single folder");
             CheckState(receive, [directory, folder], 2, "Receive is hidden on multiple folders");
@@ -55,10 +57,11 @@ internal static class Program
             if (invoke)
             {
                 using var selection = new Selection([first, second]);
-                Check(command.Invoke(selection.Items, IntPtr.Zero));
+                CheckResult(command.Invoke(selection.Items, IntPtr.Zero));
                 Console.WriteLine("PASS: Activated Snap Copy with two generated files.");
                 Console.WriteLine("Sample folder retained for manual cleanup after testing: " + directory);
             }
+            Summary("Explorer");
             return 0;
         }
         catch (Exception error)
@@ -77,19 +80,19 @@ internal static class Program
 
     private static void CheckCommandMetadata(IExplorerCommand command, Guid id, string name, string description)
     {
-        Check(command.GetTitle(IntPtr.Zero, out string title));
-        Assert(title == name, $"{name} menu title");
-        Check(command.GetToolTip(IntPtr.Zero, out string tooltip));
-        Assert(tooltip == description, $"{name} tooltip");
-        Check(command.GetCanonicalName(out Guid canonical));
-        Assert(canonical == id, $"{name} command identity");
-        Check(command.GetFlags(out uint flags));
-        Assert(flags == 0, $"{name} is a direct command without a submenu");
-        Check(command.GetIcon(IntPtr.Zero, out string icon));
-        Assert(icon.EndsWith(",-101") && File.Exists(icon[..^5]), $"{name} packaged icon resource");
-        Check(command.GetState(IntPtr.Zero, false, out uint emptyState));
-        Assert(emptyState == 2, $"{name} is hidden without a selection or an Explorer view");
-        Assert(command.Invoke(IntPtr.Zero, IntPtr.Zero) < 0, $"{name} rejects invocation without a target");
+        CheckResult(command.GetTitle(IntPtr.Zero, out string title));
+        Check(title == name, $"{name} menu title");
+        CheckResult(command.GetToolTip(IntPtr.Zero, out string tooltip));
+        Check(tooltip == description, $"{name} tooltip");
+        CheckResult(command.GetCanonicalName(out Guid canonical));
+        Check(canonical == id, $"{name} command identity");
+        CheckResult(command.GetFlags(out uint flags));
+        Check(flags == 0, $"{name} is a direct command without a submenu");
+        CheckResult(command.GetIcon(IntPtr.Zero, out string icon));
+        Check(icon.EndsWith(",-101") && File.Exists(icon[..^5]), $"{name} packaged icon resource");
+        CheckResult(command.GetState(IntPtr.Zero, false, out uint emptyState));
+        Check(emptyState == 2, $"{name} is hidden without a selection or an Explorer view");
+        Check(command.Invoke(IntPtr.Zero, IntPtr.Zero) < 0, $"{name} rejects invocation without a target");
     }
 
     private static IExplorerCommand CreateCommand(IntPtr library, Guid classId)
@@ -97,17 +100,17 @@ internal static class Program
         Guid interfaceId = typeof(IExplorerCommand).GUID;
         if (library == IntPtr.Zero)
         {
-            Check(Native.CoCreateInstance(ref classId, IntPtr.Zero, 4, ref interfaceId, out IExplorerCommand installed));
+            CheckResult(Native.CoCreateInstance(ref classId, IntPtr.Zero, 4, ref interfaceId, out IExplorerCommand installed));
             return installed;
         }
 
         var getFactory = Marshal.GetDelegateForFunctionPointer<GetClassObject>(
             NativeLibrary.GetExport(library, "DllGetClassObject"));
         Guid factoryId = typeof(IClassFactory).GUID;
-        Check(getFactory(ref classId, ref factoryId, out IClassFactory factory));
+        CheckResult(getFactory(ref classId, ref factoryId, out IClassFactory factory));
         try
         {
-            Check(factory.CreateInstance(IntPtr.Zero, ref interfaceId, out IExplorerCommand command));
+            CheckResult(factory.CreateInstance(IntPtr.Zero, ref interfaceId, out IExplorerCommand command));
             return command;
         }
         finally { Marshal.FinalReleaseComObject(factory); }
@@ -128,16 +131,11 @@ internal static class Program
     private static void CheckState(IExplorerCommand command, string[] paths, uint expected, string description)
     {
         using var selection = new Selection(paths);
-        Check(command.GetState(selection.Items, false, out uint state));
-        Assert(state == expected, description);
+        CheckResult(command.GetState(selection.Items, false, out uint state));
+        Check(state == expected, description);
     }
 
-    private static void Check(int result) => Marshal.ThrowExceptionForHR(result);
-    private static void Assert(bool condition, string description)
-    {
-        if (!condition) throw new InvalidOperationException(description);
-        Console.WriteLine("PASS: " + description);
-    }
+    private static void CheckResult(int result) => Marshal.ThrowExceptionForHR(result);
 
     private sealed class Selection : IDisposable
     {
@@ -148,8 +146,8 @@ internal static class Program
             try
             {
                 for (int index = 0; index < paths.Length; index++)
-                    Check(Native.SHParseDisplayName(paths[index], IntPtr.Zero, out pidls[index], 0, out _));
-                Check(Native.SHCreateShellItemArrayFromIDLists((uint)pidls.Length, pidls, out IntPtr items));
+                    CheckResult(Native.SHParseDisplayName(paths[index], IntPtr.Zero, out pidls[index], 0, out _));
+                CheckResult(Native.SHCreateShellItemArrayFromIDLists((uint)pidls.Length, pidls, out IntPtr items));
                 Items = items;
             }
             finally

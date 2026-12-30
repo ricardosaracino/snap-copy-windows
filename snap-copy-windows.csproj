@@ -38,6 +38,10 @@
     </Compile>
     <Compile Include="ButtonCursor.cs" />
     <Compile Include="CopyLinkFeedback.cs" />
+    <Page Include="ErrorSection.xaml" />
+    <Compile Include="ErrorSection.xaml.cs">
+      <DependentUpon>ErrorSection.xaml</DependentUpon>
+    </Compile>
     <Page Include="TransferHeader.xaml" />
     <Compile Include="TransferHeader.xaml.cs">
       <DependentUpon>TransferHeader.xaml</DependentUpon>

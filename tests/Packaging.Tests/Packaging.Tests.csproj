@@ -8,6 +8,7 @@
     <RunWorkingDirectory>$(MSBuildProjectDirectory)\..\..</RunWorkingDirectory>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Assertions.cs" Link="Assertions.cs" />
     <ProjectReference Include="../../Packaging/Tool/Packaging.csproj" />
   </ItemGroup>
 </Project>
