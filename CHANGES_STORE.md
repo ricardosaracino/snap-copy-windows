@@ -2,14 +2,13 @@
 
 ## Unreleased
 
-- Find errors below the screen heading, under the affected key field or beside the file that needs attention. All errors use the same red.
-- Keep download progress responsive when receiving many files.
-- If a file expires during a download, Snap Copy discards the unfinished copy and keeps your earlier saves intact.
-
 ## [2.1.1.0] - Draft
 
 - When a sender replaces a file, review the new copy with its own preview and download status. A download you already started won’t switch to the replacement.
+- If a file expires during a download, Snap Copy discards the unfinished copy and keeps your earlier saves intact.
 - Keep using other files while downloads run. Skip a waiting file by clearing its checkbox. Sequential locks the list until it finishes or you select Cancel.
+- Keep download progress responsive when receiving many files.
+- Find errors below the screen heading, under the affected key field or beside the file that needs attention. All errors use the same red.
 - Spot file actions with round highlights. Dialogs fit inside the card and keep their buttons visible when you scroll.
 
 ## [2.1.0.0] - Draft
