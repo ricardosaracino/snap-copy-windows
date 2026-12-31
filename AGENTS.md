@@ -1,6 +1,18 @@
-# Snap Copy for Windows
+# Agent instructions for Snap Copy Windows
 
-Run the applicable checks below after every edit. Work from the repository root in PowerShell. Limit formatting to files you changed and preserve unrelated edits.
+## Start here
+
+[README](README.md) · [Privacy policy](PRIVACY.md) · [License](LICENSE) · [Handoffs](handoffs/README.md) · [Changelog](CHANGES.md)
+
+Run `git status --short` and review the relevant diff before editing. Preserve unrelated changes.
+
+| Task          | Where to start                                                                                                                                                                                                              |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Activation    | Trace [App](App.xaml.cs), [Explorer commands](ShellExtension/ShareCommand.cpp) and the [package manifest](Package.appxmanifest) before changing how files enter the app.                                                    |
+| Transfer flow | Follow [upload approval](UploadPrivacy.cs) into the [upload queue](UploadQueue.cs). For receiving, trace [ReceiveController](ReceiveController.cs), [events](TransferEvents.cs) and the [download queue](DownloadQueue.cs). |
+| Verification  | Start with `dotnet run --project tests/Transfer.Tests` on Windows. Follow [build and test](#build-and-test) for activation, retry, packaging and shell checks.                                                              |
+
+Run the applicable checks below after every edit. Work from the repository root in PowerShell. Limit formatting to files you changed.
 
 ## Project scope
 
@@ -99,7 +111,13 @@ Fix issues introduced by the change, rerun affected checks, and review the diff.
 - Keep all five Store screenshots in listing order below the [README](README.md) introduction. Use a table without headings, with two images in each of the first two rows and the fifth spanning both columns. Give each image descriptive alt text and link it to its full-size original.
 - Follow the [project scope](#project-scope) rules for architecture changes. Regenerate any linked diagram image from the same Mermaid block. Preview the README at desktop and mobile widths and check that the screenshots, diagram and links work.
 
-## Commit Messages
+## Documentation and handoff
+
+- Keep the README introduction and navigation above the detailed sections. Preserve section anchors, examples and third-party notices.
+- Check relative links, heading targets and the final diff. Keep policy wording and licensing terms intact during layout changes.
+- Summarize the change, checks run, remaining risks and next step if work is unfinished. Record the activation path and whether the check used a development build or a Store package.
+
+## Commit messages
 
 - Never create or amend a Git commit.
 - Leave all changes uncommitted for manual review.

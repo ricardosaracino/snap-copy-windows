@@ -2,9 +2,9 @@
 
 Send files from your Windows PC or receive them from a phone or another device. Scan a QR code or copy a link. Choose Secure Copy when you want to protect the files with a separate key. No account is required.
 
-**[Download Snap Copy for Windows from the Microsoft Store](https://apps.microsoft.com/detail/9N5R51NHG5RN)**
+**[Download Snap Copy for Windows from the Microsoft Store](https://apps.microsoft.com/detail/9N5R51NHG5RN)** · [Share files](#share-files) · [Receive files](#receive-files) · [Architecture](#architecture) · [Install from source](#install-from-source) · [Store build](#microsoft-store-build) · [Support](mailto:support@snapcopy.cc)
 
-[Share files](#share-files) · [Receive files](#receive-files) · [Privacy](PRIVACY.md) · [Architecture](#architecture) · [Install from source](#install-from-source) · [Store build](#microsoft-store-build) · [Support](mailto:support@snapcopy.cc) · [MIT license](LICENSE)
+[Privacy policy](PRIVACY.md) · [MIT license](LICENSE) · [Agent guide](AGENTS.md) · [Changelog](CHANGES.md)
 
 <table>
   <tr>
@@ -376,10 +376,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build-Store.ps1 -Previ
 
 The [packaging tool](Packaging/Tool/Program.cs) verifies the upload archive and companion test package under `bin\Store\Preview`. It leaves the registered app unchanged. For a release, follow the [submission guide](docs/store/SUBMISSION.md) to configure the reserved identity, review the [listing and seven images](docs/store/LISTING.md#listing-assets), build the upload and complete certification checks.
 
-## Credits and license
+<a id="credits-and-license"></a>
 
-Snap Copy for Windows works with the [web app](https://github.com/ricardosaracino/snap-copy) and [API](https://github.com/ricardosaracino/snap-copy-api). The [Windows icons](Assets/README.md) derive from the [web app icon](https://github.com/ricardosaracino/snap-copy/blob/main/src/icon.png) under its [MIT license](Assets/LICENSE.txt). See the [artwork guide](docs/README.md) for the Windows, Store and GitHub graphics and the [sample photo list](tests/fixtures/photos/README.md) for photo credits.
+## License
+
+[MIT License](LICENSE) · Copyright © 2026 Ricardo Saracino
+
+Snap Copy for Windows works with the [web app](https://github.com/ricardosaracino/snap-copy-web) and [API](https://github.com/ricardosaracino/snap-copy-api). The [Windows icons](Assets/README.md) derive from the [web app icon](https://github.com/ricardosaracino/snap-copy-web/blob/main/src/icon.png) under its [MIT license](Assets/LICENSE.txt). See the [artwork guide](docs/README.md) for the Windows, Store and GitHub graphics and the [sample photo list](tests/fixtures/photos/README.md) for photo credits.
 
 The package includes notices for [Open Sans](Licenses/OpenSans.txt), [libsodium](Licenses/libsodium.txt), [WebP](Licenses/WebP.txt), the [English passphrase list](Licenses/Bip39.txt), [QRCoder](Licenses/QRCoder.txt), [.NET](Licenses/DotNet.txt) and [third-party components](Licenses/DotNet-ThirdParty.txt).
-
-Copyright © 2026 Ricardo Saracino. Licensed under the [MIT License](LICENSE).

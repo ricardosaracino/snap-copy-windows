@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Technical Changes
+
+- Align README navigation and privacy formatting. Add [agent instructions](AGENTS.md#start-here) for Windows activation, uploads and receiving.
+
 ## [2.1.1.0] - Draft
 
 ### Improved

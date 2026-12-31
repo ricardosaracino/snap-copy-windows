@@ -1,6 +1,6 @@
-# Snap Copy for Windows privacy policy
+# Snap Copy for Windows Privacy Policy
 
-Last updated December 28, 2026
+Last updated: 2026-12-28
 
 This policy covers Snap Copy for Windows 2.1 from the Microsoft Store and its connection to [snapcopy.cc](https://snapcopy.cc). You can share files without an account. The Windows app includes no advertising or analytics SDKs.
 
