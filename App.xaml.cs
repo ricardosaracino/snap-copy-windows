@@ -8,14 +8,13 @@ using Windows.Storage;
 using Windows.UI;
 using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media;
 
 namespace SnapCopy {
     public sealed partial class App {
 
-        // Fit the QR code, a two-line share link and both actions without scrolling.
-        private static readonly Size DefaultWindowSize = new Size(550, 728);
+        // UWP sizes the content area. Windows adds the title bar and frame.
+        private static readonly Size DefaultWindowSize = new Size(589, 848);
 
         public App() {
 
@@ -81,13 +80,7 @@ namespace SnapCopy {
 
             operation?.ReportStarted();
 
-            Window.Current.Content = new ScrollViewer {
-                Background = transfer.View.Background,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Content = transfer.View
-            };
+            Window.Current.Content = transfer.View;
             Window.Current.Activate();
 
             return transfer.UploadAsync(files, totalBytes);
@@ -102,7 +95,7 @@ namespace SnapCopy {
                     throw new InvalidOperationException("Choose a single folder to receive files.");
                 }
 
-                if (Window.Current.Content is ScrollViewer viewer && viewer.Content is ShareView transfer) {
+                if (Window.Current.Content is ShareView transfer) {
                     Window.Current.Activate();
 
                     if (!await transfer.ConfirmNewTransferAsync(receive)) {

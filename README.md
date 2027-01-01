@@ -15,7 +15,7 @@ Send files from your Windows PC or receive them from a phone or another device. 
     </td>
     <td>
       <a href="docs/store/02-review-files.png">
-        <img src="docs/store/02-review-files.png" alt="Reviewing filenames and sizes with the transfer menu at the top right" />
+        <img src="docs/store/02-review-files.png" alt="Reviewing files with Burn all above the list and an individual flame beside each file" />
       </a>
     </td>
   </tr>
@@ -34,7 +34,7 @@ Send files from your Windows PC or receive them from a phone or another device. 
   <tr>
     <td colspan="2">
       <a href="docs/store/05-ready-to-share.png">
-        <img src="docs/store/05-ready-to-share.png" alt="Ready to share with a QR code, Close and Copy link for 14 uploaded files" />
+        <img src="docs/store/05-ready-to-share.png" alt="Ready to share with transfer totals, View files, a QR code, Close and Copy link" />
       </a>
     </td>
   </tr>
@@ -79,7 +79,7 @@ Open the [transfer menu](docs/transfer-menu.png) at the top right. It shows the 
     </td>
     <td>
       <a href="docs/secure-ready.png">
-        <img src="docs/secure-ready.png" alt="Ready to share with a QR code for encrypted files and a reminder to send the key separately" />
+        <img src="docs/secure-ready.png" alt="Ready to share with upload and delivery totals above the Secure Copy QR code" />
       </a>
     </td>
   </tr>
@@ -88,9 +88,12 @@ Open the [transfer menu](docs/transfer-menu.png) at the top right. It shows the 
 ### Review and upload
 
 1. [Review the filenames and sizes](docs/store/02-review-files.png). Hover over a thumbnail for a [larger photo preview](docs/store/03-photo-preview.png). Hover over **×** to see a gray circle. Select it to remove the file from the list. The original stays on disk.
-2. Select **Standard share** or **Secure share**. If the upload notice appears, review it and choose **Upload** to continue or **Cancel** to return to the list.
-3. Keep the window open and [follow the upload](docs/store/04-uploading-files.png). Snap Copy retries temporary failures once. Select **Pause** to [see how many files finished](docs/upload-paused.png). The button changes to **Resume**, which restarts the interrupted file and skips completed files.
-4. When [Ready to share](docs/store/05-ready-to-share.png) appears, scan the QR code or choose **Copy link**. The button shows **Copied** for two seconds after each copy. For Secure Copy, send the key separately. Select **Close** to exit or select the **Snap Copy** logo to start again in the same window. Copy your link first. Uploaded files remain available until they expire.
+2. Leave burn off to allow repeated downloads. To remove a shared copy after its first confirmed download, select the flame beside that file or select **Burn all** at the top right of the list. A browser may confirm before saving to disk, even if the user cancels the save.
+3. Select **Standard share** or **Secure share**. If the upload notice appears, review it and choose **Upload** to continue or **Cancel** to return to the list.
+4. Keep the window open and [follow the upload](docs/store/04-uploading-files.png). Snap Copy retries temporary failures once. Select **Pause** to [see how many files finished](docs/upload-paused.png). The button changes to **Resume**, which restarts the interrupted file and skips completed files.
+5. When [Ready to share](docs/store/05-ready-to-share.png) appears, scan the QR code or choose **Copy link**. The button shows **Copied** for two seconds after each copy. For Secure Copy, send the key separately. Select **Close** to exit or select the **Snap Copy** logo to start again in the same window. Copy your link first. Uploaded files remain available until they expire, burn or you delete them.
+6. Find the uploaded, failed, transferred and burned counts under **Ready to share**. Select [**View files**](docs/transfer-status.png) to check individual receipts and adjust burn settings on files that haven’t transferred. Choose **Show QR code** on the left to return. Closing this window ends access to these controls.
+7. To stop sharing one file, select **×** beside its flame and confirm **Delete**. The other files stay available. To remove all shared copies and revoke the link, select **Delete all** and confirm. Your originals and any copies already saved by recipients stay in place.
 
 To stop an upload, select **Cancel** and then **Close**. In the confirmation dialog, **Continue** only dismisses the dialog. A running upload keeps going and a paused upload stays paused.
 
@@ -105,17 +108,24 @@ If you choose **Share with Snap Copy** or **Receive with Snap Copy** while an up
 - **Cancel** keeps the current transfer open. Choose this if you need to copy its link.
 - **Continue** stops any unfinished upload and opens the new files for review or starts receiving in the chosen folder.
 
-The next transfer gets its own link. Files already uploaded remain available through the previous link until they expire.
+The next transfer gets its own link. Files already uploaded remain available through the previous link until they expire or burn.
 
 [See the confirmation dialog](docs/new-transfer.png)
 
 ### Check the result
 
+The totals below **Ready to share** are light gray. If any files fail, the failure count appears in red. In **View files**, look below each filename for the original size and local expiration date and time. The status appears beside the flame. The flame is gray when burn is off and orange when it’s on.
+
+- **Uploaded** appears in green when Snap Copy accepts the file.
+- **Transferred** appears in green when a recipient’s app confirms a download. Each file counts once. This does not identify the recipient or prove they opened the file.
+- **Burned** appears briefly in red when the service removes the shared copy. The transferred total includes burned files. Your original stays on disk. The counts remain visible after the last shared copy burns.
 - **Some files failed.** Check the rows under the heading for each filename and the reason it failed. Start another transfer for the missing files.
 - **No files shared** or **Check transfer**. Read the message under the heading. Snap Copy enables sharing only when it can match at least one upload receipt to an available file.
 - **Files unavailable.** Files expire individually, normally after an hour. If a recipient still needs a file, share it again from the original.
 
 ## Receive files
+
+Windows receives files through **Reverse Copy**. The sender can see which files you save. An orange flame means Snap Copy removes the shared copy after Windows confirms the save. Your saved file stays on your PC.
 
 **From File Explorer**, right-click a folder or empty space inside it and choose **Receive with Snap Copy**. Standard Copy opens with that folder as the destination. Nothing is saved until you choose a download action. Switching to Secure Copy keeps the same destination.
 
@@ -123,7 +133,7 @@ The next transfer gets its own link. Files already uploaded remain available thr
 2. On the sending device, scan the QR code or open the private upload link from **Copy link**. Choose the files there and start the upload. Keep the Windows app open.
 3. For Secure Copy, enter the sender’s key on Windows. Use the eye button to check it, then select **Continue**.
 4. Review the files as they arrive. Select a file’s download arrow to save it individually. To save a group, clear the checkboxes for any files you want to skip and choose **Download** or **Sequential**.
-5. Check the status under each filename. **Pending** is orange, **Saved** is green and **Failed** is red. Use the download arrow to retry a file. If a name is already taken, Windows gives the new file a unique name and keeps the original intact.
+5. Check the status under each filename. **Pending** is orange, **Saved** is green and **Failed** is red. **Burned** appears briefly in red before the row disappears. If Windows cannot confirm a save, check the destination before saving again. Use the download arrow to retry a file. If a name is already taken, Windows gives the new file a unique name and keeps the original intact.
 6. Once you’ve saved your files, select the **Snap Copy** logo or press **Esc** to close the invitation. Confirm before leaving behind unsaved files. During a download, **Cancel** or **Esc** stops the downloads first.
 
 | Download option                                        | While files are saving                                                                                                                   |
@@ -131,7 +141,7 @@ The next transfer gets its own link. Files already uploaded remain available thr
 | [Download](docs/download-active.png) or a file’s arrow | Save up to three files at once. Only the rows being saved are disabled. You can start another file or uncheck a waiting file to skip it. |
 | [Sequential](docs/sequential-active.png)               | Save one file at a time in list order. The list and navigation stay locked until the queue finishes or you select **Cancel**.            |
 
-**Keep the invitation private.** Anyone with the receive QR code or link can add, replace or delete files and end the session. The sender’s deadline appears below the instructions on the invitation and above **Key** on the unlock screen. When the file list opens, the progress bar and saved count appear above the download buttons. The invitation expires within ten minutes. You can still save files until their individual expiry times. The app checks automatically if live updates stop. If you leave before any files arrive, **Cancel** closes the invitation.
+**Keep the invitation private.** Anyone with the receive QR code or link can add, replace or delete files and end the session. The sender’s deadline appears below the instructions on the invitation and above **Key** on the unlock screen. The saved, failed and burned counts appear above the file list. The progress bar stays directly below the counts while you scroll. It disappears when all files are saved and returns when another file arrives or you start another download. Burned files still count as saved after their rows disappear. The invitation expires within ten minutes. You can still save files until their individual expiry times. The app checks automatically if live updates stop. If you leave before any files arrive, **Cancel** closes the invitation.
 
 <table>
   <tr>
@@ -147,7 +157,7 @@ The next transfer gets its own link. Files already uploaded remain available thr
     </td>
     <td>
       <a href="docs/received-files.png">
-        <img src="docs/received-files.png" alt="One photo marked Saved in green and two marked Pending in orange, with the progress bar above Sequential and Download" />
+        <img src="docs/received-files.png" alt="Saved, failed and burned counts with a progress bar directly below, followed by one saved photo and two pending photos" />
       </a>
     </td>
   </tr>
@@ -219,97 +229,127 @@ During a transfer, [`ShareView`](ShareView.xaml.cs) or [`ReceiveView`](ReceiveVi
 
 [`ReceiveController`](ReceiveController.cs) manages a [`ReceiveSession`](ReceiveSession.cs) and listens for changes through [`TransferEvents`](TransferEvents.cs). Notifications trigger a fresh HTTP check. The [receive screen](ReceiveView.xaml) displays [file rows](ReceiveItem.cs) from the resulting list. [`DownloadQueue`](DownloadQueue.cs) combines individual and bulk requests, schedules each file once and limits concurrent saves. The screen refreshes the listing after the last request finishes. [`TransferApi`](TransferApi.cs) handles the shared file listing and [streams downloads](ReceiveFiles.cs).
 
-Each [`ReceivedFile`](ReceiveFiles.cs) carries the transfer UUID, file UUID and stored filename separately. The controller indexes current files by UUID and tracks the next expiry. Progress updates use the change in bytes for the active row. A row keeps its selection, preview and download status only while the same file and metadata remain in that transfer. Replacing a file gives it a new UUID, even if the name, size and expiry are identical.
+Each [`ReceivedFile`](ReceiveFiles.cs) carries the transfer UUID, file UUID and stored filename separately. The controller indexes current files by UUID and tracks the next expiry. Progress updates use the change in bytes for the active row. A burn setting change updates the flame and its description in place. The row keeps its preview, selection and download status. The app still checks the reviewed burn setting before saving. Replacing a file gives it a new UUID, even if the name, size and expiry are identical.
 
 For app sessions, [`DownloadDestination`](DownloadDestination.cs) checks the folder in the [Windows future-access list](https://learn.microsoft.com/en-us/windows/uwp/files/how-to-track-recently-used-files-and-folders#future-access-list) against [the current Downloads path](https://learn.microsoft.com/en-us/uwp/api/windows.storage.userdatapaths.downloads). It opens the folder picker only when a matching grant is unavailable. Explorer sessions use the supplied `StorageFolder`. Both directions draw their codes with [`TransferQr`](TransferQr.cs).
 
 Dashed arrows mark the Secure Copy path.
 
+**Windows entry points**
+
 ```mermaid
 flowchart TD
+  explorer[File Explorer] --> ShareCommand
+  explorer -->|Folder or background| ReceiveCommand
+  ShareCommand -->|SnapCopyShare| App
+  ReceiveCommand -->|SnapCopyReceive| App
   Start --> App
-  explorer[File Explorer] --> command[ShareCommand]
-  command -->|SnapCopyShare| App
-  explorer -->|Folder or background| destination[ReceiveCommand]
-  destination -->|SnapCopyReceive| App
   share[Windows Share] --> App
-  App --> preview[PreviewView]
-  preview -->|Receive mode or folder| receive[ReceiveView]
-  preview -.-> key[SecureKeyView]
-  preview --> header[TransferHeader]
-  receive --> header
-  key -.-> header
-  ShareView --> header
-  preview --> errors[ErrorSection]
-  receive --> errors
-  key -.-> errors
-  ShareView --> errors
-  receive --> controller[ReceiveController]
-  controller --> invite[ReceiveSession]
-  controller --> events[TransferEvents]
-  events -->|Ticket| invite
-  events <-->|wss /api/v2/events| backend[Snap Copy API]
-  invite -->|/api/v2/receive| backend
-  invite -->|/api/v2/event-tickets| backend
-  controller --> api[TransferApi]
-  api -->|Listing by file UUID| file[ReceivedFile]
-  receive --> row[ReceiveItem]
-  row --> file
-  row -->|Preview| api
-  receive -->|Schedule saves| DownloadQueue
-  DownloadQueue -->|Available slot| receive
-  receive -->|App downloads| DownloadDestination
-  DownloadDestination -->|First selection| FolderPicker
-  DownloadDestination -->|Remember Downloads| FutureAccessList
-  receive -->|Destination folder| api
-  api -->|Save files| StorageFolder
-  receive --> qr[TransferQr]
-  receive -.-> session[SecureTransfer]
-  preview --> FileSelection
-  preview --> settings[TransferSettings]
-  settings -->|Public limits| api
-  preview --> consent[UploadPrivacy]
-  consent -->|Approved| transfer[Transfer]
-  key -.-> session
-  transfer -.-> session
-  transfer --> ShareView
-  transfer --> qr
-  transfer --> UploadQueue
-  transfer --> TransferProgress
-  transfer -->|Confirm cancellation| consent
-  consent -.->|Upload count| TransferProgress
-  transfer --> api
-  transfer -.-> secure[SecureUpload]
-  secure -.-> session
-  api -.->|Verify originals and previews| session
-  api -->|/api/v2| backend
-  api -.->|/api/v2/secure| backend
+  App --> PreviewView
+  PreviewView -->|Receive mode or folder| ReceiveView
+  PreviewView -.-> SecureKeyView
+  PreviewView --> FileSelection
+  PreviewView --> TransferSettings
+  TransferSettings -->|Public limits| TransferApi
+```
+
+**Sending and private status**
+
+```mermaid
+flowchart TD
+  PreviewView --> UploadPrivacy
+  UploadPrivacy -->|Approved| Transfer
+  Transfer --> UploadQueue
+  Transfer --> TransferProgress
+  Transfer --> ShareView
+  ShareView --> SharedFile
+  Transfer --> TransferQr
+  Transfer -->|Upload, change burn or delete| TransferApi
+  TransferApi -->|Policy and receipt| SharedFile
+  SecureKeyView -.-> SecureTransfer
+  Transfer -.-> SecureUpload
+  SecureUpload -.-> SecureTransfer
+  TransferApi -->|/api/v2| backend[Snap Copy API]
+  TransferApi -.->|/api/v2/secure| backend
+```
+
+**Receiving and saving**
+
+```mermaid
+flowchart TD
+  ReceiveView --> ReceiveController
+  ReceiveController --> ReceiveSession
+  ReceiveView --> TransferQr
+  ReceiveView --> ReceiveItem
+  ReceiveItem --> ReceivedFile
+  ReceiveController --> TransferApi
+  ReceiveItem -->|Preview| TransferApi
+  TransferApi -->|Listing by UUID| ReceivedFile
+  TransferApi -.->|Verify originals and previews| SecureTransfer
+  ReceiveView -->|Schedule saves| DownloadQueue
+  DownloadQueue -->|Available slot| ReceiveView
+  ReceiveView --> DownloadDestination
+  DownloadDestination --> FolderPicker
+  DownloadDestination --> FutureAccessList
+  ReceiveView -->|Destination folder| TransferApi
+  TransferApi -->|Save files| StorageFolder
+TransferApi -->|Confirm after rename or release a failed download| Claims[Snap Copy API]
+```
+
+**Live updates**
+
+```mermaid
+flowchart TD
+  Transfer -->|Read private status| TransferApi
+  ReceiveController -->|Check invitation| ReceiveSession
+  TransferApi -->|Receipt ticket| TransferControl
+  ReceiveSession -->|Receive ticket| TransferControl
+  TransferControl -->|/api/v2/event-tickets| backend[Snap Copy API]
+  TransferControl -->|/api/v2/receive| backend
+  TransferControl -->|One-use ticket| TransferEvents
+  TransferEvents <-->|Ticket and validated events| TransferSocket
+  TransferSocket <-->|wss /api/v2/events| backend
+  TransferEvents -->|receipt.changed| Transfer
+  TransferEvents -->|receive.changed| ReceiveController
 ```
 
 [`SecureKeyView`](SecureKeyView.xaml.cs) creates a [`SecureTransfer`](SecureTransfer.cs) session. [`SecureUpload`](SecureUpload.cs) stages one encrypted file at a time and prepares optional encrypted WebP previews. A network retry reuses the encrypted filename and prepared bytes. When Windows receives a Secure Copy, [the download code](SecureDownload.cs) unlocks the manifest with the sender’s key. It uses the encrypted `filename` to decrypt the name and authenticate both the original and the preview.
 
 ### Requests and download links
 
-Production requests use `https://snapcopy.cc/api/v2`. The initial `GET /environment` loads public limits once per app session. All routes below are relative to that API base. Windows 2.1.1.0 requires a [file UUID](handoffs/file-uuids.md) in every upload receipt and every entry in `files`.
+Production requests use `https://snapcopy.cc/api/v2`. The initial `GET /environment` loads public limits once per app session. All routes below are relative to that API base. Windows 2.2.0.0 requires a [file UUID](handoffs/file-uuids.md) in every upload receipt and every entry in `files`.
 
-| Operation                   | Standard Copy                              | Secure Copy                                       |
-| --------------------------- | ------------------------------------------ | ------------------------------------------------- |
-| Create transfer             | `PUT /transfer/{transferUuid}`             | `PUT /secure/transfer/{transferUuid}`             |
-| Publish encryption settings | —                                          | `PUT /secure/manifest/{transferUuid}`             |
-| Upload a file               | `POST /upload/{transferUuid}`              | `POST /secure/upload/{transferUuid}`              |
-| List available files        | `GET /download/{transferUuid}`             | `GET /secure/download/{transferUuid}`             |
-| Download a file             | `GET /download/{transferUuid}/{fileUuid}`  | `GET /secure/download/{transferUuid}/{fileUuid}`  |
-| Fetch a preview             | `GET /thumbnail/{transferUuid}/{fileUuid}` | `GET /secure/thumbnail/{transferUuid}/{fileUuid}` |
-| Read encryption settings    | —                                          | `GET /secure/manifest/{transferUuid}`             |
-| Recheck the deadline        | `HEAD /transfer/{transferUuid}`            | `HEAD /secure/transfer/{transferUuid}`            |
+| Operation                   | Standard Copy                                            | Secure Copy                                                     |
+| --------------------------- | -------------------------------------------------------- | --------------------------------------------------------------- |
+| Create transfer             | `PUT /transfer/{transferUuid}`                           | `PUT /secure/transfer/{transferUuid}`                           |
+| Publish encryption settings | —                                                        | `PUT /secure/manifest/{transferUuid}`                           |
+| Upload a file               | `POST /upload/{transferUuid}`                            | `POST /secure/upload/{transferUuid}`                            |
+| Read private sender status  | `GET /transfer/{transferUuid}/status`                    | `GET /secure/transfer/{transferUuid}/status`                    |
+| Change burn settings        | `PUT /transfer/{transferUuid}/burn`                      | `PUT /secure/transfer/{transferUuid}/burn`                      |
+| Delete one shared copy      | `DELETE /upload/{transferUuid}/{fileUuid}`               | `DELETE /secure/upload/{transferUuid}/{fileUuid}`               |
+| Delete all and revoke link  | `DELETE /transfer/{transferUuid}`                        | `DELETE /secure/transfer/{transferUuid}`                        |
+| List available files        | `GET /download/{transferUuid}`                           | `GET /secure/download/{transferUuid}`                           |
+| Download a file             | `GET /download/{transferUuid}/{fileUuid}`                | `GET /secure/download/{transferUuid}/{fileUuid}`                |
+| Confirm a save              | `POST /transfer/{transferUuid}/claim/{fileUuid}/confirm` | `POST /secure/transfer/{transferUuid}/claim/{fileUuid}/confirm` |
+| Release a claim             | `DELETE /transfer/{transferUuid}/claim/{fileUuid}`       | `DELETE /secure/transfer/{transferUuid}/claim/{fileUuid}`       |
+| Fetch a preview             | `GET /thumbnail/{transferUuid}/{fileUuid}`               | `GET /secure/thumbnail/{transferUuid}/{fileUuid}`               |
+| Read encryption settings    | —                                                        | `GET /secure/manifest/{transferUuid}`                           |
+| Recheck the deadline        | `HEAD /transfer/{transferUuid}`                          | `HEAD /secure/transfer/{transferUuid}`                          |
 
-For outgoing transfers, the client sends the sender token only with manifest and upload requests. It releases the token when uploads finish. Public checks match each receipt’s `uuid` to the current listing and check both the file expiry and transfer deadline. The app draws the QR code locally from the same public web address used by **Copy link**, either `/download/{transferUuid}` or `/secure/download/{transferUuid}`. Neither includes the API prefix, sender token or key.
+[Sender status](SenderStatus.cs) reconciles the private file list and receipts by file UUID. A transfer grant must include distinct `writeToken` and `receiptToken` values. The write token authorizes uploads, manifest publication, burn changes and deletion. [Transfer](Transfer.cs) queues edits and deletions alongside receipt checks. Both delete requests send an empty body and require HTTP 204. Deleting one file leaves the transfer intact and does not count as a burn. Protected uploads include `X-Snap-Copy-Burn: 1`. All upload responses and file entries require a Boolean `burn` flag. Public listings contain only `files`. Both directions use the same original download and confirmation routes.
+
+[TransferControl](TransferControl.cs) requests a fresh ticket for each connection. [TransferSocket](TransferSocket.cs) opens the WebSocket and checks the subscription ID, event type, epoch and revision. Outgoing transfers use `receipt.changed` and invitations use `receive.changed`.
+
+[TransferEvents](TransferEvents.cs) groups changes over 200 ms and discards pending updates when the connection closes. While the view is active, it retries a lost connection with delays of up to 30 seconds. On subscription and after changes, Windows checks the invitation or reads [private sender status](SenderStatus.cs) over HTTP. A reconnect starts with a fresh check. Updates retain the QR code and selection. Only a confirmed burn receipt counts as a burn.
+
+The app draws the QR code locally from the same public address as **Copy link**, either `/download/{transferUuid}` or `/secure/download/{transferUuid}`. Neither includes a key or sender grant. The window discards browser recovery credentials and clears the remaining tokens when the transfer ends.
 
 ### Reverse Copy requests
 
 - `POST /receive` starts a session with mode `standard` or `secure`. The invitation opens `/send/{transferUuid}#<writeToken>` or `/secure/send/{transferUuid}#<writeToken>` on the website. The QR code and copied link include the write token in the URL fragment.
-- Windows uses the token as a bearer credential for `GET` and `DELETE /receive/{transferUuid}?mode={mode}` and `POST /event-tickets`. Each WebSocket subscription at `wss://snapcopy.cc/api/v2/events` uses a fresh, single-use ticket. The app rechecks status after subscribing, after changes and when receiving ends. If live updates fail, it checks over HTTP every ten seconds while the view is open, respecting the server’s retry delay.
-- Closing the invitation releases the credential. Listings, manifests, previews and downloads use the public read routes above. Before giving a temporary download its final name, Windows validates the full listing and checks the reviewed UUID, metadata and expiry against the server clock.
+- Windows uses the token as a bearer credential for `GET` and `DELETE /receive/{transferUuid}?mode={mode}` and `POST /event-tickets`. The GET response also supplies a distinct `receiptToken` for the sender. Windows validates it and uses the invitation credential for receive updates. Each WebSocket subscription at `wss://snapcopy.cc/api/v2/events` uses a fresh, single-use ticket. The app rechecks status after subscribing, after changes and when receiving ends. If live updates fail, it checks over HTTP every ten seconds while the view is open, respecting the server’s retry delay.
+- Closing the invitation ends write and sender status access. Listings, manifests, previews and downloads use the public read routes above. Each original GET returns `X-Snap-Copy-Claim` and, for protected files only, `X-Snap-Copy-Burn: 1`. Previews never claim a file.
+- [ReceiveFiles](ReceiveFiles.cs) verifies the bytes and rechecks the UUID, metadata, burn setting and expiry before renaming the temporary file. It sends the claim header to confirm after the rename or releases the claim on failure or cancellation. A lost confirmation can be retried with the same claim.
 
 ## Install from source
 

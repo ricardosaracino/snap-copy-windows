@@ -20,9 +20,10 @@ namespace SnapCopy {
         internal long Size { get; }
         internal DateTimeOffset Expires { get; }
         internal bool HasPreview { get; }
+        internal bool Burn { get; }
 
         internal ReceivedFile(Guid transferId, bool secure, Guid fileId, string name, long size,
-            DateTimeOffset expires, bool preview) {
+            DateTimeOffset expires, bool preview, bool burn) {
 
             TransferId = transferId;
             Secure = secure;
@@ -31,11 +32,15 @@ namespace SnapCopy {
             Size = size;
             Expires = expires;
             HasPreview = preview;
+            Burn = burn;
         }
 
-        internal bool Matches(ReceivedFile file) => TransferId == file.TransferId && Secure == file.Secure &&
+        // Burn can change on the same file. A download must still match the policy the recipient reviewed.
+        internal bool SameVersion(ReceivedFile file) => TransferId == file.TransferId && Secure == file.Secure &&
             FileId == file.FileId && Name == file.Name && Size == file.Size && Expires == file.Expires &&
             HasPreview == file.HasPreview;
+
+        internal bool Matches(ReceivedFile file) => Burn == file.Burn && SameVersion(file);
 
         internal string DisplayName(SecureTransfer key) {
 
@@ -88,8 +93,8 @@ namespace SnapCopy {
             }
         }
 
-        internal async Task<string> SaveAsync(ReceivedFile file, SecureTransfer key, StorageFolder folder,
-            CancellationToken cancellation, IProgress<long> progress = null) {
+        internal async Task<(string Name, bool Confirmed)> SaveAsync(ReceivedFile file, SecureTransfer key, StorageFolder folder,
+            CancellationToken cancellation, IProgress<long> progress = null, Action onBurning = null) {
 
             var name = file.DisplayName(key);
 
@@ -115,6 +120,7 @@ namespace SnapCopy {
             }
 
             StorageFile temp = null;
+            string claim = null;
 
             try {
 
@@ -124,7 +130,7 @@ namespace SnapCopy {
                 temp = await folder.CreateFileAsync(partName, CreationCollisionOption.FailIfExists);
 
                 using (var output = await temp.OpenStreamForWriteAsync()) {
-                    await DownloadAsync(file, key, output, false, cancellation, progress);
+                    claim = await DownloadAsync(file, key, output, false, cancellation, progress);
                     await output.FlushAsync(cancellation);
                 }
 
@@ -133,17 +139,54 @@ namespace SnapCopy {
                 var saved = temp.Name;
                 temp = null;
 
-                return saved;
+                // The file is already on disk. A canceled batch must not release this claim.
+                if (file.Burn) {
+                    onBurning?.Invoke();
+                }
+
+                return (saved, await FinishClaimAsync(file, claim, true));
 
             } finally {
 
                 if (temp != null) {
+                    if (claim != null) {
+                        await FinishClaimAsync(file, claim, false);
+                    }
                     await temp.DeleteAsync(StorageDeleteOption.PermanentDelete);
                 }
             }
         }
 
-        internal async Task DownloadAsync(ReceivedFile file, SecureTransfer key, Stream output, bool preview,
+        private const string ClaimHeader = "X-Snap-Copy-Claim";
+        private const string BurnHeader = "X-Snap-Copy-Burn";
+
+        private async Task<bool> FinishClaimAsync(ReceivedFile file, string claim, bool confirm) {
+
+            var path = $"{_baseUrl}/transfer/{_id:D}/claim/{file.FileId:D}" + (confirm ? "/confirm" : "");
+
+            for (var attempt = 0; ; attempt++) {
+                try {
+
+                    using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
+                    using (var request = new HttpRequestMessage(confirm ? HttpMethod.Post : HttpMethod.Delete, new Uri(path))) {
+                        request.Headers.Append(ClaimHeader, claim);
+                        var result = await SendAsync(request, timeout.Token, confirm ? 200 : 204);
+
+                        return !confirm || ReadFlag(result, "burned") == file.Burn;
+                    }
+                } catch (Exception error) {
+
+                    // Retry the same claim only. Never repeat a save or release an uncertain confirmation.
+                    if (attempt > 0 || (!UploadError.CanRetry(error) && !(error is UploadError api && api.Status == 409))) {
+                        return false;
+                    }
+
+                    await Task.Delay(250);
+                }
+            }
+        }
+
+        internal async Task<string> DownloadAsync(ReceivedFile file, SecureTransfer key, Stream output, bool preview,
             CancellationToken cancellation, IProgress<long> progress = null) {
 
             if (file.TransferId != _id || file.Secure != Secure || file.FileId == Guid.Empty ||
@@ -155,35 +198,64 @@ namespace SnapCopy {
             var route = preview ? "thumbnail" : "download";
             var uri = new Uri($"{_baseUrl}/{route}/{_id:D}/{file.FileId:D}");
 
-            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
-            using (var request = new HttpRequestMessage(HttpMethod.Get, uri)) {
-                timeout.CancelAfter(TimeSpan.FromSeconds(preview ? 15 : 600));
-                var token = timeout.Token;
+            string claim = null;
 
-                using (var response = await _client.SendRequestAsync(request, HttpCompletionOption.ResponseHeadersRead).AsTask(token)) {
-                    if (response.StatusCode != HttpStatusCode.Ok) {
-                        throw new UploadError((int)response.StatusCode);
-                    }
+            try {
+                using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
+                using (var request = new HttpRequestMessage(HttpMethod.Get, uri)) {
+                    timeout.CancelAfter(TimeSpan.FromSeconds(preview ? 15 : 600));
+                    var token = timeout.Token;
 
-                    var size = checked((long)(response.Content.Headers.ContentLength ?? throw new InvalidDataException()));
+                    using (var response = await _client.SendRequestAsync(request, HttpCompletionOption.ResponseHeadersRead).AsTask(token)) {
+                        if (response.StatusCode != HttpStatusCode.Ok) {
+                            throw new UploadError((int)response.StatusCode);
+                        }
 
-                    if (preview ? size <= 0 || size > 1048617 : size != file.Size) {
-                        throw new InvalidDataException("File size changed.");
-                    }
-
-                    using (var input = (await response.Content.ReadAsInputStreamAsync().AsTask(token)).AsStreamForRead()) {
-                        if (Secure) {
-                            await key.DecryptAsync(input, output, file.Name, size, preview, token, progress);
+                        var hasBurn = response.Headers.TryGetValue(BurnHeader, out var flag);
+                        var hasClaim = response.Headers.TryGetValue(ClaimHeader, out var value);
+                        if (preview) {
+                            if (hasClaim || hasBurn) {
+                                throw new InvalidDataException("Unexpected delivery headers on a preview.");
+                            }
                         } else {
-                            await CopyAsync(input, output, size, token, progress);
+                            if (!hasClaim || !ValidGrant(value)) {
+                                throw new InvalidDataException("Invalid download claim.");
+                            }
+                            claim = value;
+                            if (hasBurn != file.Burn || (hasBurn && flag != "1")) {
+                                throw new InvalidDataException("Burn changed. Review the available files and try again.");
+                            }
+                        }
+
+                        var size = checked((long)(response.Content.Headers.ContentLength ?? throw new InvalidDataException()));
+
+                        if (preview ? size <= 0 || size > 1048617 : size != file.Size) {
+                            throw new InvalidDataException("File size changed.");
+                        }
+
+                        using (var input = (await response.Content.ReadAsInputStreamAsync().AsTask(token)).AsStreamForRead()) {
+                            if (Secure) {
+                                await key.DecryptAsync(input, output, file.Name, size, preview, token, progress);
+                            } else {
+                                await CopyAsync(input, output, size, token, progress);
+                            }
                         }
                     }
+
+                    // The reviewed UUID may have disappeared while the response was streaming.
+                    if (!preview) {
+                        await ReadListingAsync(token, reviewed: file);
+                    }
                 }
 
-                // The reviewed UUID may have disappeared while the response was streaming.
-                if (!preview) {
-                    await ReadListingAsync(token, reviewed: file);
+                return claim;
+            } catch {
+
+                if (claim != null) {
+                    await FinishClaimAsync(file, claim, false);
                 }
+
+                throw;
             }
         }
 

@@ -2,18 +2,21 @@
 
 [Project handoffs](README.md) · [Shared feature brief](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/handoffs/websockets.md) · [Event protocol](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/WEBSOCKETS.md)
 
-## Current receive subscription
+## Windows 2.2.0.0
 
-[ReceiveSession](../ReceiveSession.cs) requests a one-use ticket for the open invitation. [TransferEvents](../TransferEvents.cs) subscribes with a Windows MessageWebSocket and ignores stale revisions. A snapshot or a change prompts [ReceiveController](../ReceiveController.cs) to refresh over HTTP. Only the HTTP result changes the reviewed files.
+[TransferControl](../TransferControl.cs) exchanges the view’s bearer credential for a one-use ticket. [TransferSocket](../TransferSocket.cs) opens a single connection with that ticket. The ten-second timeout covers connection and subscription. Once subscribed, an idle connection can remain open. The socket checks the subscription ID, event type, epoch and revision. It ignores duplicate changes and older revisions. An end event can match the latest revision.
 
-Suspending or closing the view cancels the subscription. On return, Windows checks the current list. If the connection drops, HTTP checks continue every ten seconds subject to the server’s retry delay. See [Reverse Copy requests](../README.md#reverse-copy-requests) for the endpoints.
+[TransferEvents](../TransferEvents.cs) owns the active view’s subscription. It groups changes over 200 ms and cancels pending updates on disconnect. Each retry requests a fresh ticket. Delays grow from one second to a maximum of 30 seconds, subject to the server’s retry delay. A new connection starts with its own revision history.
 
-## Proposed extension
+| View                                       | Grant                 | Event             | Reconciliation                                                                   |
+| ------------------------------------------ | --------------------- | ----------------- | -------------------------------------------------------------------------------- |
+| [Receive invitation](../ReceiveSession.cs) | Invitation writer     | `receive.changed` | [ReceiveController](../ReceiveController.cs) checks the invitation and file list |
+| [Sharing result](../SenderStatus.cs)       | Private receipt grant | `receipt.changed` | [Transfer](../Transfer.cs) reads private status and reconciles file UUIDs        |
 
-Share a connection across receive, pairing and receipt views. Scope each subscription to its own ticket and release it when its view closes.
+Both views refresh on subscription and check over HTTP while disconnected. A rejected ticket triggers a status check. An expired grant ends the watch. Closing or hiding a view stops retries and invalidates queued notifications. Returning starts a fresh subscription. See [service requests](../README.md#requests-and-download-links) for the HTTP routes.
 
-## Acceptance
+## Verification
 
-Test duplicate events, a rejected upgrade and a late close while the user starts a fresh transfer. Retain existing HTTP progress and cancellation.
+Run `dotnet run --project tests/Transfer.Tests`. The [event tests](../tests/Transfer.Tests/EventTests.cs) exercise both scopes, invalid frames, stale end events, extended outages, coalescing and cancellation. The [receive tests](../tests/Transfer.Tests/ReceiveTests.cs) and [sender tests](../tests/Transfer.Tests/Program.cs) verify ticket requests in both copy modes.
 
-**Cross-client check [WS](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/TESTING.md#scenarios)** — Connect two clients, commit an upload, disconnect one client and verify recovery with an HTTP snapshot. Reject a reused ticket and an expired grant.
+Local verification passed with a loopback WebSocket server for both scopes, binary and malformed messages, disconnect, cancellation, a silent handshake and an idle subscribed connection. Before release, interrupt the network and switch windows against the deployed proxy.

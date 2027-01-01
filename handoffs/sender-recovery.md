@@ -2,16 +2,12 @@
 
 [Project handoffs](README.md) · [Shared feature brief](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/handoffs/sender-recovery.md) · [HTTP contract](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/HTTP.md)
 
-## Goal
+## Active window only
 
-A transfer UUID identifies the session. A random six-digit code restores read-only status for up to ten minutes, capped by transfer expiry. Rotate it on use without extending its lifetime. Five bad guesses disable recovery only. Never expose the code in a URL, QR, log or persistent client storage.
+The earlier proposal for a six-digit recovery code is retired. Web 2.2.0 uses a rotating recovery token for page reloads. Windows has no reload flow. The [sender](../TransferApi.cs) accepts the write and receipt grants in memory and discards the recovery token. There is no recovery URL, saved grant or restart flow.
 
-Secure Copy still requires the original key for local decryption. A code cannot restore write access, queued files, previews or keys. Keep the current writer independent of the status grant.
-
-## Next steps
-
-Start in `TransferApi.cs` and `ShareView.xaml.cs`. Keep `FinishUploads()` releasing write credentials. Add a separate read-only status view. Require manual code entry after restart and prompt for the Secure key separately. Verify the recent-items list, logs and saved preferences contain no code or key.
+After uploading, [the result view](../Transfer.cs) retains access to [receipts](transfer-receipts.md) and [burn settings](burn-after-download.md). Closing the view clears both grants. Minimize and restore reconnects with a fresh single-use ticket. The public download link and QR code never grant sender access.
 
 ## Verification
 
-Planned. The current baseline has no sender recovery flow. Run [RCV](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/TESTING.md#scenarios) against both Standard and Secure Copy before rollout.
+[Transfer tests](../tests/Transfer.Tests/Program.cs) cover both transfer modes, distinct credentials, public links, disabling further uploads and clearing status access. Before rollout, check that reopening Windows starts a new transfer and leaves the previous public link subject to its original deadlines.

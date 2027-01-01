@@ -75,7 +75,6 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <local:TransferHeader x:Name="Header" x:FieldModifier="internal" />
                     <StackPanel Grid.Row="1">
@@ -89,13 +88,20 @@
                         <local:ErrorSection x:Name="Feedback" Margin="{StaticResource TransferSectionMargin}" />
                         <TextBlock x:Name="Instructions" Style="{StaticResource ScreenSubtitle}" Margin="0,8,0,0"
                             AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock x:Name="DownloadSummary" Style="{StaticResource ScreenSubtitle}"
+                            Visibility="Collapsed" AutomationProperties.LiveSetting="Polite">
+                            <Run x:Name="SavedSummary" /><Run x:Name="FailedSummary" /><Run x:Name="BurnedSummary" />
+                        </TextBlock>
+                        <ProgressBar x:Name="Progress" Height="6" Margin="{StaticResource TransferSectionMargin}"
+                            Visibility="Collapsed" AutomationProperties.Name="Download progress"
+                            Foreground="{StaticResource SnapCopyAccentBrush}" Background="{StaticResource SnapCopyBorderBrush}" />
                         <TextBlock Style="{StaticResource KeyDescription}" Visibility="{Binding Visibility, ElementName=KeyPanel}"
                             Text="Enter the key used to encrypt these files to unlock them. Your key stays on this device." />
                     </StackPanel>
                     <TextBlock x:Name="Deadline" Grid.Row="2" Margin="0,4,0,0" Visibility="Collapsed"
                         Style="{StaticResource ScreenSubtitle}" />
                     <Border x:Name="QrSection" Grid.Row="3" Visibility="Collapsed" Style="{StaticResource QrCard}"
-                        HorizontalAlignment="Center" Margin="{StaticResource TransferSectionMargin}">
+                        Margin="{StaticResource TransferSectionMargin}">
                         <Viewbox x:Name="QrHost" Stretch="Uniform" StretchDirection="DownOnly"
                             AutomationProperties.Name="Scan on the sending device to upload files" />
                     </Border>
@@ -140,6 +146,9 @@
                                                 ToolTipService.ToolTip="{Binding StatusHint}" AutomationProperties.HelpText="{Binding StatusHint}" />
                                         </StackPanel>
                                         <StackPanel Orientation="Horizontal" Grid.Column="2">
+                                            <ContentControl Template="{StaticResource BurnFlame}" IsTabStop="False"
+                                                Foreground="{Binding FlameBrush}" ToolTipService.ToolTip="{Binding FlameHint}"
+                                                AutomationProperties.Name="{Binding FlameHint}" />
                                             <CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" IsEnabled="{Binding CanDownload}"
                                                 Style="{StaticResource FileAction}" Template="{StaticResource FileCheck}"
                                                 AutomationProperties.Name="{Binding Name}" />
@@ -153,21 +162,7 @@
                             </ListView.ItemTemplate>
                         </ListView>
                     </Grid>
-                    <Grid x:Name="ProgressRow" Grid.Row="4" ColumnSpacing="12" Margin="{StaticResource TransferSectionMargin}" Visibility="Collapsed">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <ProgressBar x:Name="Progress" Height="6" VerticalAlignment="Center"
-                            Foreground="{StaticResource SnapCopyAccentBrush}" Background="{StaticResource SnapCopyBorderBrush}"
-                            AutomationProperties.Name="Download progress" />
-                        <TextBlock Grid.Column="1" Style="{StaticResource SupplementaryText}" MaxWidth="140"
-                            TextAlignment="Right" VerticalAlignment="Center"
-                            TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
-                            <Run x:Name="SavedSummary" /><Run x:Name="FailedSummary" Foreground="{StaticResource SnapCopyErrorBrush}" />
-                        </TextBlock>
-                    </Grid>
-                    <Grid x:Name="Actions" Grid.Row="5" Margin="{StaticResource ScreenActionMargin}" ColumnSpacing="12">
+                    <Grid x:Name="Actions" Grid.Row="4" Margin="{StaticResource ScreenActionMargin}" ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />

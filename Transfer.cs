@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
@@ -15,7 +16,21 @@ using SelectedFile = SnapCopy.SelectedFile<Windows.Storage.StorageFile>;
 namespace SnapCopy {
     internal sealed class Transfer {
 
+        private enum FileEdit {
+            EnableBurn,
+            DisableBurn,
+            DeleteFile,
+            DeleteAll
+        }
+
         private readonly TransferApi _api;
+        private readonly Window _window = Window.Current;
+        private readonly TransferEvents _events = new TransferEvents();
+        private readonly ObservableCollection<SharedFile> _rows = new ObservableCollection<SharedFile>();
+        private readonly Queue<(SharedFile[] Files, FileEdit Action)> _edits = new Queue<(SharedFile[], FileEdit)>();
+        private bool _refreshPending;
+        private bool _details;
+        private bool _deleted;
         private readonly SecureTransfer _secure;
         private readonly ShareOperation _operation;
         private readonly UploadQueue _uploads = new UploadQueue();
@@ -38,10 +53,26 @@ namespace SnapCopy {
             _api = new TransferApi(secure?.Id ?? Guid.NewGuid(), secure != null);
             _copyLink = new CopyLinkFeedback(View.CopyLinkButton);
             _timer.Tick += OnDeadline;
+            _window.VisibilityChanged += OnVisibility;
+            View.Deliveries.ItemsSource = _rows;
+            View.DeliveryToggle.Click += (s, e) => {
+                _details = !_details;
+                UpdateDetails();
+            };
+            View.DeleteRequested += file => ConfirmDelete(FileEdit.DeleteFile, file);
+            View.DeleteAll.Click += (s, e) => ConfirmDelete(FileEdit.DeleteAll);
+            View.BurnRequested += file => QueueEdit(new[] { file }, file.Burn ? FileEdit.DisableBurn : FileEdit.EnableBurn);
+            View.BurnAll.Click += (s, e) => {
+                var enabled = View.BurnAll.IsChecked == true;
+                QueueEdit(_rows.Where(file => file.CanChange && file.Burn != enabled).ToArray(),
+                    enabled ? FileEdit.EnableBurn : FileEdit.DisableBurn);
+            };
             View.PauseButton.Click += OnPauseClicked;
             View.CancelUploadButton.Click += OnCancelUpload;
             View.Unloaded += (s, e) => {
                 _closed = true;
+                _window.VisibilityChanged -= OnVisibility;
+                _events.Stop();
                 _timer.Stop();
                 _copyLink.Stop();
                 _request?.Cancel();
@@ -237,6 +268,7 @@ namespace SnapCopy {
             View.UploadActions.Visibility = View.UploadProgress.Visibility = View.Percentage.Visibility = Visibility.Collapsed;
             _secure?.Dispose();
             await RefreshAsync();
+            WatchReceipts();
         }
 
         private async Task UploadFileAsync(SelectedFile file, int number, CancellationToken cancellation) {
@@ -335,7 +367,7 @@ namespace SnapCopy {
 
                 try {
 
-                    await _api.UploadAsync(selected.File, staged, cancellation, updates);
+                    await _api.UploadAsync(selected.File, staged, cancellation, updates, selected.Burn);
 
                 } finally {
 
@@ -353,48 +385,151 @@ namespace SnapCopy {
             }
         }
 
+        private void OnVisibility(object sender, Windows.UI.Core.VisibilityChangedEventArgs args) {
+
+            if (!args.Visible) {
+                _events.Stop();
+                _timer.Stop();
+            } else if (!_closed && _api.Ready && !_api.CanUpload) {
+                WatchReceipts();
+                _ = RefreshAsync();
+            }
+        }
+
+        private void WatchReceipts() {
+
+            if (_closed || !_window.Visible || !_api.HasUploads || _api.Deadline <= _api.Now) {
+                return;
+            }
+
+            _events.Start(_api.ReceiptTicketAsync, change => _ = RefreshAsync());
+        }
+
+        private async void ConfirmDelete(FileEdit action, SharedFile file = null) {
+
+            try {
+
+                if (action == FileEdit.DeleteAll) {
+                    if (await UploadPrivacy.ConfirmDeleteAllAsync()) {
+                        QueueEdit(_rows.Where(row => row.CanDelete).ToArray(), action);
+                    }
+                } else if (await UploadPrivacy.ConfirmDeleteFileAsync(file.Name) && file.CanDelete && _rows.Contains(file)) {
+                    // An expiry or receipt can remove the selected row while the dialog is open.
+                    QueueEdit(new[] { file }, action);
+                }
+
+            } catch (Exception error) {
+
+                ActivationError.Report(error, null, SetError);
+            }
+        }
+
+        private void QueueEdit(SharedFile[] files, FileEdit action) {
+
+            if (_closed || files.Length == 0) {
+                return;
+            }
+
+            foreach (var file in files) {
+                file.SetBusy(true);
+            }
+
+            _edits.Enqueue((files, action));
+            UpdateFileControls();
+            _ = RefreshAsync();
+        }
+
+        private void UpdateFileControls() {
+
+            var editable = _rows.Where(file => file.CanChange).ToArray();
+            var busy = _rows.Any(file => file.Busy);
+            View.DeleteAll.IsEnabled = !busy && _rows.Any(file => file.CanDelete);
+            View.BurnAll.IsEnabled = !busy && editable.Length > 0;
+            View.BurnAll.IsChecked = editable.Length > 0 && editable.All(file => file.Burn);
+        }
+
+        private void UpdateDetails() {
+
+            View.DeliveryToggle.Content = _details ? "Show QR code" : "View files";
+            View.DeliveryToggle.HorizontalAlignment = _details ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+            View.BulkActions.Visibility = View.Deliveries.Visibility = _details ? Visibility.Visible : Visibility.Collapsed;
+            View.QrSection.Visibility = _details || View.QrHost.Child == null
+                ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void UpdateRows(DateTimeOffset now) {
+
+            var current = _api.Published.Where(file => _expiry.TryGetValue(file.Id, out var end) && end > now)
+                .ToArray();
+
+            if (!_rows.SequenceEqual(current)) {
+                var visible = new HashSet<SharedFile>(current);
+
+                foreach (var file in _rows.Where(file => !visible.Contains(file)).ToArray()) {
+                    if (file.Burned) {
+                        _ = RemoveBurnedAsync(file);
+                    } else {
+                        _rows.Remove(file);
+                    }
+                }
+
+                var existing = new HashSet<SharedFile>(_rows);
+                foreach (var file in current) {
+                    if (!existing.Contains(file)) {
+                        _rows.Add(file);
+                    }
+                }
+            }
+
+            UpdateFileControls();
+            UpdateDetails();
+        }
+
+        private async Task RemoveBurnedAsync(SharedFile file) {
+
+            await Task.Delay(1000);
+            _rows.Remove(file);
+        }
+
+        // Apply edits and read snapshots in order. A burst of events needs only one follow-up read.
         private async Task RefreshAsync() {
 
-            if (_closed || _request != null) {
+            if (_closed) {
+                return;
+            }
+
+            if (_request != null) {
+                _refreshPending = true;
+
                 return;
             }
 
             if (!_api.Ready || !_api.HasUploads) {
-                Release();
+                if (_api.Burned == 0) {
+                    Release();
+                }
+
                 ShowResult();
 
                 return;
             }
 
-            HideResult();
+            _timer.Stop();
+
+            if (View.ShareContent.Visibility != Visibility.Visible) {
+                View.Header.IsEnabled = false;
+                SetStatus("Checking file availability…");
+            }
+
             string issue = null;
 
             using (_request = new CancellationTokenSource()) {
                 try {
 
-                    if (_api.Deadline <= _api.Now) {
-                        await _api.CheckAsync(_request.Token);
-                    }
-
-                    SetStatus("Checking file availability…");
-                    var error = await UploadRetry.RunAsync(async _ => {
-                        _expiry = await _api.ListAsync(_request.Token);
-                    }, shouldRetry: UploadError.CanRetry);
-
-                    if (error != null) {
-                        throw error;
-                    }
-
-                } catch (Exception error) {
-
-                    _expiry.Clear();
-
-                    if (error is UploadError api && api.Unavailable) {
-                        _api.Forget();
-                        issue = error.Message;
-                    } else {
-                        issue = "Couldn’t verify available files. " + error.Message;
-                    }
+                    do {
+                        _refreshPending = false;
+                        issue = await UpdateStatusAsync(_request.Token) ?? issue;
+                    } while (!_closed && _api.HasUploads && (_refreshPending || _edits.Count > 0));
 
                 } finally {
 
@@ -411,20 +546,103 @@ namespace SnapCopy {
             ShowResult(issue);
         }
 
+        private async Task<string> UpdateStatusAsync(CancellationToken cancellation) {
+
+            string issue = null;
+
+            try {
+
+                while (_edits.Count > 0) {
+                    cancellation.ThrowIfCancellationRequested();
+                    var edit = _edits.Dequeue();
+                    issue = await ApplyEditAsync(edit.Files, edit.Action, cancellation) ?? issue;
+                    if (!_deleted) {
+                        continue;
+                    }
+
+                    Release();
+
+                    return null;
+                }
+
+                if (_api.Now >= _api.Deadline) {
+                    await _api.CheckAsync(cancellation);
+                }
+
+                var error = await UploadRetry.RunAsync(async _ => {
+                    _expiry = await _api.ReadStatusAsync(cancellation);
+                }, shouldRetry: UploadError.CanRetry);
+
+                return error == null ? issue : throw error;
+
+            } catch (Exception error) {
+
+                if (!TransferControl.Ended(error) && _api.Now < _api.Deadline) {
+                    return "Couldn’t verify transfer status. Retrying automatically…";
+                }
+
+                Release();
+
+                return "This transfer has ended.";
+            }
+        }
+
+        private async Task<string> ApplyEditAsync(SharedFile[] files, FileEdit action, CancellationToken cancellation) {
+
+            string error = null;
+
+            try {
+
+                switch (action) {
+                    case FileEdit.DeleteAll:
+                        await _api.DeleteTransferAsync(cancellation);
+                        _deleted = true;
+                        break;
+                    case FileEdit.DeleteFile:
+                        var file = files[0];
+                        await _api.DeleteFileAsync(file, cancellation);
+                        _expiry.Remove(file.Id);
+                        _rows.Remove(file);
+                        _deleted = _api.GetAvailability(_expiry, _api.Now).Count == 0;
+                        break;
+                    case FileEdit.EnableBurn:
+                    case FileEdit.DisableBurn:
+                        await _api.SetBurnAsync(files, action == FileEdit.EnableBurn, cancellation);
+                        break;
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(action));
+                }
+
+                return null;
+
+            } catch (Exception) when (!cancellation.IsCancellationRequested) {
+
+                if (action == FileEdit.DeleteAll) {
+                    return "Couldn’t delete all shared files. Try again.";
+                }
+
+                error = action == FileEdit.DeleteFile ? "Couldn’t delete the shared copy. Try again."
+                    : "Couldn’t change the burn setting. The file may already be downloading.";
+
+                return files.Length > 1 ? error : null;
+
+            } finally {
+
+                foreach (var file in files) {
+                    file.SetBusy(false, files.Length == 1 ? error : null);
+                }
+            }
+        }
+
         private void Release() {
 
+            _events.Stop();
             _timer.Stop();
             _secure?.Dispose();
             _api.Forget();
-        }
-
-        private void HideResult() {
-
-            _timer.Stop();
-            _copyLink.Stop();
-            View.Header.IsEnabled = false;
-            View.DoneButton.Visibility = Visibility.Collapsed;
-            View.ShareContent.Visibility = Visibility.Collapsed;
+            _edits.Clear();
+            _expiry.Clear();
+            _rows.Clear();
         }
 
         private void SetError(string message) {
@@ -434,7 +652,11 @@ namespace SnapCopy {
             var resources = Application.Current.Resources;
             View.UploadActions.Margin = View.LinkActions.Margin = error
                 ? ErrorSection.ActionMargin : (Thickness)resources["ScreenActionMargin"];
-            View.Subtitle.Margin = (Thickness)resources[error ? "TransferSectionMargin" : "ScreenSubtitleMargin"];
+
+            // The ReadyToShare state owns the gap between the heading and the totals.
+            if (View.UploadActions.Visibility == Visibility.Visible) {
+                View.Subtitle.Margin = (Thickness)resources[error ? "TransferSectionMargin" : "ScreenSubtitleMargin"];
+            }
         }
 
         private void SetStatus(string message) {
@@ -455,24 +677,26 @@ namespace SnapCopy {
             var (count, next) = _api.GetAvailability(_expiry, now);
             var ready = count > 0;
             var uploaded = _progress.Uploaded > 0;
+            var complete = _deleted || (!ready && _api.Burned > 0 && issue == null);
             var updatingLink = ready && View.ShareContent.Visibility == Visibility.Visible;
 
-            VisualStateManager.GoToState(View, ready ? "ReadyToShare" : "TransferFailed", false);
-            View.Heading.Text = ready ? "Ready to share" : issue != null ? "Check transfer" :
+            VisualStateManager.GoToState(View, ready || complete ? "ReadyToShare" : "TransferFailed", false);
+            View.Heading.Text = ready ? "Ready to share" : complete ? "Transfer complete" : issue != null ? "Check transfer" :
                 uploaded ? "Files unavailable" : "No files shared";
-            View.Subtitle.Text = ready
-                ? $"{count} {(count == 1 ? "file" : "files")} available. " +
-                    (_api.Secure ? "Send the key separately." : "Scan the QR code to download.")
-                : "";
+            if (_deleted) {
+                View.Subtitle.Text = "No shared files remain at this link. Your originals are unchanged.";
+            } else if (ready || complete) {
+                View.ShowTotals(_progress, _failures.Count, _api.Transferred, _api.Burned);
+            }
 
-            if (!ready && issue == null && _transferError == null && _failures.Count == 0) {
+            if (!ready && !complete && issue == null && _transferError == null && _failures.Count == 0) {
                 issue = uploaded ? "Share the original files again to create a new link." : "Choose files and try again.";
             }
 
             SetError(issue);
-            View.Subtitle.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+            View.Subtitle.Visibility = ready || complete ? Visibility.Visible : Visibility.Collapsed;
             View.UploadIcon.Visibility = Visibility.Collapsed;
-            View.StateIcon.Glyph = ready ? "\uE73E" : "\uE7BA";
+            View.StateIcon.Glyph = ready || complete ? "\uE73E" : "\uE7BA";
             View.StateIcon.Visibility = Visibility.Visible;
             SetStatus(null);
             View.ShareContent.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
@@ -481,6 +705,11 @@ namespace SnapCopy {
 
             if (!ready) {
                 _copyLink.Stop();
+
+                if (complete) {
+                    _edits.Clear();
+                    _events.Stop();
+                }
             } else if (!updatingLink) {
                 View.CopyLinkButton.Content = _copyLink.Label;
 
@@ -496,13 +725,17 @@ namespace SnapCopy {
                 }
             }
 
-            if (ready && View.QrSection.Visibility == Visibility.Collapsed) {
-                SetError("Couldn’t display the QR code.");
-                View.Subtitle.Text = _api.Secure ? "Copy the link and send the key separately." : "Copy the link to share.";
+            UpdateRows(now);
+
+            if (ready && View.QrHost.Child == null) {
+                SetError(_api.Secure ? "Couldn’t display the QR code. Copy the link and send the key separately."
+                    : "Couldn’t display the QR code. Copy the link to share.");
             }
 
-            if (_api.Ready && issue == null && next > now) {
-                _timer.Interval = next - now + TimeSpan.FromMilliseconds(50);
+            if (!complete && _api.Ready && _window.Visible && next > now) {
+                var interval = next - now + TimeSpan.FromMilliseconds(50);
+                var retry = _events.Offline || issue != null;
+                _timer.Interval = retry && interval > TimeSpan.FromSeconds(10) ? TimeSpan.FromSeconds(10) : interval;
                 _timer.Start();
             }
 
@@ -522,9 +755,10 @@ namespace SnapCopy {
                 }
 
                 if (_api.Now >= _api.Deadline) {
-                    await RefreshAsync();
+                    Release();
+                    ShowResult("This transfer has ended.");
                 } else {
-                    ShowResult();
+                    await RefreshAsync();
                 }
 
             } catch (Exception error) {

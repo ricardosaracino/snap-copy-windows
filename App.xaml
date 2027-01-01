@@ -139,8 +139,8 @@
             <Setter Property="Background" Value="White" />
             <Setter Property="CornerRadius" Value="{StaticResource SnapCopyModalRadius}" />
             <Setter Property="Padding" Value="12" />
-            <Setter Property="MaxWidth" Value="300" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style x:Key="FileList" TargetType="ListView">
             <Setter Property="SelectionMode" Value="None" />
@@ -292,6 +292,103 @@
             <Setter Property="Background" Value="{StaticResource HeaderGlowBrush}" />
             <Setter Property="Foreground" Value="{StaticResource SnapCopyAccentBrush}" />
             <Setter Property="Template" Value="{StaticResource RoundActionTemplate}" />
+        </Style>
+        <Style x:Key="RemoveFileAction" TargetType="Button" BasedOn="{StaticResource FileAction}">
+            <Setter Property="Background" Value="{StaticResource SnapCopyInsetBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource SnapCopyMutedBrush}" />
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <FontIcon Glyph="&#xE711;" FontSize="14" />
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <ControlTemplate x:Key="BurnFlame" TargetType="ContentControl">
+            <Viewbox Width="20" Height="20">
+                <Canvas Width="24" Height="24">
+                    <Path Stroke="{TemplateBinding Foreground}" StrokeThickness="1.6" StrokeLineJoin="Round"
+                        Data="M10,2 C11,7 5,9 5,14 A7,7 0 0 0 19,14 C19,11 18,9 16,7 C16,9 15,10 14,11 C15,7 13,4 10,2 Z M12,13 C12,15 9,16 9,18 A3,3 0 0 0 15,18 C15,16 14,15 12,13 Z" />
+                </Canvas>
+            </Viewbox>
+        </ControlTemplate>
+        <Style x:Key="BurnAction" TargetType="Button" BasedOn="{StaticResource FileAction}">
+            <Setter Property="Background" Value="{StaticResource SnapCopyInsetBrush}" />
+            <Setter Property="ToolTipService.ToolTip" Value="Burn after download" />
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <ContentControl Template="{StaticResource BurnFlame}" IsTabStop="False" Foreground="{Binding FlameBrush}" />
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="FileListAction" TargetType="ButtonBase">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="FontFamily" Value="{StaticResource OpenSansSemiBold}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style x:Key="BurnAllAction" TargetType="ToggleButton" BasedOn="{StaticResource FileListAction}">
+            <Setter Property="Content" Value="Burn all" />
+            <Setter Property="ToolTipService.ToolTip" Value="Burn all" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <StackPanel x:Name="Action" Orientation="Horizontal" Spacing="8" Padding="12,0"
+                                Background="Transparent" CornerRadius="20">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="Action.Background" Value="{StaticResource SnapCopyInsetBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="Action.Background" Value="{StaticResource SnapCopyInsetBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Checked">
+                                        <VisualState.Setters>
+                                            <Setter Target="Flame.Foreground" Value="{StaticResource DownloadPendingBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="Action.Background" Value="{StaticResource SnapCopyInsetBrush}" />
+                                            <Setter Target="Flame.Foreground" Value="{StaticResource DownloadPendingBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="Action.Background" Value="{StaticResource SnapCopyInsetBrush}" />
+                                            <Setter Target="Flame.Foreground" Value="{StaticResource DownloadPendingBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="Action.Opacity" Value="0.5" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedDisabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="Action.Opacity" Value="0.5" />
+                                            <Setter Target="Flame.Foreground" Value="{StaticResource DownloadPendingBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentControl x:Name="Flame" Template="{StaticResource BurnFlame}" IsTabStop="False"
+                                    Foreground="{StaticResource SnapCopyMutedBrush}" />
+                            <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="TransferModeButton" TargetType="HyperlinkButton" BasedOn="{StaticResource TextAction}">
             <Setter Property="Template" Value="{StaticResource RoundActionTemplate}" />

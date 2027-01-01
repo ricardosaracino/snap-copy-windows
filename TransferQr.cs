@@ -7,12 +7,16 @@ using Windows.UI.Xaml.Media.Imaging;
 namespace SnapCopy {
     internal static class TransferQr {
 
+        internal const double MinimumHeight = 220;
+
         internal static Image Create(string link) {
 
             using (var generator = new QRCodeGenerator())
             using (var data = generator.CreateQrCode(link, QRCodeGenerator.ECCLevel.M)) {
-                const int scale = 6;
                 var modules = data.ModuleMatrix;
+                // Keep modules sharp when the code fills the widest transfer panel.
+                var width = (double)Application.Current.Resources["TransferControlsMaxWidth"];
+                var scale = (int)System.Math.Ceiling(width / modules.Count);
                 var size = modules.Count * scale;
                 var bitmap = new WriteableBitmap(size, size);
                 var row = new byte[size * 4];

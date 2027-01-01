@@ -101,7 +101,10 @@
                 </ListView.Resources>
                 <ListView.Header>
                     <!-- Scroll skipped items with the selection so short windows only need one scrollbar. -->
-                    <local:ErrorSection x:Name="Notice" Margin="12,0,12,8" />
+                    <StackPanel>
+                        <local:ErrorSection x:Name="Notice" Margin="12,0,12,8" />
+                        <ToggleButton x:Name="BurnAll" Style="{StaticResource BurnAllAction}" Click="OnBurnAll" />
+                    </StackPanel>
                 </ListView.Header>
                 <ListView.ItemTemplate>
                     <DataTemplate>
@@ -109,6 +112,7 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Border
@@ -122,12 +126,13 @@
                                 <TextBlock Text="{Binding DisplaySize}" Style="{StaticResource SupplementaryText}" />
                             </StackPanel>
                             <Button
-                                Grid.Column="2" Style="{StaticResource FileAction}" Click="OnRemoveClicked"
-                                Background="{StaticResource SnapCopyInsetBrush}" Foreground="{StaticResource SnapCopyMutedBrush}"
+                                Grid.Column="2" Style="{StaticResource BurnAction}" Content="{Binding}" Click="OnBurnFile"
+                                AutomationProperties.Name="{Binding BurnLabel}" />
+                            <Button
+                                Grid.Column="3" Style="{StaticResource RemoveFileAction}" Click="OnRemoveClicked"
+                                Content="{Binding RemoveLabel}"
                                 AutomationProperties.Name="{Binding RemoveLabel}"
-                                ToolTipService.ToolTip="{Binding RemoveLabel}">
-                                <FontIcon Glyph="&#xE711;" FontSize="14" />
-                            </Button>
+                                ToolTipService.ToolTip="{Binding RemoveLabel}" />
                         </Grid>
                     </DataTemplate>
                 </ListView.ItemTemplate>
@@ -205,7 +210,7 @@
             </Grid>
             <Grid x:Name="Footer" Grid.Row="4" Grid.Column="1" Style="{StaticResource ScreenFooter}">
                 <HyperlinkButton
-                    x:Name="PrivacyButton" HorizontalAlignment="Right"
+                    x:Name="PrivacyButton" HorizontalAlignment="Right" FontSize="12" MinWidth="132" HorizontalContentAlignment="Right"
                     Style="{StaticResource TextAction}" Foreground="{StaticResource SnapCopyMutedBrush}" Click="OnPrivacyClicked" TabIndex="5"
                     GotFocus="OnPrivacyFocusChanged" LostFocus="OnPrivacyFocusChanged"
                     AutomationProperties.Name="{Binding Text, ElementName=PrivacyLabel}"
@@ -216,7 +221,7 @@
                         <SolidColorBrush x:Key="HyperlinkButtonForegroundPressed" Color="{StaticResource SnapCopyAccentColor}" />
                     </HyperlinkButton.Resources>
                     <StackPanel Orientation="Horizontal" Spacing="5">
-                        <FontIcon Glyph="&#xE72E;" FontSize="12"
+                        <FontIcon Glyph="&#xE72E;" FontSize="10"
                             VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                         <TextBlock x:Name="PrivacyLabel" Text="Private by Design" VerticalAlignment="Center" />
                     </StackPanel>

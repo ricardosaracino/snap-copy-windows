@@ -67,7 +67,9 @@
     <Compile Include="ReceiveFiles.cs" />
     <Compile Include="DownloadDestination.cs" />
     <Compile Include="DownloadQueue.cs" />
+    <Compile Include="TransferControl.cs" />
     <Compile Include="TransferEvents.cs" />
+    <Compile Include="TransferSocket.cs" />
     <Compile Include="SecureUpload.cs" />
     <Page Include="ReceiveView.xaml" />
     <Compile Include="ReceiveView.xaml.cs">
@@ -76,6 +78,7 @@
     <Compile Include="ReceiveItem.cs" />
     <Compile Include="TransferQr.cs" />
     <Compile Include="Transfer.cs" />
+    <Compile Include="SenderStatus.cs" />
     <Compile Include="TransferApi.cs" />
     <Compile Include="TransferSettings.cs" />
     <Compile Include="UploadQueue.cs" />

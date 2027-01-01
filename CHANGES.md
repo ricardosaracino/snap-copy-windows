@@ -2,9 +2,53 @@
 
 ## Unreleased
 
+### Added
+
+- Delete a shared copy by file UUID or revoke the link and remove the whole transfer with **Delete all**. Ask for confirmation in Standard and Secure Copy. Keep local originals and copies already saved by recipients.
+- Confirm Standard and Secure Reverse Copy saves after the final rename. Release failed downloads and show burn settings, confirmed removals and uncertain confirmations.
+
+### Improved
+
+- Replace the burn checkbox and review instructions with a **Burn all** flame at the top right of both sender file lists. Place **Show QR code** opposite the bulk actions. Keep the space below the heading and the position of the action buttons consistent when switching views.
+- Left-align the saved, failed and burned counts above received files. Center the totals under **Receive files** when the list is empty. Place the full-width progress bar directly below the counts. Hide it when no files remain to download and restore it for new arrivals or repeated downloads. Use light gray for send and receive totals and highlight only a nonzero failure count in red.
+- Show the original size and local expiration date and time under each filename in **View files**. Place the status beside the flame, with **Uploaded** and **Transferred** in green and **Burned** in red. Keep the status visible when the burn setting changes.
+
+### Fixed
+
+- Use the shared 4 px fuchsia scrollbar in **View files**. Keep the wider drag area clear of the delete buttons.
+- Update receive status and burn settings without replacing rows, resetting selections or fetching thumbnails again. Keep confirmed burns in the saved count and progress after the rows disappear.
+- Restore live receipt and invitation updates after extended outages. Ignore delayed changes from closed connections and stale end events.
+- Keep a rejected ticket from closing a valid invitation. Stop the subscription while closing an invitation and resume it if closing fails.
+- Preserve the sender’s deadline when a status response is invalid. Keep final transfer totals on screen after the last shared copy burns.
+
 ### Technical Changes
 
-- Document [sender recovery](handoffs/sender-recovery.md), per-file receipts and burn after a confirmed save.
+- Separate [WebSocket transport and frame validation](TransferSocket.cs) from [subscription retries and notification timing](TransferEvents.cs). Cover both event types with [offline tests](tests/Transfer.Tests/EventTests.cs).
+
+## [2.2.0.0] - Draft
+
+### Added
+
+- Choose burn after download per file or with **Burn all** in Standard Copy and Secure Copy. Change eligible files from **View files** while the sharing window is open.
+- Show live per-file transfer receipts and totals. Keep the totals when the last shared file burns. Browser receipts can precede a successful disk write.
+
+### Improved
+
+- Refresh private sender status after subscribing, reconnecting or returning to the window. Preserve the QR code during live updates and use HTTP checks if the socket disconnects.
+
+### Security
+
+- Keep the write and receipt grants in memory for the current window. Exclude them from download links and QR codes. Ignore the browser recovery token.
+- Ask for upload approval again with the updated explanation of receipts and burn behavior. No new Windows permissions are required.
+
+### Breaking Changes
+
+- Require the updated v2 service before rollout. Creation must return distinct write and receipt grants. Uploads and status must include per-file burn flags. Reverse Copy listings must explicitly disable receipts and burn.
+
+### Technical Changes
+
+- Share ticket issuance, reconnects, revision checks and event coalescing between [receipt](handoffs/transfer-receipts.md) and [receive](handoffs/websockets.md) subscriptions. Test both modes with simulated responses.
+- Set the Windows app, packaging manifest and Store configuration to 2.2.0.0.
 - Clarify Git permissions and track each handoff in the [status index](handoffs/README.md).
 - Align README navigation and privacy formatting. Add [agent instructions](AGENTS.md#start-here) for Windows activation, uploads and receiving.
 

@@ -1,16 +1,40 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
 
 namespace SnapCopy {
+    // A row starts with burn off. Only explicit user actions change the policy.
+    internal abstract partial class BurnOption : INotifyPropertyChanged {
+
+        private bool _burn;
+        public string Name { get; protected set; }
+        public bool Burn {
+            get => _burn;
+            internal set {
+
+                if (_burn == value) {
+                    return;
+                }
+
+                _burn = value;
+                Changed();
+            }
+        }
+
+        public string BurnLabel => $"{(Burn ? "Turn off burn" : "Burn after download")} for {Name}";
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        protected void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+    }
+
     // Keep the brokered file and its metadata together from preview through upload.
-    internal sealed class SelectedFile<T> {
+    internal sealed class SelectedFile<T> : BurnOption {
 
         internal T File { get; }
         internal ulong Size { get; }
         internal DateTimeOffset DateModified { get; }
-        public string Name { get; }
         public string DisplaySize => FormatSize(Size);
         public string RemoveLabel => $"Remove {Name}";
 

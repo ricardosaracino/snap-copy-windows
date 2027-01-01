@@ -13,10 +13,14 @@
     <Compile Include="../../ReceiveFiles.cs" Link="ReceiveFiles.cs" />
     <Compile Include="../../DownloadDestination.cs" Link="DownloadDestination.cs" />
     <Compile Include="../../DownloadQueue.cs" Link="DownloadQueue.cs" />
+    <Compile Include="../../TransferControl.cs" Link="TransferControl.cs" />
     <Compile Include="../../TransferEvents.cs" Link="TransferEvents.cs" />
+    <Compile Include="../../TransferSocket.cs" Link="TransferSocket.cs" />
     <Compile Include="../../SecureUpload.cs" Link="SecureUpload.cs" />
     <Compile Include="../../TransferProgress.cs" Link="TransferProgress.cs" />
     <Compile Include="../../TransferSettings.cs" Link="TransferSettings.cs" />
+    <Compile Include="../../FileSelection.cs" Link="FileSelection.cs" />
+    <Compile Include="../../SenderStatus.cs" Link="SenderStatus.cs" />
     <Compile Include="../../TransferApi.cs" Link="TransferApi.cs" />
     <Compile Include="../../UploadQueue.cs" Link="UploadQueue.cs" />
     <Compile Include="../../UploadRetry.cs" Link="UploadRetry.cs" />

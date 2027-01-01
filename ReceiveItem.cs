@@ -12,6 +12,8 @@ using Windows.UI.Xaml.Media.Imaging;
 namespace SnapCopy {
     internal enum DownloadStatus {
         Pending,
+        Burning,
+        Burned,
         Saved,
         Failed
     }
@@ -25,30 +27,35 @@ namespace SnapCopy {
         private readonly string _problem;
         private readonly Action _selectionChanged;
 
-        internal ReceivedFile File { get; }
+        internal ReceivedFile File { get; private set; }
         internal long Size { get; }
         internal long Bytes { get; set; }
-        internal bool Saved => Status == DownloadStatus.Saved;
+        internal bool Saved => Status == DownloadStatus.Saved || Status == DownloadStatus.Burned;
+        public Brush FlameBrush => (Brush)Application.Current.Resources[File.Burn ? "DownloadPendingBrush" : "SnapCopyMutedBrush"];
+        public string FlameHint => File.Burn ? "Removed from Snap Copy after saving" : "Burn off";
         public string Name { get; }
         public string Details { get; }
         public string DownloadLabel => "Download " + Name;
         private bool Allowed { get; }
-        public bool CanDownload => Allowed && !Downloading;
+        public bool CanDownload => Allowed && !Downloading && Status != DownloadStatus.Burned;
         public BitmapImage Preview { get; private set; }
         public event PropertyChangedEventHandler PropertyChanged;
 
         internal bool Downloading {
             get => _downloading;
             set {
+                var canDownload = CanDownload;
                 _downloading = value;
-                Changed(nameof(CanDownload));
+                if (canDownload != CanDownload) {
+                    Changed(nameof(CanDownload));
+                }
             }
         }
 
         public bool Selected {
             get => _selected;
             set {
-                if (!Allowed || value == _selected) {
+                if (!Allowed || value == _selected || (value && Status == DownloadStatus.Burned)) {
                     return;
                 }
 
@@ -62,14 +69,9 @@ namespace SnapCopy {
         public string StatusHint => Status == DownloadStatus.Failed
             ? "Check the folder, free space and connection, then try again." : null;
 
-        public Brush StatusBrush {
-            get {
-                var resource = !Allowed || Status == DownloadStatus.Failed ? "SnapCopyErrorBrush"
-                    : Saved ? "DownloadSavedBrush" : "DownloadPendingBrush";
-
-                return (Brush)Application.Current.Resources[resource];
-            }
-        }
+        private string StatusColor => !Allowed || Status == DownloadStatus.Failed || Status == DownloadStatus.Burned
+            ? "SnapCopyErrorBrush" : Saved ? "DownloadSavedBrush" : "DownloadPendingBrush";
+        public Brush StatusBrush => (Brush)Application.Current.Resources[StatusColor];
 
         internal DownloadStatus Status {
             get => _status;
@@ -78,10 +80,20 @@ namespace SnapCopy {
                     return;
                 }
 
+                var hint = StatusHint;
+                var color = StatusColor;
+                var canDownload = CanDownload;
                 _status = value;
                 Changed(nameof(StatusText));
-                Changed(nameof(StatusHint));
-                Changed(nameof(StatusBrush));
+                if (hint != StatusHint) {
+                    Changed(nameof(StatusHint));
+                }
+                if (color != StatusColor) {
+                    Changed(nameof(StatusBrush));
+                }
+                if (canDownload != CanDownload) {
+                    Changed(nameof(CanDownload));
+                }
             }
         }
 
@@ -106,6 +118,23 @@ namespace SnapCopy {
                 Name = "Unavailable file";
                 _problem = "Couldn’t verify this file.";
             }
+        }
+
+        internal bool TryUpdate(ReceivedFile current) {
+
+            if (current == null || !File.SameVersion(current)) {
+                return false;
+            }
+
+            if (File.Burn == current.Burn) {
+                return true;
+            }
+
+            File = current;
+            Changed(nameof(FlameBrush));
+            Changed(nameof(FlameHint));
+
+            return true;
         }
 
         internal void CancelPreview() => _preview?.Cancel();

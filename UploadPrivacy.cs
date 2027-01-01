@@ -13,7 +13,7 @@ namespace SnapCopy {
     internal static class UploadPrivacy {
 
         // Increase this when the upload disclosure or data use materially changes.
-        private const int ConsentVersion = 3;
+        private const int ConsentVersion = 4;
         private const string ProductionDestination = "The Microsoft Store app sends selected files to snapcopy.cc over HTTPS.";
 #if SNAPCOPY_LOCAL_SERVER
         private const string ConsentSetting = "LocalUploadConsentVersion";
@@ -28,6 +28,8 @@ namespace SnapCopy {
             "With Standard Copy, the service and anyone with the link or QR code can read files, names and previews.\n\n" +
             "With Secure Copy, this device encrypts files, names and previews first. The service sees sizes and " +
             "encryption details. Recipients also need your key. Send it separately. Snap Copy can’t recover it.\n\n" +
+            "A transfer receipt reports a download, not who opened it. Burn removes the shared copy after " +
+            "confirmation. A browser may confirm before saving to disk.\n\n" +
             "Each file expires separately. Closing Snap Copy or starting a new transfer leaves uploads in place. " +
             "Keep your originals.";
 
@@ -146,7 +148,7 @@ namespace SnapCopy {
                     "Select Cancel if you need to copy the current link first."
                 : $"Continuing will stop any upload in progress and {next}. " +
                     "Files already uploaded stay on the server until they expire.";
-            return ConfirmReplacementAsync(message);
+            return ConfirmAsync(message);
         }
 
         internal static Task<bool> ConfirmModeChangeAsync(bool home, bool selection, bool key) {
@@ -156,11 +158,11 @@ namespace SnapCopy {
                 message = (key ? message + " " : "") + "Your file selection will be cleared. The original files will stay on your PC.";
             }
 
-            return ConfirmReplacementAsync(message, home ? "Discard changes?" : "Switch modes?");
+            return ConfirmAsync(message, home ? "Discard changes?" : "Switch modes?");
         }
 
         internal static Task<bool> AskToLeaveReceiveAsync(bool home) =>
-            ConfirmReplacementAsync("Continuing will stop receiving and cancel any unfinished downloads. " +
+            ConfirmAsync("Continuing will stop receiving and cancel any unfinished downloads. " +
                 "You’ll lose access to unsaved files from this screen. Files already saved on your PC will stay in your folder.",
                 home ? "Stop receiving?" : "Start a new transfer?");
 
@@ -170,13 +172,21 @@ namespace SnapCopy {
                 ? "Continuing will stop the upload. You won’t be able to copy the link from this screen."
                 : "You won’t be able to reopen this link in Snap Copy. Copy it first if you need it.";
 
-            return ConfirmReplacementAsync(message + " Uploaded files will stay available until they expire.",
+            return ConfirmAsync(message + " Uploaded files will stay available until they expire.",
                 uploading ? "Stop uploading?" : "Leave this link?");
         }
 
-        private static async Task<bool> ConfirmReplacementAsync(string message, string title = "Start a new transfer?") {
+        internal static Task<bool> ConfirmDeleteFileAsync(string name) =>
+            ConfirmAsync($"Delete “{name}” from Snap Copy? Your original and copies already saved by others will stay in place.",
+                "Delete shared copy?", "Delete");
 
-            var dialog = CreateConfirmationDialog(title, CreatePanel(message), "Cancel", "Continue");
+        internal static Task<bool> ConfirmDeleteAllAsync() =>
+            ConfirmAsync("This will delete all files from this transfer and stop the link from working. " +
+                "Your originals and copies already saved by others will stay in place.", "Delete all shared files?", "Delete all");
+
+        private static async Task<bool> ConfirmAsync(string message, string title = "Start a new transfer?", string action = "Continue") {
+
+            var dialog = CreateConfirmationDialog(title, CreatePanel(message), "Cancel", action);
 
             return await dialog.ShowAsync() == ContentDialogResult.Secondary;
         }

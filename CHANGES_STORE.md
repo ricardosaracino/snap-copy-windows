@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- When receiving, an orange flame marks files removed from Snap Copy after you save them. The sender can see which files you saved.
+- See saved, failed and burned counts above the file list. The progress bar sits below the counts and disappears when all files are saved. The totals stay centered when the list is empty. Status changes keep your previews and selections in place.
+- Select Burn all at the top right of the file list or choose a file’s flame. Orange means burn is on.
+- Long lists in View files now use the same slim scrollbar as the other file lists.
+- See upload and transfer totals under Ready to share. Choose View files to see the size and expiration under each filename and the status beside the flame. Use × to delete one shared copy or Delete all to remove the transfer and revoke its link. Your originals stay on your PC.
+- Live updates reconnect automatically after longer interruptions.
+- Keep active transfers open when an update is invalid. Final totals stay visible after the last shared copy is removed.
+
+## [2.2.0.0] - Draft
+
+- Mark individual files for removal after a confirmed download, or use Burn all. You can change the setting on available files until they transfer.
+- Select View files to see which files have transferred and how many shared copies have been removed. Your originals stay on your PC.
+- Keep the window open for live updates in Standard Copy and Secure Copy. A browser can confirm a download before the file reaches disk.
+
 ## [2.1.1.0] - Draft
 
 - When a sender replaces a file, review the new copy with its own preview and download status. A download you already started won’t switch to the replacement.

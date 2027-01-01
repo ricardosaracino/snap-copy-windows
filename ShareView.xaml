@@ -7,7 +7,8 @@
     Background="{StaticResource SnapCopyWindowBrush}"
     Foreground="White">
 
-    <Grid Padding="16,24">
+    <Grid Margin="16,24" Background="{StaticResource SnapCopyCardBrush}"
+        BorderBrush="{StaticResource SnapCopyBorderBrush}" BorderThickness="1" CornerRadius="{StaticResource SnapCopyCardRadius}">
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup>
                 <VisualState x:Name="TransferStatus" />
@@ -32,15 +33,25 @@
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
+            <VisualStateGroup>
+                <VisualState x:Name="WideActions">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="456" />
+                    </VisualState.StateTriggers>
+                </VisualState>
+                <VisualState x:Name="NarrowActions">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="0" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="BulkActions.(Grid.Row)" Value="1" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
         </VisualStateManager.VisualStateGroups>
-        <Border
-            Padding="24"
-            Background="{StaticResource SnapCopyCardBrush}"
-            BorderBrush="{StaticResource SnapCopyBorderBrush}"
-            BorderThickness="1"
-            CornerRadius="{StaticResource SnapCopyCardRadius}"
-            HorizontalAlignment="Stretch">
-            <Grid>
+        <ScrollViewer x:Name="Page" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+            HorizontalContentAlignment="Stretch" SizeChanged="OnPageSizeChanged" IsTabStop="False">
+            <Grid x:Name="Layout" Padding="24" VerticalAlignment="Top" SizeChanged="OnPageSizeChanged">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -101,13 +112,75 @@
                             Content="Pause" Style="{StaticResource PrimaryButton}" Padding="8,10" />
                     </Grid>
                     <StackPanel x:Name="ShareContent" x:FieldModifier="internal" Visibility="Collapsed">
-                        <Border x:Name="QrSection" x:FieldModifier="internal" Style="{StaticResource QrCard}"
-                            Margin="{StaticResource TransferSectionMargin}">
-                            <Viewbox
-                                x:Name="QrHost" x:FieldModifier="internal"
-                                Stretch="Uniform" StretchDirection="DownOnly"
-                                AutomationProperties.Name="Scan to open the download link" />
-                        </Border>
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <HyperlinkButton x:Name="DeliveryToggle" x:FieldModifier="internal" Style="{StaticResource TextAction}"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" Padding="12,0" />
+                            <StackPanel x:Name="BulkActions" x:FieldModifier="internal" Grid.Row="0" Orientation="Horizontal"
+                                HorizontalAlignment="Right" Visibility="Collapsed">
+                                <ToggleButton x:Name="BurnAll" x:FieldModifier="internal" Style="{StaticResource BurnAllAction}" />
+                                <Button x:Name="DeleteAll" x:FieldModifier="internal" Style="{StaticResource FileListAction}"
+                                    Template="{StaticResource RoundActionTemplate}" Background="{StaticResource SnapCopyInsetBrush}"
+                                    Foreground="White" Padding="12,0" AutomationProperties.Name="Delete all">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Border Width="16" Height="16" BorderThickness="1.5" CornerRadius="8"
+                                            BorderBrush="{StaticResource SnapCopyMutedBrush}" VerticalAlignment="Center">
+                                            <FontIcon Glyph="&#xE711;" FontSize="8" Foreground="{StaticResource SnapCopyMutedBrush}" />
+                                        </Border>
+                                        <TextBlock Text="Delete all" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                        <!-- Keep the scroll track at the card edge, clear of the delete buttons. -->
+                        <ListView x:Name="Deliveries" x:FieldModifier="internal" Visibility="Collapsed"
+                            Style="{StaticResource FileList}" Margin="-24,0" Padding="36,0" AutomationProperties.Name="Transfer details">
+                            <ListView.Resources>
+                                <Style TargetType="ScrollBar" BasedOn="{StaticResource FileListScrollBar}" />
+                            </ListView.Resources>
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Style="{StaticResource FileRow}" Padding="0,8" SizeChanged="OnDeliverySizeChanged">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel x:Name="FileInfo" Style="{StaticResource FileMetadata}" Margin="0">
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource FileName}"
+                                                ToolTipService.ToolTip="{Binding Name}" />
+                                            <TextBlock Text="{Binding Details}" Style="{StaticResource SupplementaryText}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel x:Name="RowActions" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Right"
+                                            Orientation="Horizontal" Spacing="12">
+                                            <TextBlock Text="{Binding Status}" Style="{StaticResource SupplementaryText}"
+                                                VerticalAlignment="Center" Foreground="{Binding StatusBrush}" AutomationProperties.LiveSetting="Polite" />
+                                            <Button Style="{StaticResource BurnAction}" Content="{Binding}"
+                                                IsEnabled="{Binding CanChange}" Click="OnBurnFile"
+                                                AutomationProperties.Name="{Binding BurnLabel}" />
+                                            <Button Style="{StaticResource RemoveFileAction}" Content="{Binding DeleteLabel}"
+                                                IsEnabled="{Binding CanDelete}" Click="OnDeleteFile"
+                                                AutomationProperties.Name="{Binding DeleteLabel}" ToolTipService.ToolTip="{Binding DeleteLabel}" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Text="{Binding Error}"
+                                            Style="{StaticResource InputError}" Visibility="{Binding ErrorVisibility}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                        <Grid x:Name="QrSection" x:FieldModifier="internal" Margin="{StaticResource TransferSectionMargin}">
+                            <Border Style="{StaticResource QrCard}">
+                                <Viewbox x:Name="QrHost" x:FieldModifier="internal" Stretch="Uniform" StretchDirection="DownOnly"
+                                    AutomationProperties.Name="Scan to open the download link" />
+                            </Border>
+                        </Grid>
                         <Grid x:Name="LinkActions" x:FieldModifier="internal" Margin="{StaticResource ScreenActionMargin}" ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -126,6 +199,6 @@
                         Margin="{StaticResource ErrorActionMargin}" Style="{StaticResource PrimaryButton}" />
                 </StackPanel>
             </Grid>
-        </Border>
+        </ScrollViewer>
     </Grid>
 </UserControl>

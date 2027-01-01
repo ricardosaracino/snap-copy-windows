@@ -30,14 +30,15 @@ namespace SnapCopy {
         private readonly string _baseUrl;
         private readonly Guid _id;
         private readonly HttpClient _client;
-        private readonly Dictionary<Guid, string> _receipts = new Dictionary<Guid, string>();
+        private readonly TransferControl _control;
         private string _writeToken;
+        private string _receiptToken;
         private TimeSpan _clockOffset;
 
         internal bool Secure { get; }
-        internal bool Authorized => _writeToken != null;
+        internal bool CanUpload { get; private set; }
         internal bool Ready { get; private set; }
-        internal bool HasUploads => _receipts.Count != 0;
+        internal bool HasUploads => _published.Count != 0;
         internal DateTimeOffset Deadline { get; private set; }
         internal DateTimeOffset Now => DateTimeOffset.UtcNow + _clockOffset;
         internal string Link { get; }
@@ -50,6 +51,7 @@ namespace SnapCopy {
             _baseUrl = Api + prefix;
             Link = $"{Site}{prefix}/download/{id:D}";
             _client = client ?? Client;
+            _control = new TransferControl(_client);
         }
 
         private static HttpClient CreateClient() {
@@ -95,13 +97,15 @@ namespace SnapCopy {
                 return;
             }
 
-            if (!Authorized) {
+            if (_writeToken == null) {
                 Deadline = default;
                 using (var request = Request(HttpMethod.Put, "transfer")) {
                     var grant = await SendAsync(request, cancellation, 201);
                     var token = grant.GetNamedString("writeToken", "");
+                    var receiptToken = grant.GetNamedString("receiptToken", "");
 
-                    if (!ValidGrant(token) || !TryDate(grant.GetNamedString("expiresAt", ""), out var expires)) {
+                    if (!ValidGrant(token) || !ValidGrant(receiptToken) || token == receiptToken ||
+                        !TryDate(grant.GetNamedString("expiresAt", ""), out var expires)) {
                         throw new InvalidOperationException("Invalid transfer credentials.");
                     }
 
@@ -110,7 +114,9 @@ namespace SnapCopy {
                     }
 
                     RequireActive();
+                    // Only the open window owns these grants. Ignore the browser recovery credential.
                     _writeToken = token;
+                    _receiptToken = receiptToken;
                 }
             }
 
@@ -118,17 +124,17 @@ namespace SnapCopy {
             if (secure != null) {
                 using (var request = Request(HttpMethod.Put, "manifest", write: true)) {
                     request.Content = new HttpStringContent(secure.Manifest, UnicodeEncoding.Utf8, "application/json");
-                    await SendAsync(request, cancellation, 201, manifest: true);
+                    await SendAsync(request, cancellation, 201, allowEmpty: true);
                 }
             }
 
-            Ready = true;
+            Ready = CanUpload = true;
         }
 
         internal async Task<Guid> UploadAsync(StorageFile original, SecureUpload encrypted,
-            CancellationToken cancellation, IProgress<HttpProgress> progress) {
+            CancellationToken cancellation, IProgress<HttpProgress> progress, bool burn = false) {
 
-            if (!Ready || !Authorized || (Secure ? encrypted?.Id != _id || encrypted.File == null : encrypted != null)) {
+            if (!CanUpload || (Secure ? encrypted?.Id != _id || encrypted.File == null : encrypted != null)) {
                 throw new InvalidOperationException("The transfer isn’t ready.");
             }
 
@@ -139,6 +145,12 @@ namespace SnapCopy {
             using (var stream = await file.OpenReadAsync().AsTask(cancellation))
             using (var request = Request(HttpMethod.Post, "upload", write: true))
             using (var form = new HttpMultipartFormDataContent()) {
+                if (burn) {
+                    request.Headers.Append("X-Snap-Copy-Burn", "1");
+                }
+
+                var size = (long)stream.Size;
+                var originalSize = Secure ? SecureTransfer.OriginalSize(size) : size;
                 form.Add(new HttpStreamContent(stream), "file", filename);
 
                 if (preview != null) {
@@ -149,65 +161,82 @@ namespace SnapCopy {
                 var receipt = await SendAsync(request, cancellation, 200, progress);
                 var fileId = ReadFileId(receipt);
 
-                if (_receipts.ContainsKey(fileId) || (Secure && receipt.GetNamedString("filename", "") != filename)) {
+                if (_published.ContainsKey(fileId) || ReadFlag(receipt, "burn") != burn ||
+                    (Secure && receipt.GetNamedString("filename", "") != filename)) {
                     throw new InvalidOperationException("Snap Copy returned an invalid upload receipt.");
                 }
 
                 // A retry may publish a replacement. Only IDs still in the listing count.
-                _receipts.Add(fileId, encrypted?.Name);
+                _published.Add(fileId, new SharedFile(fileId, original.Name, encrypted?.Name, originalSize, burn));
 
                 return fileId;
             }
         }
 
-        internal Task<Dictionary<Guid, DateTimeOffset>> ListAsync(CancellationToken cancellation) =>
-            ReadListingAsync(cancellation);
-
-        private async Task<Dictionary<Guid, DateTimeOffset>> ReadListingAsync(CancellationToken cancellation,
+        private async Task ReadListingAsync(CancellationToken cancellation,
             List<ReceivedFile> files = null, ReceivedFile reviewed = null) {
 
             using (var request = Request(HttpMethod.Get, "download")) {
                 var data = await SendAsync(request, cancellation, 200);
-                var entries = data.GetNamedArray("files");
-                var expiries = new Dictionary<Guid, DateTimeOffset>(entries.Count);
-                var matched = false;
-                if (files != null) {
-                    files.Capacity = entries.Count;
-                }
 
-                foreach (var item in entries) {
-                    var file = item.GetObject();
-                    var fileId = ReadFileId(file);
-                    var name = file.GetNamedString("filename", "");
-                    var size = file.GetNamedNumber("size", -1);
-
-                    if (expiries.ContainsKey(fileId) || string.IsNullOrEmpty(name) || !ValidCount(size) ||
-                        !TryDate(file.GetNamedString("expiresAt", ""), out var expires) ||
-                        (Secure && (!SecureTransfer.ValidEncryptedName(name) ||
-                            (_receipts.TryGetValue(fileId, out var expected) && name != expected)))) {
-                        throw new InvalidOperationException("Invalid file listing.");
-                    }
-
-                    expiries.Add(fileId, expires);
-
-                    // A final save check still validates the full listing, but only needs one row.
-                    if (files == null && reviewed?.FileId != fileId) {
-                        continue;
-                    }
-
-                    var preview = file.TryGetValue("thumbnailUrl", out var value) &&
-                        value.ValueType == JsonValueType.String && value.GetString().Length > 0;
-                    var current = new ReceivedFile(_id, Secure, fileId, name, (long)size, expires, preview);
-                    files?.Add(current);
-                    matched |= reviewed != null && reviewed.Matches(current);
-                }
-
-                if (reviewed != null && (!matched || reviewed.Expires <= Now)) {
-                    throw new InvalidDataException("The file changed or expired. Review the available files and try again.");
-                }
-
-                return expiries;
+                ParseListing(data, null, files, reviewed);
             }
+        }
+
+        private static bool ReadFlag(JsonObject data, string name) {
+
+            if (!data.TryGetValue(name, out var value) || value.ValueType != JsonValueType.Boolean) {
+                throw new InvalidOperationException("Missing or invalid transfer setting.");
+            }
+
+            return value.GetBoolean();
+        }
+
+        private Dictionary<Guid, DateTimeOffset> ParseListing(JsonObject data, Dictionary<Guid, bool> policies,
+            List<ReceivedFile> files = null, ReceivedFile reviewed = null) {
+
+            var entries = data.GetNamedArray("files");
+            var expiries = new Dictionary<Guid, DateTimeOffset>(entries.Count);
+            var matched = false;
+            if (files != null) {
+                files.Capacity = entries.Count;
+            }
+
+            foreach (var item in entries) {
+                var file = item.GetObject();
+                var fileId = ReadFileId(file);
+                var name = file.GetNamedString("filename", "");
+                var size = file.GetNamedNumber("size", -1);
+
+                var burn = ReadFlag(file, "burn");
+
+                if (expiries.ContainsKey(fileId) || string.IsNullOrEmpty(name) || !ValidCount(size) ||
+                    !TryDate(file.GetNamedString("expiresAt", ""), out var expires) ||
+                    (Secure && (!SecureTransfer.ValidEncryptedName(name) ||
+                        (_published.TryGetValue(fileId, out var expected) && name != expected.EncryptedName)))) {
+                    throw new InvalidOperationException("Invalid file listing.");
+                }
+
+                expiries.Add(fileId, expires);
+                policies?.Add(fileId, burn);
+
+                // A final save check still validates the full listing, but only needs one row.
+                if (files == null && reviewed?.FileId != fileId) {
+                    continue;
+                }
+
+                var preview = file.TryGetValue("thumbnailUrl", out var value) &&
+                    value.ValueType == JsonValueType.String && value.GetString().Length > 0;
+                var current = new ReceivedFile(_id, Secure, fileId, name, (long)size, expires, preview, burn);
+                files?.Add(current);
+                matched |= reviewed != null && reviewed.Matches(current);
+            }
+
+            if (reviewed != null && (!matched || reviewed.Expires <= Now)) {
+                throw new InvalidDataException("The file changed or expired. Review the available files and try again.");
+            }
+
+            return expiries;
         }
 
         internal async Task CheckAsync(CancellationToken cancellation) {
@@ -228,7 +257,7 @@ namespace SnapCopy {
             var next = Deadline;
             var count = 0;
 
-            foreach (var fileId in _receipts.Keys) {
+            foreach (var fileId in _published.Keys) {
                 if (!listing.TryGetValue(fileId, out var expiry) || expiry <= now) {
                     continue;
                 }
@@ -243,20 +272,23 @@ namespace SnapCopy {
             return (count, next);
         }
 
-        // Only writes need the sender token. Public availability checks continue while the result is open.
-        internal void FinishUploads() => _writeToken = null;
+        // The open result can still change burn settings and delete shared copies.
+        internal void FinishUploads() => CanUpload = false;
 
         internal void Forget() {
 
-            FinishUploads();
-            _receipts.Clear();
-            Ready = false;
+            _writeToken = _receiptToken = null;
+            _published.Clear();
+            _transferred.Clear();
+            _burned.Clear();
+            Ready = CanUpload = false;
             Deadline = default;
         }
 
-        private HttpRequestMessage Request(HttpMethod method, string route, bool write = false) {
+        private HttpRequestMessage Request(HttpMethod method, string route, bool write = false, Guid? fileId = null) {
 
-            var request = new HttpRequestMessage(method, new Uri($"{_baseUrl}/{route}/{_id:D}"));
+            var suffix = fileId.HasValue ? $"/{fileId.Value:D}" : "";
+            var request = new HttpRequestMessage(method, new Uri($"{_baseUrl}/{route}/{_id:D}{suffix}"));
 
             if (write) {
                 request.Headers.Authorization = new HttpCredentialsHeaderValue("Bearer",
@@ -267,7 +299,23 @@ namespace SnapCopy {
         }
 
         private async Task<JsonObject> SendAsync(HttpRequestMessage request, CancellationToken cancellation,
-            int expectedStatus, IProgress<HttpProgress> progress = null, bool manifest = false) {
+            int expectedStatus, IProgress<HttpProgress> progress = null, bool allowEmpty = false) {
+
+            var response = await ReadResponseAsync(request, cancellation, expectedStatus, progress, allowEmpty);
+            ApplyTiming(response.Deadline, response.Offset);
+
+            return response.Data;
+        }
+
+        private void ApplyTiming(DateTimeOffset? deadline, TimeSpan offset) {
+
+            Deadline = deadline ?? Deadline;
+            _clockOffset = Math.Abs(offset.TotalSeconds) >= 1 ? offset : TimeSpan.Zero;
+        }
+
+        private async Task<(JsonObject Data, DateTimeOffset? Deadline, TimeSpan Offset)> ReadResponseAsync(
+            HttpRequestMessage request, CancellationToken cancellation, int expectedStatus,
+            IProgress<HttpProgress> progress = null, bool allowEmpty = false) {
 
             using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation)) {
                 timeout.CancelAfter(TimeSpan.FromSeconds(request.Method.Method == "POST" ? 600 : 10));
@@ -304,30 +352,29 @@ namespace SnapCopy {
                         throw new UploadError(status, code);
                     }
 
+                    if (status != expectedStatus && !(allowEmpty && status == 204)) {
+                        throw new InvalidOperationException("Unexpected response from Snap Copy.");
+                    }
+
                     var now = DateTimeOffset.UtcNow;
                     var offset = (response.Headers.Date ?? now) - now;
-                    _clockOffset = Math.Abs(offset.TotalSeconds) >= 1 ? offset : TimeSpan.Zero;
-
+                    DateTimeOffset? deadline = null;
                     if (response.Headers.TryGetValue(DeadlineHeader, out var header)) {
                         if (!TryDate(header, out var expires)) {
                             throw new InvalidOperationException("Invalid transfer deadline.");
                         }
 
-                        Deadline = expires;
+                        deadline = expires;
                     } else if (request.Method.Method == "HEAD") {
                         throw new InvalidOperationException("Missing transfer deadline.");
                     }
 
-                    if (status != expectedStatus && !(manifest && status == 204)) {
-                        throw new InvalidOperationException("Unexpected response from Snap Copy.");
+                    JsonObject data = null;
+                    if (status != 204 && !allowEmpty && !JsonObject.TryParse(await response.Content.ReadAsStringAsync(), out data)) {
+                        throw new InvalidOperationException("Snap Copy returned an invalid response.");
                     }
 
-                    if (status == 204 || manifest) {
-                        return null;
-                    }
-
-                    return JsonObject.TryParse(await response.Content.ReadAsStringAsync(), out var result)
-                        ? result : throw new InvalidOperationException("Snap Copy returned an invalid response.");
+                    return (data, deadline, offset);
                 }
             }
         }

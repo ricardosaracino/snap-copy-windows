@@ -7,6 +7,7 @@ The app and Windows icons use Tailwind v4 fuchsia `#ED6AFF`. The [Windows icon g
 | Use                   | Artwork                                                                                                                              | Size in pixels |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
 | README                | [Secure Copy invitation and received files](snap-copy-windows.png)                                                                   | 1440 × 810     |
+| Sender receipts       | [View files, burn settings and deletion](transfer-status.png)                                                                        | 550 × 761      |
 | Upload controls       | [Pause and resume](upload-paused.png)                                                                                                | 550 × 761      |
 | Secure Copy           | [Set the key](secure-key.png), [upload progress](secure-upload.png) and [share the link](secure-ready.png)                           | 550 × 761      |
 | Reverse Copy          | [Private invitation](receive.png), [unlock](receive-unlock.png) and [review](received-files.png)                                     | 550 × 761      |

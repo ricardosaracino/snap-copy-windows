@@ -12,12 +12,9 @@ namespace SnapCopy {
         private readonly CancellationTokenSource _lifetime = new CancellationTokenSource();
         private readonly Dictionary<Guid, int> _current = new Dictionary<Guid, int>();
         private DateTimeOffset _nextExpiry = DateTimeOffset.MaxValue;
-        private CancellationTokenSource _watch;
+        private readonly TransferEvents _events = new TransferEvents();
         private CancellationTokenSource _check;
         private bool _pending;
-        private bool _debouncing;
-        private int _generation;
-        private bool _offline;
         private DateTimeOffset? _retryAt;
         private bool _suspended;
         private bool _received;
@@ -39,8 +36,10 @@ namespace SnapCopy {
 
         internal ReceiveController(bool secure) => Secure = secure;
 
-        internal bool IsCurrent(ReceivedFile file) => !Lifetime.IsCancellationRequested &&
-            _current.TryGetValue(file.FileId, out var index) && Files[index].Matches(file);
+        internal ReceivedFile FindFile(Guid id) => !Lifetime.IsCancellationRequested &&
+            _current.TryGetValue(id, out var index) ? Files[index] : null;
+
+        internal bool IsCurrent(ReceivedFile file) => FindFile(file.FileId)?.Matches(file) == true;
 
         internal async Task StartAsync(HttpClient client = null) {
 
@@ -79,14 +78,14 @@ namespace SnapCopy {
 
                 Creating = false;
                 Changed?.Invoke();
-                _ = WatchAsync();
+                Watch();
             }
         }
 
         internal void Suspend() {
 
             _suspended = true;
-            StopWatching();
+            _events.Stop();
         }
 
         internal void Resume() {
@@ -99,93 +98,29 @@ namespace SnapCopy {
             Tick(DateTimeOffset.UtcNow);
 
             if (Active) {
-                _ = WatchAsync();
+                Watch();
             } else if (Downloads != null && !Checking) {
                 _ = RefreshAsync();
             }
         }
 
-        private async Task WatchAsync() {
+        private void Watch() {
 
-            if (!Active || _suspended || _watch != null || Lifetime.IsCancellationRequested) {
+            if (!Active || Stopping || _suspended || Lifetime.IsCancellationRequested) {
                 return;
             }
 
-            var watch = new CancellationTokenSource();
-            _watch = watch;
-            var generation = ++_generation;
-            var listener = new Progress<ReceiveEvent>(change => {
-                if (generation != _generation || Stopping) {
+            _events.Start(_session.TicketAsync, change => {
+                if (Stopping) {
                     return;
                 }
 
-                if (_offline && change == ReceiveEvent.Offline) {
-                    return;
-                }
-
-                _offline = change == ReceiveEvent.Offline;
-
-                if (change == ReceiveEvent.Ended) {
+                if (change == TransferEvent.Ended) {
                     End();
                 }
 
-                _ = change == ReceiveEvent.Changed ? QueueRefreshAsync(generation) : RefreshAsync();
+                _ = RefreshAsync();
             });
-
-            try {
-
-                await TransferEvents.WatchAsync(_session, listener, watch.Token);
-
-            } catch (OperationCanceledException) when (watch.IsCancellationRequested) {
-                // A hidden or replaced view no longer needs a subscription.
-            } catch (Exception) {
-
-                if (_watch == watch) {
-                    _offline = true;
-                    _ = RefreshAsync();
-                }
-
-            } finally {
-
-                if (_watch == watch) {
-                    _watch = null;
-                }
-
-                watch.Dispose();
-            }
-        }
-
-        private void StopWatching() {
-
-            _generation++;
-            var watch = _watch;
-            _watch = null;
-            watch?.Cancel();
-        }
-
-        private async Task QueueRefreshAsync(int generation) {
-
-            if (_debouncing) {
-                return;
-            }
-
-            _debouncing = true;
-            try {
-
-                await Task.Delay(200, Lifetime);
-
-            } catch (OperationCanceledException) {
-
-                return;
-
-            } finally {
-
-                _debouncing = false;
-            }
-
-            if (generation == _generation) {
-                await RefreshAsync();
-            }
         }
 
         internal void BeginBatch() {
@@ -235,7 +170,7 @@ namespace SnapCopy {
 
                         if (_check == check) {
                             _check = null;
-                            _retryAt = _offline || Error != null ? DateTimeOffset.UtcNow.AddSeconds(10) : (DateTimeOffset?)null;
+                            _retryAt = _events.Offline || Error != null ? DateTimeOffset.UtcNow.AddSeconds(10) : (DateTimeOffset?)null;
                             Changed?.Invoke();
                         }
                     }
@@ -256,7 +191,7 @@ namespace SnapCopy {
                     readable = await _session.CheckAsync(token);
                 }
 
-            } catch (Exception error) when (ReceiveSession.Ended(error)) {
+            } catch (Exception error) when (TransferControl.Ended(error)) {
 
                 // The invitation may close before either request arrives. Still check for a final upload.
                 token.ThrowIfCancellationRequested();
@@ -285,9 +220,11 @@ namespace SnapCopy {
 
         private void ReplaceFiles(IReadOnlyList<ReceivedFile> files) {
 
-            // A refresh usually repeats the same list or appends new arrivals.
+            // Burn changes need a new snapshot but leave the index and expiry schedule intact.
+            var burnChanged = false;
             var first = 0;
-            while (first < Files.Count && first < files.Count && Files[first].Matches(files[first])) {
+            while (first < Files.Count && first < files.Count && Files[first].SameVersion(files[first])) {
+                burnChanged |= Files[first].Burn != files[first].Burn;
                 first++;
             }
 
@@ -296,7 +233,7 @@ namespace SnapCopy {
                 first = 0;
                 _current.Clear();
                 _nextExpiry = DateTimeOffset.MaxValue;
-            } else if (first == files.Count) {
+            } else if (first == files.Count && !burnChanged) {
                 return;
             }
 
@@ -322,6 +259,7 @@ namespace SnapCopy {
             }
 
             Stopping = true;
+            _events.Stop();
             CancelCheck();
             Changed?.Invoke();
 
@@ -337,16 +275,13 @@ namespace SnapCopy {
                     : "Couldn’t check for the last files. Retrying automatically…";
                 _retryAt = DateTimeOffset.UtcNow.AddSeconds(10);
 
-                if (Active) {
-                    _ = WatchAsync();
-                }
-
                 return false;
 
             } finally {
 
                 Stopping = false;
                 Changed?.Invoke();
+                Watch();
             }
         }
 
@@ -393,8 +328,7 @@ namespace SnapCopy {
         private void EndWrites() {
 
             _session?.Forget();
-            StopWatching();
-            _offline = false;
+            _events.Stop();
             _retryAt = null;
         }
 
@@ -419,7 +353,7 @@ namespace SnapCopy {
             }
 
             Changed = null;
-            StopWatching();
+            _events.Stop();
             CancelCheck();
 
             if (Active && !Stopping) {

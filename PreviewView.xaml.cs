@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
@@ -407,6 +408,31 @@ namespace SnapCopy {
             ShowSelectionErrors(skipped.Count > 1 ? $"{skipped.Count} items skipped." : null, skipped);
         }
 
+        private void OnBurnFile(object sender, RoutedEventArgs args) {
+
+            if (!(sender is Button button) || !(button.DataContext is SelectedFile file)) {
+                return;
+            }
+
+            file.Burn = !file.Burn;
+            UpdateBurnSettings();
+        }
+
+        private void OnBurnAll(object sender, RoutedEventArgs args) {
+
+            foreach (var file in _selection.Files) {
+                file.Burn = BurnAll.IsChecked == true;
+            }
+
+            UpdateBurnSettings();
+        }
+
+        private void UpdateBurnSettings() {
+
+            BurnAll.Visibility = _selection.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            BurnAll.IsChecked = _selection.Count > 0 && _selection.Files.All(file => file.Burn);
+        }
+
         private void OnRemoveClicked(object sender, RoutedEventArgs args) {
 
             if (!(sender is Button button) || !(button.DataContext is SelectedFile file)) {
@@ -421,6 +447,7 @@ namespace SnapCopy {
         private void RefreshSelection() {
 
             HideFilePreview();
+            UpdateBurnSettings();
             var showList = _selection.Count > 0 || Notice.Visibility == Visibility.Visible;
             var empty = !showList && _operation == null && _pendingAdds == 0;
 

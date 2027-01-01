@@ -12,7 +12,16 @@ namespace SnapCopy {
 
         internal int Total { get; }
         internal int Uploaded { get; private set; }
-        internal string Summary => $"{Uploaded} of {Total} {(Total == 1 ? "file" : "files")} uploaded.";
+        private static string FileCount(int count, int total) => $"{count} of {total} {(total == 1 ? "file" : "files")}";
+        private string UploadCount => $"{FileCount(Uploaded, Total)} uploaded";
+        internal string Summary => UploadCount + ".";
+
+        internal (string Uploads, string Failures, string Receipts) ResultSummary(int failed, int transferred, int burned) =>
+            ($"{UploadCount} · ", $"{failed} failed", $" · {transferred} transferred · {burned} burned");
+
+        internal static (string Saves, string Failures, string Burns) SaveSummary(int saved, int total, int failed, int burned) =>
+            ($"{FileCount(saved, total)} saved · ", $"{failed} failed", $" · {burned} burned");
+
         internal event Action FileConfirmed;
 
         internal TransferProgress(int fileCount, double totalBytes, Action<int> display) {

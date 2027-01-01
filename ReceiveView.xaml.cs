@@ -14,6 +14,7 @@ using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
+using Windows.UI.Xaml.Media;
 
 namespace SnapCopy {
     public sealed partial class ReceiveView {
@@ -36,7 +37,10 @@ namespace SnapCopy {
         private Task<StorageFolder> _batchFolder;
         private Task<bool> _confirmation;
         private string _pageError;
-        private int _failedDownloads;
+        private (int Saved, int Total, int Failed, int Burned) _summary;
+        private int _burned;
+        private double _burnedBytes;
+        private DateTimeOffset _showBurnedUntil;
         private double _totalBytes;
         private double _completedBytes;
         private bool _unlocking;
@@ -147,12 +151,11 @@ namespace SnapCopy {
             }
 
             // Keep the normal action gap until it would make the code too small to scan.
-            const double minCode = 220;
             var available = Math.Floor(Page.ActualHeight - Layout.ActualHeight + QrSection.ActualHeight + Actions.Margin.Top);
             var gap = Feedback.Visibility == Visibility.Visible ? ErrorSection.ActionMargin.Top
-                : Math.Max(_compactMargin.Top, Math.Min(_actionMargin.Top, available - minCode));
+                : Math.Max(_compactMargin.Top, Math.Min(_actionMargin.Top, available - TransferQr.MinimumHeight));
             Actions.Margin = new Thickness(0, gap, 0, 0);
-            QrSection.MaxHeight = Math.Max(minCode, available - gap);
+            QrSection.MaxHeight = Math.Max(TransferQr.MinimumHeight, available - gap);
         }
 
         private void SizeReview() {
@@ -182,7 +185,7 @@ namespace SnapCopy {
 
             Invitation.Visibility = Show(!HasFiles);
             KeyPanel.Visibility = Show(Locked);
-            ProgressRow.Visibility = Review.Visibility = Show(Reviewing);
+            Review.Visibility = Show(Reviewing);
             SizeReview();
             Deadline.Visibility = Show(!Reviewing && (active || Locked));
             Deadline.TextAlignment = Locked ? TextAlignment.Left : TextAlignment.Center;
@@ -214,12 +217,15 @@ namespace SnapCopy {
                 Reconcile();
             }
 
+            DownloadSummary.Visibility = Show(Reviewing || !HasFiles && _burned > 0);
+            DownloadSummary.TextAlignment = Reviewing ? TextAlignment.Left : TextAlignment.Center;
+            UpdateSummary();
+
             var sequential = Reviewing && _batch == null;
             Secondary.Content = sequential ? "Sequential" : "Cancel";
             Secondary.Style = (Style)Application.Current.Resources[sequential ? "PrimaryButton" : "ShareButton"];
             if (Reviewing) {
                 Primary.Content = "Download";
-                UpdateSummary();
             } else {
                 Secondary.IsEnabled = CanLeave;
                 Primary.Content = Locked ? "Continue" : active || _receive.Creating ? _copyLink.Label : "Start again";
@@ -246,7 +252,7 @@ namespace SnapCopy {
         private void UpdateFeedback() {
 
             var message = _pageError ?? _receive.Error;
-            var failed = Reviewing ? _failedDownloads : 0;
+            var failed = Reviewing ? _summary.Failed : 0;
             if (message == null && !Busy && failed > 1) {
                 message = "Some files could not be downloaded. Use the download arrow beside each failed file to try again.";
             }
@@ -254,7 +260,7 @@ namespace SnapCopy {
             Feedback.Margin = (Thickness)Application.Current.Resources[HasFiles ? "HeaderErrorMargin" : "TransferSectionMargin"];
             Feedback.Show(message);
             var error = Feedback.Visibility == Visibility.Visible;
-            Instructions.Visibility = Show(!HasFiles && (!error || _receive.Active));
+            Instructions.Visibility = Show(!HasFiles && _burned == 0 && (!error || _receive.Active));
             if (error || failed > 0 || KeyError.Visibility == Visibility.Visible) {
                 Actions.Margin = ErrorSection.ActionMargin;
             } else if (QrHost.Child == null) {
@@ -283,24 +289,24 @@ namespace SnapCopy {
 
         private void Reconcile() {
 
-            if (!Reviewing) {
-                _displayed = null;
-                CancelPreviews();
-                _rows.Clear();
-
-                return;
-            }
-
-            // Keep selections, previews and completed downloads for unchanged versions only.
-            _displayed = _receive.Files;
+            // Changing burn on an existing file must not recycle its row or restart the preview.
+            _displayed = Reviewing ? _receive.Files : null;
             for (var index = _rows.Count - 1; index >= 0; index--) {
                 var item = _rows[index];
-                if (_receive.IsCurrent(item.File)) {
+                if (_displayed != null && item.TryUpdate(_receive.FindFile(item.File.FileId))) {
                     continue;
                 }
 
+                if (item.Status == DownloadStatus.Burned) {
+                    _burned++;
+                    _burnedBytes += Math.Max(1, item.Size);
+                }
                 item.CancelPreview();
                 _rows.RemoveAt(index);
+            }
+
+            if (_displayed == null) {
+                return;
             }
 
             Dictionary<Guid, ReceiveItem> previous = null;
@@ -335,25 +341,42 @@ namespace SnapCopy {
 
         private void UpdateSummary() {
 
-            var saved = 0;
+            var saved = _burned;
+            var burned = _burned;
+            var failed = 0;
             var selected = false;
-            _failedDownloads = 0;
-            _totalBytes = _completedBytes = 0;
+            var hasDownloads = false;
+            _totalBytes = _completedBytes = _burnedBytes;
 
             foreach (var item in _rows) {
                 selected = selected || item.Selected && _batch?.Contains(item) != true;
+                hasDownloads |= item.Downloading || (item.CanDownload && !item.Saved);
                 saved += item.Saved ? 1 : 0;
-                _failedDownloads += item.Status == DownloadStatus.Failed ? 1 : 0;
+                burned += item.Status == DownloadStatus.Burned ? 1 : 0;
+                failed += item.Status == DownloadStatus.Failed ? 1 : 0;
                 var size = Math.Max(1, item.Size);
                 _totalBytes += size;
                 _completedBytes += item.Saved ? size : item.Bytes;
             }
 
+            Progress.Visibility = Show(Reviewing && hasDownloads);
             UpdateProgress();
-            SavedSummary.Text = $"{saved} of {_rows.Count} saved";
-            FailedSummary.Text = _failedDownloads > 0 ? $" · {_failedDownloads} failed" : "";
-            Primary.IsEnabled = Available && selected;
-            Secondary.IsEnabled = Primary.IsEnabled || _batch != null;
+            if (Reviewing) {
+                Primary.IsEnabled = Available && selected;
+                Secondary.IsEnabled = Primary.IsEnabled || _batch != null;
+            }
+
+            var total = _rows.Count + _burned;
+            if (_summary == (saved, total, failed, burned)) {
+                return;
+            }
+
+            _summary = (saved, total, failed, burned);
+            var summary = TransferProgress.SaveSummary(saved, total, failed, burned);
+            SavedSummary.Text = summary.Saves;
+            FailedSummary.Text = summary.Failures;
+            FailedSummary.Foreground = (Brush)Application.Current.Resources[failed > 0 ? "SnapCopyErrorBrush" : "SnapCopyBodyBrush"];
+            BurnedSummary.Text = summary.Burns;
         }
 
         private void UpdateProgress() {
@@ -492,6 +515,8 @@ namespace SnapCopy {
                 }
             } else if (!_receive.Active) {
                 ReleasePreviewsAndKey();
+                _burned = 0;
+                _burnedBytes = 0;
                 await _receive.StartAsync();
             }
         }
@@ -536,6 +561,10 @@ namespace SnapCopy {
                 }
 
                 await Task.WhenAll(requests);
+                var remaining = _showBurnedUntil - DateTimeOffset.UtcNow;
+                if (batch.Empty && remaining > TimeSpan.Zero) {
+                    await Task.Delay(remaining);
+                }
 
             } finally {
 
@@ -582,9 +611,18 @@ namespace SnapCopy {
 
             try {
 
-                await _receive.Downloads.SaveAsync(item.File, _key, folder, token, progress);
-                if (Current()) {
-                    item.Status = DownloadStatus.Saved;
+                var result = await _receive.Downloads.SaveAsync(item.File, _key, folder, token, progress,
+                    () => item.Status = DownloadStatus.Burning);
+                if (!_closed && _receive.IsCurrent(item.File)) {
+                    if (!result.Confirmed) {
+                        _pageError = "File saved. Snap Copy couldn’t confirm the download with the sender.";
+                    }
+                    var burned = item.File.Burn && result.Confirmed;
+                    if (burned) {
+                        _showBurnedUntil = DateTimeOffset.UtcNow.AddSeconds(1);
+                    }
+
+                    item.Status = burned ? DownloadStatus.Burned : DownloadStatus.Saved;
                     item.Selected = false;
                 }
 

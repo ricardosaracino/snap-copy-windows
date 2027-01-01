@@ -18,6 +18,13 @@ internal static class ReceiveTests
 
     internal static async Task RunAsync()
     {
+        Check(TransferProgress.SaveSummary(0, 1, 0, 0) == ("0 of 1 file saved · ", "0 failed", " · 0 burned"),
+            "Show zero failures and burns with singular receive text");
+        Check(TransferProgress.SaveSummary(1, 4, 0, 1) == ("1 of 4 files saved · ", "0 failed", " · 1 burned"),
+            "Include a burned file once in the saved count");
+        Check(TransferProgress.SaveSummary(2, 5, 1, 0) == ("2 of 5 files saved · ", "1 failed", " · 0 burned"),
+            "Keep the failure count separate so only that count turns red");
+
         foreach (var secure in new[] { false, true })
         {
             await CheckSessionAsync(secure);
@@ -26,7 +33,6 @@ internal static class ReceiveTests
         await CheckDownloadsAsync();
         await CheckQueueAsync();
         await CheckEncryptionAsync();
-        CheckEvents();
     }
 
     private static string Grant(string id = Id, string token = null, int seconds = 600)
@@ -58,6 +64,7 @@ internal static class ReceiveTests
             if (method == "GET" && url == status && auth && body == "")
                 return (200, JsonSerializer.Serialize(new
                 {
+                    receiptToken = TestFilter.Reader,
                     readable = false,
                     serverTime = DateTimeOffset.UtcNow,
                     expiresAt = DateTimeOffset.UtcNow.AddMinutes(5)
@@ -83,9 +90,32 @@ internal static class ReceiveTests
             "List the last file by UUID after stopping without bearer credentials");
         await RejectsAsync<UploadError>(() => session.TicketAsync(default), "Closed grant cannot get another ticket");
 
+        var available = filter.Reply;
+        using (var live = new ReceiveController(secure))
+        {
+            var checkedStatus = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var afterFailedClose = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var closeAttempts = 0;
+            filter.Reply = (method, url, auth, body) =>
+            {
+                if (url == "/event-tickets") return (closeAttempts == 0 ? 404 : 503, "");
+                if (method == "DELETE" && ++closeAttempts == 1) return (503, "");
+                if (method == "GET" && url == status)
+                    (closeAttempts == 0 ? checkedStatus : afterFailedClose).TrySetResult();
+                return available(method, url, auth, body);
+            };
+
+            await live.StartAsync(client);
+            await checkedStatus.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Check(live.Active && live.Link != null, $"{mode}: Fall back to HTTP when the ticket endpoint is unavailable");
+            Check(!await live.StopAsync() && live.Active, $"{mode}: Keep the invitation after a failed close");
+            await afterFailedClose.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Check(await live.StopAsync() && !live.Active && live.Files.Count == 1,
+                $"{mode}: Resume updates after a failed close and reconcile the final arrival");
+        }
+
         using var controller = new ReceiveController(secure);
         controller.Suspend();
-        var available = filter.Reply;
         filter.Reply = (_, _, _, _) => (404, "");
         await controller.StartAsync(client);
         Check(controller.Error == "Receiving isn’t available on this server." && !controller.Active,
@@ -116,10 +146,25 @@ internal static class ReceiveTests
         await resumed.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Check(controller.Error == null && controller.Files.Count == 1, "Recover automatically without a manual action");
 
+        filter.Reply = (_, _, _, _) => (200, Listing(filename, burn: true));
+        await controller.RefreshAsync();
+        var protectedFile = controller.FindFile(last.FileId);
+        Check(protectedFile is { Burn: true } && protectedFile.SameVersion(last) &&
+            !controller.IsCurrent(last) && controller.IsCurrent(protectedFile),
+            $"{mode}: Keep the row when burn changes but require the updated policy on download");
+        var protectedSnapshot = controller.Files;
+        await controller.RefreshAsync();
+        Check(ReferenceEquals(protectedSnapshot, controller.Files), $"{mode}: Ignore a repeated burn notification");
+        filter.Reply = respond;
+        await controller.RefreshAsync();
+        Check(controller.IsCurrent(last) && !controller.IsCurrent(protectedFile) &&
+            controller.FindFile(last.FileId).SameVersion(protectedFile),
+            $"{mode}: Switch burn off on the same file without accepting a stale download");
+
         var arrivals = new[]
         {
-            new { uuid = FileId, filename, size = 3, expiresAt = TestFilter.Deadline },
-            new { uuid = ReplacementId, filename, size = 3, expiresAt = DateTimeOffset.UtcNow.AddMinutes(2).ToString("O") }
+            new { burn = false, uuid = FileId, filename, size = 3, expiresAt = TestFilter.Deadline },
+            new { burn = false, uuid = ReplacementId, filename, size = 3, expiresAt = DateTimeOffset.UtcNow.AddMinutes(2).ToString("O") }
         };
         filter.Reply = (_, _, _, _) => (200, JsonSerializer.Serialize(new { files = arrivals }));
         await controller.RefreshAsync();
@@ -143,13 +188,14 @@ internal static class ReceiveTests
         await controller.RefreshAsync();
         Check(controller.IsCurrent(last), "Keep progress on the reviewed UUID during a batch");
         await controller.EndBatchAsync();
-        Check(!controller.IsCurrent(last) && controller.IsCurrent(controller.Files.Single()) &&
+        Check(controller.FindFile(last.FileId) == null && !controller.IsCurrent(last) && controller.IsCurrent(controller.Files.Single()) &&
             controller.Files.Single().FileId == Guid.Parse(ReplacementId),
             "Ignore stale callbacks after an identical name, size and expiry arrive with a new UUID");
         var replacement = controller.Files.Single();
         filter.Reply = (_, _, _, _) => (200, Listing(filename, fileId: ReplacementId, size: 4));
         await controller.RefreshAsync();
-        Check(!controller.IsCurrent(replacement) && controller.IsCurrent(controller.Files.Single()),
+        Check(!controller.IsCurrent(replacement) && controller.IsCurrent(controller.Files.Single()) &&
+            !controller.Files.Single().SameVersion(replacement),
             "Invalidate callbacks when metadata changes on an existing UUID");
         controller.BeginBatch();
         filter.Reply = (method, url, auth, _) => method == "GET" && !auth && url == $"{prefix}/download/{Id}"
@@ -187,11 +233,11 @@ internal static class ReceiveTests
         }
     }
 
-    private static string Listing(string name, string expiresAt = null, string fileId = FileId, long size = 3, bool preview = false)
+    private static string Listing(string name, string expiresAt = null, string fileId = FileId, long size = 3, bool preview = false, bool burn = false)
     {
         return JsonSerializer.Serialize(new
         {
-            files = new[] { new { uuid = fileId, filename = name, size, expiresAt = expiresAt ?? TestFilter.Deadline,
+            files = new[] { new { burn, uuid = fileId, filename = name, size, expiresAt = expiresAt ?? TestFilter.Deadline,
                 thumbnailUrl = preview ? $"/thumbnail/{Id}/{fileId}" : null } }
         });
     }
@@ -279,10 +325,13 @@ internal static class ReceiveTests
             filter.Reply = (_, _, _, _) => (200, Listing("report.txt", fileId: uuid));
             await RejectsAsync<InvalidOperationException>(() => api.FilesAsync(default), "Reject malformed file UUIDs in listings");
         }
+        filter.Reply = (_, _, _, _) => (200, Listing("report.txt").Replace("\"burn\":false", "\"burn\":0"));
+        await RejectsAsync<InvalidOperationException>(() => api.FilesAsync(default),
+            "Decline ambiguous burn policies in a Reverse Copy session.");
         var duplicates = JsonSerializer.Serialize(new
         {
             files = new[] { "report.txt", "other.txt" }
-                .Select(filename => new { uuid = FileId, filename, entry.size, entry.expiresAt, thumbnailUrl = "preview" })
+                .Select(filename => new { burn = false, uuid = FileId, filename, entry.size, entry.expiresAt, thumbnailUrl = "preview" })
         });
         filter.Reply = (_, _, _, _) => (200, duplicates);
         await RejectsAsync<InvalidOperationException>(() => api.FilesAsync(default), "Reject duplicate file UUIDs even for different names");
@@ -295,9 +344,24 @@ internal static class ReceiveTests
         var current = FileId;
         var bytes = "abc";
         var previewReads = 0;
+        var confirms = 0;
+        var releases = 0;
+        var claimPath = $"/transfer/{Id}/claim/{FileId}";
+        filter.OriginalClaim = new string('c', 43);
         filter.Reply = (method, url, auth, body) =>
         {
-            if (auth || method != "GET" || body != "") throw new Exception("Unexpected write during read");
+            if (auth || body != "") throw new Exception("Unexpected credentials or body");
+            if (method == "POST" && url == claimPath + "/confirm" && filter.SentClaim == filter.OriginalClaim)
+            {
+                if (++confirms == 1) return (409, "");
+                return (200, "{\"burned\":false}");
+            }
+            if (method == "DELETE" && url == claimPath && filter.SentClaim == filter.OriginalClaim)
+            {
+                releases++;
+                return (204, "");
+            }
+            if (method != "GET" || filter.SentClaim != null) throw new Exception("Unexpected claim during read");
             if (url == $"/download/{Id}") return (200, Listing("report.txt", expiry, current, preview: true));
             if (url == $"/download/{Id}/{FileId}") return (200, bytes);
             if (url == $"/thumbnail/{Id}/{FileId}")
@@ -307,8 +371,8 @@ internal static class ReceiveTests
         var file = (await api.FilesAsync(default)).Single();
         var otherId = Guid.NewGuid();
         var otherTransfer = new TransferApi(otherId, false, client);
-        var foreign = new ReceivedFile(otherId, false, file.FileId, file.Name, file.Size, file.Expires, file.HasPreview);
-        Check(!foreign.Matches(file), "Never inherit a row from another transfer with the same file UUID");
+        var foreign = new ReceivedFile(otherId, false, file.FileId, file.Name, file.Size, file.Expires, file.HasPreview, file.Burn);
+        Check(!foreign.SameVersion(file) && !foreign.Matches(file), "Never inherit a row from another transfer with the same file UUID");
         await RejectsAsync<InvalidOperationException>(() => otherTransfer.DownloadAsync(file, null, Stream.Null, false, default),
             "Refuse cross-transfer downloads");
         using var preview = new MemoryStream();
@@ -325,7 +389,15 @@ internal static class ReceiveTests
             var folder = await StorageFolder.GetFolderFromPathAsync(root.FullName);
             var path = Path.Combine(root.FullName, file.Name);
             await File.WriteAllTextAsync(path, "original");
-            var saved = await api.SaveAsync(file, null, folder, default);
+            var (saved, confirmed) = await api.SaveAsync(file, null, folder, default);
+            Check(confirmed && confirms == 2 && releases == 0, "Retry the confirmation alone after a conflict");
+            filter.OriginalClaim = null;
+            await RejectsAsync<InvalidDataException>(() => api.SaveAsync(file, null, folder, default), "Require a claim before saving");
+            filter.OriginalClaim = new string('d', 43);
+            filter.OriginalBurn = true;
+            await RejectsAsync<InvalidDataException>(() => api.SaveAsync(file, null, folder, default), "Reject and release changed burn policies");
+            filter.OriginalBurn = false;
+            Check(releases == 1 && confirms == 2, "Only release a valid unconfirmed claim");
             Check(saved != file.Name && File.ReadAllText(path) == "original" &&
                 File.ReadAllText(Path.Combine(root.FullName, saved)) == "abc", "Save collisions without overwriting originals");
             filter.ServerDate = DateTimeOffset.UtcNow.AddHours(2);
@@ -342,6 +414,7 @@ internal static class ReceiveTests
             using var interrupted = new CancellationTokenSource();
             await RejectsAsync<OperationCanceledException>(() => api.SaveAsync(file, null, folder, interrupted.Token, new CancelOnProgress(interrupted)),
                 "Cancel an in-progress download after the first write");
+            Check(releases == 4 && confirms == 2, "Release expired, invalid and canceled saves without confirming them");
             Check(interrupted.IsCancellationRequested && root.GetFiles().Length == 2,
                 "Remove the interrupted download without changing earlier saves");
             using var full = new FullDisk();
@@ -420,10 +493,26 @@ internal static class ReceiveTests
         using var filter = new TestFilter();
         using var client = new HttpClient(filter);
         var api = new TransferApi(id, true, client);
+        var released = 0;
+        var confirmed = 0;
+        filter.OriginalClaim = new string('e', 43);
+        filter.OriginalBurn = true;
+        var claimPath = $"/secure/transfer/{Id}/claim/{FileId}";
         filter.Reply = (method, url, auth, body) =>
         {
-            if (method != "GET" || auth || body != "") throw new Exception("Unexpected secure credentials or write");
-            if (url == $"/secure/download/{Id}") return (200, Listing(filename, size: original.Length, preview: true));
+            if (auth || body != "") throw new Exception("Unexpected secure credentials or body");
+            if (method == "DELETE" && url == claimPath && filter.SentClaim == filter.OriginalClaim)
+            {
+                released++;
+                return (204, "");
+            }
+            if (method == "POST" && url == claimPath + "/confirm" && filter.SentClaim == filter.OriginalClaim)
+            {
+                confirmed++;
+                return (200, "{\"burned\":true}");
+            }
+            if (method != "GET" || filter.SentClaim != null) throw new Exception("Unexpected secure write");
+            if (url == $"/secure/download/{Id}") return (200, Listing(filename, size: original.Length, preview: true, burn: true));
             if (url == $"/secure/download/{Id}/{FileId}") return (200, original.ToArray());
             if (url == $"/secure/thumbnail/{Id}/{FileId}") return (200, data);
             throw new Exception($"Unexpected secure request to {url}");
@@ -436,12 +525,30 @@ internal static class ReceiveTests
             await api.DownloadAsync(file, reader, output, preview, default);
             Check(output.ToArray().SequenceEqual(plain.ToArray()),
                 $"Authenticate the {(preview ? "preview" : "original")} with the encrypted filename on its UUID route");
-            var renamed = new ReceivedFile(id, true, file.FileId, writer.EncryptName("other.txt"), file.Size, file.Expires, true);
+            var renamed = new ReceivedFile(id, true, file.FileId, writer.EncryptName("other.txt"), file.Size, file.Expires, true, file.Burn);
             using var rejected = new MemoryStream();
             await RejectsAsync<InvalidDataException>(() => api.DownloadAsync(renamed, reader, rejected, preview, default),
                 "Reject a different encrypted name for the same file UUID");
             Check(rejected.Length == 0, "Do not write unauthenticated bytes");
         }
+        Check(file.Burn && released == 1 && confirmed == 0, "Only the failed original releases a claim");
+        var destination = Directory.CreateTempSubdirectory("SnapCopy-Secure-");
+        try
+        {
+            var folder = await StorageFolder.GetFolderFromPathAsync(destination.FullName);
+            var renamedBeforeBurn = false;
+            var result = await api.SaveAsync(file, reader, folder, default, onBurning: () =>
+            {
+                renamedBeforeBurn = File.Exists(Path.Combine(destination.FullName, file.DisplayName(reader))) && confirmed == 0;
+            });
+            Check(renamedBeforeBurn && result.Confirmed && confirmed == 1 && released == 1,
+                "Confirm burn only after the authenticated file reaches its final name");
+        }
+        finally
+        {
+            destination.Delete(true);
+        }
+
         async Task<byte[]> Open(byte[] input, bool preview)
         {
             using var output = new MemoryStream();
@@ -454,29 +561,5 @@ internal static class ReceiveTests
         await RejectsAsync<InvalidDataException>(() => Open(data[..^1], true), "Reject truncation");
         data[^1] ^= 1;
         await RejectsAsync<InvalidDataException>(() => Open(data, true), "Never publish a damaged record");
-    }
-
-    private static void CheckEvents()
-    {
-        Check(TransferApi.ValidCount(0) && TransferApi.ValidCount(9007199254740991),
-            "Allow zero and the largest safe integer for file sizes and event revisions");
-        foreach (var value in new[] { -1, 0.5, 9007199254740992, double.NaN, double.PositiveInfinity })
-        {
-            Check(!TransferApi.ValidCount(value), $"Reject invalid file size or event revision {value}");
-        }
-
-        var subscription = new EventSubscription("receiver");
-        string Frame(string type, int rev, string epoch = "first") =>
-            JsonSerializer.Serialize(new { v = 1, type, sub = "receiver", rev, epoch });
-        Check(subscription.Read(Frame("subscribed", 4)) == ReceiveEvent.Snapshot, "Reconcile on subscription");
-        Check(subscription.Read(Frame("receive.changed", 4)) == null &&
-            subscription.Read(Frame("receive.changed", 2)) == null, "Ignore duplicate and stale revisions");
-        Check(subscription.Read(Frame("receive.changed", 9)) == ReceiveEvent.Changed, "Reconcile revision gaps");
-        Check(subscription.Read(Frame("scope.ended", 9)) == ReceiveEvent.Ended, "Stop on the terminal event");
-        var reconnect = new EventSubscription("receiver");
-        Check(reconnect.Read(Frame("subscribed", 0, "next")) == ReceiveEvent.Snapshot,
-            "Treat a new epoch as an independent snapshot");
-        Check(reconnect.Read("{\"v\":1,\"type\":\"error\",\"sub\":\"receiver\",\"code\":\"DENIED\"}") ==
-            ReceiveEvent.Offline, "Recheck status after a denied ticket before discarding the invitation");
     }
 }

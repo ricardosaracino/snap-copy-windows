@@ -1,199 +1,174 @@
 using System;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using Windows.Data.Json;
-using Windows.Networking.Sockets;
-using Windows.Storage.Streams;
 
 namespace SnapCopy {
-    internal enum ReceiveEvent {
-        Snapshot, Changed, Ended, Offline
+    internal enum EventScope {
+        Receive, Receipt
     }
 
-    // Revisions belong to a single subscription. Never compare revisions across reconnects.
-    internal sealed class EventSubscription {
+    internal readonly struct EventTicket {
 
-        private readonly string _sub;
-        private string _epoch;
-        private double _revision;
+        internal string Value { get; }
+        internal DateTimeOffset Deadline { get; }
+        internal EventScope Scope { get; }
 
-        internal EventSubscription(string sub) => _sub = sub;
+        internal EventTicket(string value, DateTimeOffset deadline, EventScope scope) {
 
-        internal ReceiveEvent? Read(string text) {
-
-            var frame = JsonObject.Parse(text);
-            var type = frame.GetNamedString("type");
-
-            if (!frame.GetNamedNumber("v").Equals(1d) || frame.GetNamedString("sub") != _sub) {
-                throw new InvalidDataException();
-            }
-
-            if (type == "error" && frame.GetNamedString("code") == "DENIED") {
-                // A ticket can expire before subscription. Recheck status and reconnect with a fresh ticket.
-                return ReceiveEvent.Offline;
-            }
-
-            var revision = frame.GetNamedNumber("rev");
-            var epoch = frame.GetNamedString("epoch");
-
-            if (epoch.Length == 0 || !TransferApi.ValidCount(revision)) {
-                throw new InvalidDataException();
-            }
-
-            if (type == "subscribed" && _epoch == null) {
-                _epoch = epoch;
-                _revision = revision;
-
-                return ReceiveEvent.Snapshot;
-            }
-
-            if (_epoch != epoch) {
-                throw new InvalidDataException();
-            }
-
-            if (type == "scope.ended") {
-                return ReceiveEvent.Ended;
-            }
-
-            if (type != "receive.changed") {
-                throw new InvalidDataException();
-            }
-
-            if (revision <= _revision) {
-                return null;
-            }
-
-            _revision = revision;
-
-            return ReceiveEvent.Changed;
+            Value = value;
+            Deadline = deadline;
+            Scope = scope;
         }
     }
 
-    internal static class TransferEvents {
+    internal enum TransferEvent {
+        Snapshot, Changed, Ended, Offline
+    }
 
-        private static readonly Uri Endpoint = new Uri(TransferApi.Api.Replace("https://", "wss://")
-            .Replace("http://localhost:", "ws://localhost:") + "/events");
+    // Start, stop and deliver changes on the owning view's context.
+    internal sealed class TransferEvents {
 
-        internal static async Task WatchAsync(ReceiveSession session, IProgress<ReceiveEvent> events,
-            CancellationToken cancellation) {
+        internal delegate Task<TransferEvent> Listen(EventTicket ticket, Action<TransferEvent> notify,
+            CancellationToken cancellation);
 
-            var failures = 0;
+        private static readonly TimeSpan ChangeWindow = TimeSpan.FromMilliseconds(200);
+        private const int MaxRetrySeconds = 30;
+        private readonly Listen _listen;
+        private readonly Func<TimeSpan, CancellationToken, Task> _delay;
+        private CancellationTokenSource _watch;
+        internal bool Offline { get; private set; }
 
-            while (!cancellation.IsCancellationRequested && session.Open) {
+        internal TransferEvents() : this(TransferSocket.ListenAsync, Task.Delay) {
+        }
+
+        internal TransferEvents(Listen listen, Func<TimeSpan, CancellationToken, Task> delay) {
+
+            _listen = listen;
+            _delay = delay;
+        }
+
+        internal void Start(Func<CancellationToken, Task<EventTicket>> issue, Action<TransferEvent> refresh) {
+
+            if (_watch != null) {
+                return;
+            }
+
+            _watch = new CancellationTokenSource();
+            _ = WatchAsync(issue, refresh, _watch.Token);
+        }
+
+        internal void Stop() {
+
+            var watch = _watch;
+            _watch = null;
+            Offline = false;
+            watch?.Cancel();
+            watch?.Dispose();
+        }
+
+        private async Task WatchAsync(Func<CancellationToken, Task<EventTicket>> issue,
+            Action<TransferEvent> refresh, CancellationToken cancellation) {
+
+            var retrySeconds = 1;
+
+            while (!cancellation.IsCancellationRequested) {
+                TransferEvent outcome;
+
                 try {
 
-                    var wait = session.RetryAfter - DateTimeOffset.UtcNow;
-
-                    if (wait > TimeSpan.Zero) {
-                        await Task.Delay(wait, cancellation).ConfigureAwait(false);
-                    }
-
-                    var ticket = await session.TicketAsync(cancellation).ConfigureAwait(false);
+                    var ticket = await issue(cancellation);
+                    cancellation.ThrowIfCancellationRequested();
                     var opened = DateTimeOffset.UtcNow;
-                    var ended = await ListenAsync(ticket.Value, ticket.Deadline, events, cancellation).ConfigureAwait(false);
+                    outcome = await ListenOnceAsync(ticket, refresh, cancellation);
 
-                    if (ended) {
-                        events.Report(ReceiveEvent.Ended);
-
-                        return;
-                    }
-
-                    if (DateTimeOffset.UtcNow - opened > TimeSpan.FromSeconds(30)) {
-                        failures = 0;
+                    if (DateTimeOffset.UtcNow - opened >= TimeSpan.FromSeconds(MaxRetrySeconds)) {
+                        retrySeconds = 1;
                     }
 
                 } catch (Exception error) {
 
-                    if (cancellation.IsCancellationRequested) {
-                        return;
-                    }
-
-                    if (ReceiveSession.Ended(error)) {
-                        events.Report(ReceiveEvent.Ended);
-
-                        return;
-                    }
+                    // A rejected ticket alone cannot close a working HTTP invitation.
+                    outcome = error is UploadError api && api.Status == 410 ? TransferEvent.Ended : TransferEvent.Offline;
                 }
 
-                events.Report(ReceiveEvent.Offline);
-
-                if (failures >= 5) {
+                if (cancellation.IsCancellationRequested) {
                     return;
                 }
 
-                await Task.Delay(TimeSpan.FromSeconds(1 << failures++), cancellation).ConfigureAwait(false);
+                if (outcome == TransferEvent.Ended) {
+                    Stop();
+                    refresh(TransferEvent.Ended);
+
+                    return;
+                }
+
+                if (!Offline) {
+                    Offline = true;
+                    refresh(TransferEvent.Offline);
+                }
+
+                try {
+
+                    await _delay(TimeSpan.FromSeconds(retrySeconds), cancellation);
+
+                } catch (OperationCanceledException) when (cancellation.IsCancellationRequested) {
+
+                    return;
+                }
+
+                retrySeconds = Math.Min(MaxRetrySeconds, retrySeconds * 2);
             }
         }
 
-        private static async Task<bool> ListenAsync(string ticket, DateTimeOffset deadline,
-            IProgress<ReceiveEvent> events, CancellationToken cancellation) {
+        private async Task<TransferEvent> ListenOnceAsync(EventTicket ticket, Action<TransferEvent> refresh,
+            CancellationToken cancellation) {
 
-            var sub = Guid.NewGuid().ToString("N");
-            var subscription = new EventSubscription(sub);
-            var subscribed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            // A queued change belongs to one connection, even if the same view reconnects.
+            using (var connection = CancellationTokenSource.CreateLinkedTokenSource(cancellation)) {
+                var token = connection.Token;
+                var pending = false;
 
-            using (var socket = new MessageWebSocket())
-            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
-            using (timeout.Token.Register(() => completion.TrySetResult(false))) {
-                timeout.CancelAfter(TimeSpan.FromSeconds(10));
-                socket.Control.MessageType = SocketMessageType.Utf8;
-                socket.Control.MaxMessageSize = 4096;
-                socket.Closed += (sender, args) => completion.TrySetResult(false);
-                socket.MessageReceived += (sender, args) => {
+                try {
+
+                    return await _listen(ticket, Notify, token);
+
+                } finally {
+
+                    connection.Cancel();
+                }
+
+                void Notify(TransferEvent change) {
+
+                    if (token.IsCancellationRequested || (pending && change == TransferEvent.Changed)) {
+                        return;
+                    }
+
+                    if (change == TransferEvent.Snapshot) {
+                        Offline = false;
+                        refresh(change);
+                    } else {
+                        pending = true;
+                        _ = FlushAsync();
+                    }
+                }
+
+                async Task FlushAsync() {
+
                     try {
 
-                        if (completion.Task.IsCompleted || args.MessageType != SocketMessageType.Utf8) {
-                            completion.TrySetResult(false);
+                        await _delay(ChangeWindow, token);
 
-                            return;
-                        }
+                    } catch (OperationCanceledException) when (token.IsCancellationRequested) {
 
-                        using (var reader = args.GetDataReader()) {
-                            var change = subscription.Read(reader.ReadString(reader.UnconsumedBufferLength));
-
-                            if (change == null) {
-                                return;
-                            }
-
-                            if (change == ReceiveEvent.Ended || change == ReceiveEvent.Offline) {
-                                completion.TrySetResult(change == ReceiveEvent.Ended);
-
-                                return;
-                            }
-
-                            if (change == ReceiveEvent.Snapshot) {
-                                subscribed.TrySetResult(true);
-                            }
-
-                            events.Report(change.Value);
-                        }
-
-                    } catch (Exception) {
-
-                        completion.TrySetResult(false);
+                        return;
                     }
-                };
 
-                await socket.ConnectAsync(Endpoint).AsTask(timeout.Token).ConfigureAwait(false);
+                    pending = false;
 
-                if (deadline <= DateTimeOffset.UtcNow) {
-                    return false;
+                    if (!token.IsCancellationRequested) {
+                        refresh(TransferEvent.Changed);
+                    }
                 }
-
-                using (var writer = new DataWriter(socket.OutputStream)) {
-                    writer.WriteString($"{{\"v\":1,\"type\":\"subscribe\",\"sub\":\"{sub}\",\"ticket\":\"{ticket}\"}}");
-                    await writer.StoreAsync().AsTask(timeout.Token).ConfigureAwait(false);
-                    writer.DetachStream();
-                }
-
-                if (await Task.WhenAny(subscribed.Task, completion.Task).ConfigureAwait(false) == subscribed.Task) {
-                    timeout.CancelAfter(Timeout.Infinite);
-                }
-
-                // Closing this single-scope connection also removes its subscription on the server.
-                return await completion.Task.ConfigureAwait(false);
             }
         }
     }

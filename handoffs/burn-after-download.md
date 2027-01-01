@@ -2,29 +2,14 @@
 
 [Project handoffs](README.md) · [Shared feature brief](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/handoffs/burn-after-download.md) · [HTTP contract](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/HTTP.md)
 
-Support an explicit per-file burn policy on eligible Windows sends and saves.
+## Windows 2.2.0.0
 
-Depends on the receipt contract and server-enforced exclusive claims.
+[Review](../PreviewView.xaml) starts each file with burn off. Select a file’s flame or the [**Burn all** toggle](../App.xaml) at the top right of the list to remove shared copies on the first confirmed download. Each flame is gray when off and orange when on. The bulk flame turns orange when all eligible files are marked. Select it again to turn burn off. The [uploader](../TransferApi.cs) includes `X-Snap-Copy-Burn: 1` on protected originals in either mode, including retries. It verifies that the upload response agrees.
 
-Related handoffs — [Transfer receipts](transfer-receipts.md)
+On the [sharing result](../ShareView.xaml), **View files** shows each setting. [Transfer](../Transfer.cs) queues changes and refreshes the private snapshot. After confirmation, the burn setting is locked. The sender can still delete an available shared copy with **×**. The service can refuse edits during a claim. Confirmed burns remove the row, retain totals and never delete a local file. A missing listing entry alone cannot prove a burn.
 
-## Delivery requirements
+A recipient browser may confirm before saving to disk. A canceled browser save can therefore consume a file. The [Windows receiver](../ReceiveFiles.cs) confirms after writing, verifying and renaming the file. The orange flame marks a protected file. If the policy changes during a save, Windows releases the claim so the recipient can review the new setting.
 
-Burn defaults off. A sender can toggle **Burn all** and individual fire icons. Apply the setting before publication for queued files. Lock changes during a claim. Explain that only a confirmed save removes the server copy. Unsupported clients must decline protected originals.
+## Verification
 
-After saving, use **Burning** in the pending colour and show burning and burned counts. Retry an uncertain confirmation with the same claim. Once deletion is confirmed, remove the row and preview on both sides. Keep the totals and completion summary even for an empty list. Never delete the saved destination.
-
-## Integration points
-
-Extend the review step, policy-aware creation in `TransferApi.cs` and the native receive queue. Keep ordinary transfers compatible.
-
-## Implementation
-
-1. Explain the supported-client requirement and per-file outcome before sending. Disable the option when the API cannot enforce it. Verify the save destination before claiming an original.
-2. After final file placement, confirm the revision. Hold pending status for a lost response, release unsuccessful claims and remove consumed remote entries only. Never delete the local file.
-
-## Acceptance
-
-Test competing readers, disk full, interrupted rename, a changed destination, existing local filenames, retry after expiry and stale receipt delivery.
-
-**Cross-client check [BA](https://github.com/ricardosaracino/snap-copy-proposal/blob/main/TESTING.md#scenarios)** — Race two readers, abort one, confirm a retry and replay the old confirmation after a replacement. Only the confirmed revision becomes unavailable.
+[Transfer checks](../tests/Transfer.Tests/Program.cs) cover protected retries, policy updates, claim conflicts, duplicate confirmations and locked rows. [Reverse Copy checks](../tests/Transfer.Tests/ReceiveTests.cs) passed for protected originals, policy changes and cancellation. Before release, test two competing recipients against the updated service and check the final totals in both modes.
