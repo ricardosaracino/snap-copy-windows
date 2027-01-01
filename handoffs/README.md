@@ -20,6 +20,7 @@ Windows 2.1 includes [Reverse Copy](reverse-copy.md), receive notifications and 
 | [Live gallery](live-gallery.md)               | Partial     | Preserve unchanged rows across updates and refresh after downloads finish.          | LG   |
 | [Snap Paste](snap-paste.md)                   | Planned     | Paste files, text and screenshots into the existing selection review.               | SP   |
 | [Strip metadata](strip-metadata.md)           | Planned     | Strip photo metadata on a temporary copy before any outgoing preview or encryption. | SM   |
+| [Sender recovery](sender-recovery.md)         | Planned     | Recover private sender status with a one-time code.                                 | RCV  |
 | [Transfer receipts](transfer-receipts.md)     | Planned     | Separate server upload availability from a recipient’s save confirmation.           | TR   |
 | [Burn after download](burn-after-download.md) | Planned     | Support an explicit per-file burn policy on eligible Windows sends and saves.       | BA   |
 | [Snap Copy Live](snap-copy-live.md)           | Planned     | Keep an approved device available for repeated sends and incoming offers.           | PL   |
