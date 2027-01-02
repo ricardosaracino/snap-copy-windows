@@ -15,7 +15,7 @@ Send files from your Windows PC or receive them from a phone or another device. 
     </td>
     <td>
       <a href="docs/store/02-review-files.png">
-        <img src="docs/store/02-review-files.png" alt="Reviewing files with Burn all above the list and an individual flame beside each file" />
+        <img src="docs/store/02-review-files.png" alt="One sender list with thumbnails, upload totals, Burn all and delete controls" />
       </a>
     </td>
   </tr>
@@ -27,14 +27,14 @@ Send files from your Windows PC or receive them from a phone or another device. 
     </td>
     <td>
       <a href="docs/store/04-uploading-files.png">
-        <img src="docs/store/04-uploading-files.png" alt="Upload progress with Cancel on the left and Pause on the right" />
+        <img src="docs/store/04-uploading-files.png" alt="Cancel, Pause and progress above the files, with upload totals below the main buttons" />
       </a>
     </td>
   </tr>
   <tr>
     <td colspan="2">
       <a href="docs/store/05-ready-to-share.png">
-        <img src="docs/store/05-ready-to-share.png" alt="Ready to share with transfer totals, View files, a QR code, Close and Copy link" />
+        <img src="docs/store/05-ready-to-share.png" alt="Ready to share dialog over the file list with the QR code, Close and Copy link" />
       </a>
     </td>
   </tr>
@@ -46,11 +46,13 @@ The Store screenshots show [14 sample photos](tests/fixtures/photos/README.md). 
 
 Install [Snap Copy](https://apps.microsoft.com/detail/9N5R51NHG5RN) on **Windows 10 build 17763 or later, or Windows 11, x64**. The Microsoft Store handles updates. Uploads and downloads require an internet connection.
 
-| Where you start   | What to do                                                                                |
-| ----------------- | ----------------------------------------------------------------------------------------- |
-| Start → Snap Copy | [Drop files into the window](docs/store/01-choose-files.png) or select **Choose files**.  |
-| File Explorer     | Choose **Share with Snap Copy**. Repeat before uploading to add files from other folders. |
-| Windows Share     | Select **Share → Snap Copy** to review a separate selection.                              |
+| Where you start   | What to do                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Start → Snap Copy | [Drop files into the window](docs/store/01-choose-files.png) or select **Choose files**.                           |
+| File Explorer     | Choose **Share with Snap Copy**. For the first batch, choose the copy mode. Further selections join the open link. |
+| Windows Share     | Select **Share → Snap Copy**, then choose a copy mode for the new transfer.                                        |
+
+**After approval, files upload as soon as you add them.** Anyone with the current link and, for Secure Copy, the key can access later additions. Select the Snap Copy logo to start a separate transfer before adding files for someone else.
 
 Choose individual files or compress a folder into a ZIP first. Snap Copy lists files from oldest to newest by modification time. It keeps the first file with a given name, ignoring capitalization. Rename one to include both copies.
 
@@ -61,9 +63,9 @@ Choose individual files or compress a folder into a ZIP first. Snap Copy lists f
 | **Standard Copy** (default) | A link or QR code                             | The service and anyone with the link or QR code |
 | **Secure Copy**             | A link or QR code, plus a key sent separately | Recipients with both the link and key           |
 
-Open the [transfer menu](docs/transfer-menu.png) at the top right. It shows the current mode, initially **Send with Standard Copy**. Choose **Send with Secure Copy** before or after selecting files. Enter your own key or select **Generate passphrase**. Snap Copy encrypts the files, names and supported image previews on your PC before upload.
+Open the [transfer menu](docs/transfer-menu.png) at the top right. It shows the current mode, initially **Send with Standard Copy**. Choose **Send with Secure Copy** before adding files. Enter your own key or select **Generate passphrase**. Snap Copy encrypts the files, names and supported image previews on your PC before upload.
 
-**Save the key before copying the link.** With the key visible, press **Ctrl+C** or choose **Copy key**. Paste it into **Confirm key** and select **Continue**. Copying the link replaces the key on the clipboard. Snap Copy cannot recover a lost key. Switching back to **Send with Standard Copy** discards the key after confirmation and keeps your selection.
+**Save the key before copying the link.** With the key visible, press **Ctrl+C** or choose **Copy key**. Paste it into **Confirm key** and select **Continue**. Copying the link replaces the key on the clipboard. Snap Copy cannot recover a lost key. Switching back to **Send with Standard Copy** discards the key after confirmation and ends the current transfer in this window.
 
 <table>
   <tr>
@@ -74,12 +76,12 @@ Open the [transfer menu](docs/transfer-menu.png) at the top right. It shows the 
     </td>
     <td>
       <a href="docs/secure-upload.png">
-        <img src="docs/secure-upload.png" alt="An up arrow inside a shield marks a Secure Copy upload with Cancel and Pause below the progress bar" />
+        <img src="docs/secure-upload.png" alt="Secure Copy file list with Cancel, Pause and progress above the rows and totals at the bottom" />
       </a>
     </td>
     <td>
       <a href="docs/secure-ready.png">
-        <img src="docs/secure-ready.png" alt="Ready to share with upload and delivery totals above the Secure Copy QR code" />
+        <img src="docs/secure-ready.png" alt="Secure Copy QR dialog with Close and Copy link above the original file list" />
       </a>
     </td>
   </tr>
@@ -87,41 +89,41 @@ Open the [transfer menu](docs/transfer-menu.png) at the top right. It shows the 
 
 ### Review and upload
 
-1. [Review the filenames and sizes](docs/store/02-review-files.png). Hover over a thumbnail for a [larger photo preview](docs/store/03-photo-preview.png). Hover over **×** to see a gray circle. Select it to remove the file from the list. The original stays on disk.
-2. Leave burn off to allow repeated downloads. To remove a shared copy after its first confirmed download, select the flame beside that file or select **Burn all** at the top right of the list. A browser may confirm before saving to disk, even if the user cancels the save.
-3. Select **Standard share** or **Secure share**. If the upload notice appears, review it and choose **Upload** to continue or **Cancel** to return to the list.
-4. Keep the window open and [follow the upload](docs/store/04-uploading-files.png). Snap Copy retries temporary failures once. Select **Pause** to [see how many files finished](docs/upload-paused.png). The button changes to **Resume**, which restarts the interrupted file and skips completed files.
-5. When [Ready to share](docs/store/05-ready-to-share.png) appears, scan the QR code or choose **Copy link**. The button shows **Copied** for two seconds after each copy. For Secure Copy, send the key separately. Select **Close** to exit or select the **Snap Copy** logo to start again in the same window. Copy your link first. Uploaded files remain available until they expire, burn or you delete them.
-6. Find the uploaded, failed, transferred and burned counts under **Ready to share**. Select [**View files**](docs/transfer-status.png) to check individual receipts and adjust burn settings on files that haven’t transferred. Choose **Show QR code** on the left to return. Closing this window ends access to these controls.
-7. To stop sharing one file, select **×** beside its flame and confirm **Delete**. The other files stay available. To remove all shared copies and revoke the link, select **Delete all** and confirm. Your originals and any copies already saved by recipients stay in place.
+1. Choose a mode before selecting files. On the first upload, review the automatic-upload notice and choose **Upload**. **Cancel** discards the new batch without sending it. An earlier approval for manual uploads won’t start automatic uploads.
+2. [Check the list](docs/store/02-review-files.png) as files upload. Hover over a thumbnail for a [larger preview](docs/store/03-photo-preview.png). Add more files with **Choose files**, drag and drop or File Explorer. Snap Copy keeps the same link and key.
+3. Leave burn off for repeated downloads. Select a file’s flame or **Burn all** at the top right to remove shared copies after the first confirmed download. A browser may confirm before saving to disk, even if the user cancels the save.
+4. Keep the window open. A bar near the bottom shows when Snap Copy is reading your selection. [Upload progress](docs/store/04-uploading-files.png), deletions and burn changes appear above the files without moving the list. Snap Copy retries temporary failures once. Select **Pause** at the top left to [pause the upload](docs/upload-paused.png). **Resume** restarts the interrupted file and skips completed files.
+5. Choose **Standard share** or **Secure share** to open [Ready to share](docs/store/05-ready-to-share.png). Scan the QR code or choose **Copy link**. The button shows **Copied** for two seconds after the last copy. Send a Secure Copy key separately. **Close** returns to the list.
+6. Check the [uploaded, failed, transferred and burned counts](docs/transfer-status.png) at the bottom of the window. You can still change burn settings for files that haven’t transferred.
+7. Select **×** to remove a queued or failed file. For an uploaded file, confirm **Delete** to remove its shared copy from Snap Copy. To revoke the link, select **Delete all** to the left of **Burn all** and confirm. Neither action changes originals or copies already saved by recipients.
 
-To stop an upload, select **Cancel** and then **Close**. In the confirmation dialog, **Continue** only dismisses the dialog. A running upload keeps going and a paused upload stays paused.
+To stop uploading, select **Cancel** and then **Stop upload**. Earlier uploads remain available under the same link. **Continue** dismisses the confirmation and preserves the current running or paused state.
 
 ### Switch modes or return home
 
-The menu at the top right lets you switch modes from any screen, including a paused upload or a result. To start over, select the **Snap Copy** logo at the top left. Snap Copy [asks before clearing your selection](docs/switch-mode.png), discarding a key, stopping an upload or leaving a link. **Cancel** keeps your work. Windows Share only offers the two send modes and returns to the calling app when you close it.
+The top-right menu changes modes. The **Snap Copy** logo starts over. Snap Copy [asks before leaving a link](docs/switch-mode.png), stopping an upload or discarding a key. **Cancel** keeps your work. Copy the link before you leave. In Windows Share, choose the mode before uploading and select **Done** to return to the calling app.
 
 ### Start another transfer from File Explorer
 
-If you choose **Share with Snap Copy** or **Receive with Snap Copy** while an upload or its result is open, Snap Copy asks **Start a new transfer?**
+When no sender session is open, [choose Standard Copy or Secure Copy](docs/new-transfer.png). Enter a key before uploading in Secure Copy.
 
-- **Cancel** keeps the current transfer open. Choose this if you need to copy its link.
-- **Continue** stops any unfinished upload and opens the new files for review or starts receiving in the chosen folder.
+- **Share with Snap Copy** adds files to the existing sender list when it is open. The current recipients can access these files.
+- **Receive with Snap Copy** asks before leaving a sender session. **Continue** stops unfinished uploads and starts receiving in the chosen folder.
 
-The next transfer gets its own link. Files already uploaded remain available through the previous link until they expire or burn.
+To create another link, use the Snap Copy logo first. Files already uploaded remain available through the previous link until they expire, burn or are deleted.
 
-[See the confirmation dialog](docs/new-transfer.png)
+If you cancel Secure Copy key entry, the new selection stays on your PC.
 
 ### Check the result
 
-The totals below **Ready to share** are light gray. If any files fail, the failure count appears in red. In **View files**, look below each filename for the original size and local expiration date and time. The status appears beside the flame. The flame is gray when burn is off and orange when it’s on.
+The sender list shows the original size, local expiration date and time, and status below each filename. A gray flame means burn is off. An orange flame means it’s on. The totals below the main buttons use light gray, with a nonzero failure count in red.
 
 - **Uploaded** appears in green when Snap Copy accepts the file.
 - **Transferred** appears in green when a recipient’s app confirms a download. Each file counts once. This does not identify the recipient or prove they opened the file.
-- **Burned** appears briefly in red when the service removes the shared copy. The transferred total includes burned files. Your original stays on disk. The counts remain visible after the last shared copy burns.
-- **Some files failed.** Check the rows under the heading for each filename and the reason it failed. Start another transfer for the missing files.
-- **No files shared** or **Check transfer**. Read the message under the heading. Snap Copy enables sharing only when it can match at least one upload receipt to an available file.
-- **Files unavailable.** Files expire individually, normally after an hour. If a recipient still needs a file, share it again from the original.
+- A confirmed burn removes the shared row and increments the transferred and burned counts. Your original stays on disk. The counts remain visible after the last shared copy burns.
+- **Failed** appears in red with a reason in the affected row. Remove the failed row, correct the problem and add the file again.
+- The share button becomes available when Snap Copy can match an upload receipt to an available file. A temporary status error triggers another check.
+- Files expire individually, normally after an hour. If a recipient still needs a file, add the original again.
 
 ## Receive files
 
@@ -134,14 +136,14 @@ Windows receives files through **Reverse Copy**. The sender can see which files 
 3. For Secure Copy, enter the sender’s key on Windows. Use the eye button to check it, then select **Continue**.
 4. Review the files as they arrive. Select a file’s download arrow to save it individually. To save a group, clear the checkboxes for any files you want to skip and choose **Download** or **Sequential**.
 5. Check the status under each filename. **Pending** is orange, **Saved** is green and **Failed** is red. **Burned** appears briefly in red before the row disappears. If Windows cannot confirm a save, check the destination before saving again. Use the download arrow to retry a file. If a name is already taken, Windows gives the new file a unique name and keeps the original intact.
-6. Once you’ve saved your files, select the **Snap Copy** logo or press **Esc** to close the invitation. Confirm before leaving behind unsaved files. During a download, **Cancel** or **Esc** stops the downloads first.
+6. Once you’ve saved your files, select the **Snap Copy** logo or press **Esc** to close the invitation. Confirm before leaving behind unsaved files. During a download, choose **Cancel** at the top left or press **Esc** to stop the active downloads first.
 
 | Download option                                        | While files are saving                                                                                                                   |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | [Download](docs/download-active.png) or a file’s arrow | Save up to three files at once. Only the rows being saved are disabled. You can start another file or uncheck a waiting file to skip it. |
 | [Sequential](docs/sequential-active.png)               | Save one file at a time in list order. The list and navigation stay locked until the queue finishes or you select **Cancel**.            |
 
-**Keep the invitation private.** Anyone with the receive QR code or link can add, replace or delete files and end the session. The sender’s deadline appears below the instructions on the invitation and above **Key** on the unlock screen. The saved, failed and burned counts appear above the file list. The progress bar stays directly below the counts while you scroll. It disappears when all files are saved and returns when another file arrives or you start another download. Burned files still count as saved after their rows disappear. The invitation expires within ten minutes. You can still save files until their individual expiry times. The app checks automatically if live updates stop. If you leave before any files arrive, **Cancel** closes the invitation.
+**Keep the invitation private.** Anyone with the receive QR code or link can add, replace or delete files and end the session. The sender’s deadline appears below the instructions on the invitation and above **Key** on the unlock screen. The saved, failed and burned counts appear below **Sequential** and **Download**. During a download, a progress bar stays above the files as you scroll. The bar disappears without shifting the list when the last active download finishes, even if other files are pending. Burned files still count as saved after their rows disappear. The invitation expires within ten minutes. You can still save files until their individual expiry times. The app checks automatically if live updates stop. If you leave before any files arrive, **Cancel** closes the invitation.
 
 <table>
   <tr>
@@ -157,19 +159,19 @@ Windows receives files through **Reverse Copy**. The sender can see which files 
     </td>
     <td>
       <a href="docs/received-files.png">
-        <img src="docs/received-files.png" alt="Saved, failed and burned counts with a progress bar directly below, followed by one saved photo and two pending photos" />
+        <img src="docs/received-files.png" alt="One saved photo and two pending photos, with totals at the bottom and no active download" />
       </a>
     </td>
   </tr>
 </table>
 
-If File Explorer sends a new selection while you’re receiving, **Cancel** keeps the session open. **Continue** stops receiving, cancels unfinished downloads and opens the new selection. Files you’ve already saved stay on your PC.
+If File Explorer sends a new selection while you’re receiving, **Cancel** keeps the session open. **Continue** stops receiving, cancels unfinished downloads and opens the mode chooser for the new selection. Files you’ve already saved stay on your PC.
 
 ## Troubleshooting a transfer
 
 | What you see                | What to do                                                                                                                                            |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **No files shared**         | Read the message under the heading. If the service did not respond, check your connection, select **Done** and share the original files again.        |
+| **Failed** during upload    | Read the error under the file, remove that row and add the original again.                                                                            |
 | An error under **Key**      | Check the key with the sender, enter it again and select **Continue**. Keep the key separate from the link.                                           |
 | **Failed** under a filename | Check your connection, the destination folder and free space. Select the download arrow on that row to retry. Files marked **Saved** stay on your PC. |
 
@@ -177,7 +179,7 @@ If File Explorer sends a new selection while you’re receiving, **Cancel** keep
   <tr>
     <td>
       <a href="docs/upload-error.png">
-        <img src="docs/upload-error.png" alt="No files shared with a connection error below the heading" />
+        <img src="docs/upload-error.png" alt="File upload error in the affected row and a red failure count at the bottom" />
       </a>
     </td>
     <td>
@@ -197,8 +199,8 @@ If the sender replaces or removes a file while it downloads, Snap Copy discards 
 
 ## Privacy and upload approval
 
-1. Select **Private by Design** inside the card at the bottom right of the start or review screen.
-2. In **Privacy & sharing**, select **Ask before uploading again** to restore the notice for both modes. This link appears only when you have saved approval. Choose **Close** to keep your current setting.
+1. Select **Private by Design** inside the card at the bottom right of the start screen or file list.
+2. In **Privacy & sharing**, select **Ask before uploading again** to restore the notice for both modes. Scroll down to see this link if you have saved approval. Choose **Close** to keep your current setting.
 
 <table>
   <tr>
@@ -209,7 +211,7 @@ If the sender replaces or removes a file while it downloads, Snap Copy discards 
     </td>
     <td>
       <a href="docs/privacy-and-sharing.png">
-        <img src="docs/privacy-and-sharing.png" width="340" alt="Privacy and sharing dialog with Ask before uploading again and Close" />
+        <img src="docs/privacy-and-sharing.png" width="340" alt="Privacy and sharing dialog explaining automatic uploads and who can access the files" />
       </a>
     </td>
   </tr>
@@ -219,17 +221,17 @@ Resetting approval changes future prompts and leaves existing uploads in place. 
 
 ## Architecture
 
-[`App`](App.xaml.cs) opens [`PreviewView`](PreviewView.xaml.cs) from Start, the [Explorer commands](ShellExtension/ShareCommand.cpp) or Windows Share. The [packaging manifest](Packaging/Package.appxmanifest) registers `ShareCommand` for files and `ReceiveCommand` for folders and folder backgrounds. Both use `ActivateForFile`. The `SnapCopyReceive` verb passes a single Windows folder to the [preview](PreviewView.xaml), which opens Standard Copy in [`ReceiveView`](ReceiveView.xaml.cs). The preview loads [public limits](TransferSettings.cs) and maintains the [file selection](FileSelection.cs). After [approval](UploadPrivacy.cs), the app passes the reviewed files and their total size to [`Transfer`](Transfer.cs). It runs the [queue](UploadQueue.cs), tracks [progress](TransferProgress.cs) and updates [`ShareView`](ShareView.xaml). The queue waits for **Resume** after a pause. The cancellation dialog tracks confirmed files and closes automatically when the transfer ends.
+[`App`](App.xaml.cs) opens [`PreviewView`](PreviewView.xaml.cs) from Start, the [Explorer commands](ShellExtension/ShareCommand.cpp) or Windows Share. The [packaging manifest](Packaging/Package.appxmanifest) registers `ShareCommand` for files and `ReceiveCommand` for folders and folder backgrounds. Both use `ActivateForFile`. The `SnapCopyReceive` verb passes a single Windows folder to the [preview](PreviewView.xaml), which opens Standard Copy in [`ReceiveView`](ReceiveView.xaml.cs). The preview loads [public limits](TransferSettings.cs) and maintains the [file selection](FileSelection.cs). After [approval](UploadPrivacy.cs), [`Transfer`](Transfer.cs) queues new files for automatic upload. The [queue](UploadQueue.cs) tracks [progress](TransferProgress.cs) and preserves completed files across a pause. The same sender session handles additions, receipt updates and deletion. The [QR dialog](ShareView.xaml) reads the active download link on demand. Closing the dialog leaves the list and session intact.
 
-The [shared header](TransferHeader.xaml) displays the active mode and [handles menu and logo clicks](TransferHeader.xaml.cs) in the preview, [key setup](SecureKeyView.xaml), upload, result and receive screens. The host screen checks for unsaved work before switching.
+The [shared header](TransferHeader.xaml) displays the active mode and [handles menu and logo clicks](TransferHeader.xaml.cs) on the start screen, [key setup](SecureKeyView.xaml), sender list and receive screen. The host screen checks for unsaved work before switching.
 
-These screens share an [error section](ErrorSection.xaml) for page messages below the heading or header. Its [presentation logic](ErrorSection.xaml.cs) keeps skipped files and upload failures in individual rows. Key errors appear under the affected input and download failures stay in the received file list. File Explorer and Windows Share retain their native error dialogs.
+These screens share an [error section](ErrorSection.xaml) for page messages below the heading or header. Its [presentation logic](ErrorSection.xaml.cs) lists skipped files individually. Upload and download failures stay in the affected rows. Key errors appear under the affected input. File Explorer and Windows Share retain their native error dialogs.
 
-During a transfer, [`ShareView`](ShareView.xaml.cs) or [`ReceiveView`](ReceiveView.xaml.cs) asks before accepting another File Explorer selection. **Cancel** keeps the current view. **Continue** opens the new files for review or starts receiving in the selected folder.
+[`PreviewView`](PreviewView.xaml.cs) serializes additions from File Explorer and reuses the open transfer. [`ReceiveView`](ReceiveView.xaml.cs) asks before leaving a receive session. The sender keeps its grants and any Secure Copy key in memory until the transfer ends. The [share dialog](ShareView.xaml.cs) only displays and copies the public link.
 
 [`ReceiveController`](ReceiveController.cs) manages a [`ReceiveSession`](ReceiveSession.cs) and listens for changes through [`TransferEvents`](TransferEvents.cs). Notifications trigger a fresh HTTP check. The [receive screen](ReceiveView.xaml) displays [file rows](ReceiveItem.cs) from the resulting list. [`DownloadQueue`](DownloadQueue.cs) combines individual and bulk requests, schedules each file once and limits concurrent saves. The screen refreshes the listing after the last request finishes. [`TransferApi`](TransferApi.cs) handles the shared file listing and [streams downloads](ReceiveFiles.cs).
 
-Each [`ReceivedFile`](ReceiveFiles.cs) carries the transfer UUID, file UUID and stored filename separately. The controller indexes current files by UUID and tracks the next expiry. Progress updates use the change in bytes for the active row. A burn setting change updates the flame and its description in place. The row keeps its preview, selection and download status. The app still checks the reviewed burn setting before saving. Replacing a file gives it a new UUID, even if the name, size and expiry are identical.
+Each [`ReceivedFile`](ReceiveFiles.cs) carries the transfer UUID, file UUID and stored filename separately. The controller indexes current files by UUID and tracks the next expiry. [Download progress](ReceiveView.xaml.cs) tracks the bytes saved in the current group of downloads. The counts cover the whole invitation. A burn setting change updates the flame and its description in place. The row keeps its preview, selection and download status. The app still checks the reviewed burn setting before saving. Replacing a file gives it a new UUID, even if the name, size and expiry are identical.
 
 For app sessions, [`DownloadDestination`](DownloadDestination.cs) checks the folder in the [Windows future-access list](https://learn.microsoft.com/en-us/windows/uwp/files/how-to-track-recently-used-files-and-folders#future-access-list) against [the current Downloads path](https://learn.microsoft.com/en-us/uwp/api/windows.storage.userdatapaths.downloads). It opens the folder picker only when a matching grant is unavailable. Explorer sessions use the supplied `StorageFolder`. Both directions draw their codes with [`TransferQr`](TransferQr.cs).
 
@@ -258,12 +260,14 @@ flowchart TD
 ```mermaid
 flowchart TD
   PreviewView --> UploadPrivacy
-  UploadPrivacy -->|Approved| Transfer
+  PreviewView -->|Approved additions| Transfer
   Transfer --> UploadQueue
   Transfer --> TransferProgress
-  Transfer --> ShareView
-  ShareView --> SharedFile
-  Transfer --> TransferQr
+  Transfer -->|Update rows| FileSelection
+  PreviewView -->|Share button| ShareView
+  ShareView -->|Read active link| Transfer
+  ShareView --> TransferQr
+  FileSelection --> SharedFile
   Transfer -->|Upload, change burn or delete| TransferApi
   TransferApi -->|Policy and receipt| SharedFile
   SecureKeyView -.-> SecureTransfer
@@ -400,11 +404,11 @@ dotnet run --project tests/ActivationError.Tests
 dotnet run --project tests/Packaging.Tests
 ```
 
-Each suite uses the [shared assertions](tests/Assertions.cs) and prints a count of passing checks. The [transfer tests](tests/Transfer.Tests/ReceiveTests.cs) simulate responses locally, including a file expiring during a save, a replacement with the same name and overlapping requests for the same row. No files leave the PC. The other checks cover selection, previews, secure transfers, retries, activation, package manifests, runtime dependencies, checksums and listing files.
+Each suite uses the [shared assertions](tests/Assertions.cs) and prints a count of passing checks. The [sender tests](tests/Transfer.Tests/SenderTests.cs) cover automatic uploads, additions to an open link, cancellation, burn settings, deletion and revocation in both modes. The [receive tests](tests/Transfer.Tests/ReceiveTests.cs) simulate responses locally, including a file expiring during a save, a replacement with the same name and overlapping requests for the same row. No files leave the PC. The other checks cover selection, previews, secure transfers, retries, activation, package manifests, runtime dependencies, checksums and listing files.
 
 To test the Explorer commands before installation, pass a trusted local `.msix` or `.msixupload` to `dotnet run --project tests/ShellExtension.Tests -- --package <path-to-package>`. The [Store guide](docs/store/SUBMISSION.md#validate-and-certify) covers release package checks.
 
-For UI changes, check drag-and-drop, scrolling, file removal, duplicate names, thumbnail placement near the edges, and narrow windows. Try all three entry points. Confirm that canceling the upload notice preserves the selection and sends no files. Try receiving in both modes. Disconnect and reconnect, check that the list recovers automatically, save selected files and press **Esc** to return to Start. Use non-sensitive samples for any live test.
+For UI changes, check drag-and-drop, scrolling, file removal, duplicate names, thumbnail placement near the edges, and narrow windows. Try all three entry points. Confirm that canceling the upload notice discards the new batch and sends no files. Confirm that the next approved batch joins the same link and closing the QR dialog keeps the list intact. Try receiving in both modes. Disconnect and reconnect, check that the list recovers automatically, save one file with the download arrow and verify the progress bar disappears while other files stay pending. Repeat with overlapping downloads and **Sequential**. Press **Esc** to return to Start. Use non-sensitive samples for any live test.
 
 ## Microsoft Store build
 

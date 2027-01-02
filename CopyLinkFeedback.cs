@@ -1,18 +1,17 @@
 using System;
 using Windows.UI.Xaml;
-using Windows.UI.Xaml.Controls;
 
 namespace SnapCopy {
     internal sealed class CopyLinkFeedback {
 
         private readonly DispatcherTimer _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-        private readonly Button _button;
+        private readonly Action<string> _setLabel;
 
         internal string Label => _timer.IsEnabled ? "Copied" : "Copy link";
 
-        internal CopyLinkFeedback(Button button) {
+        internal CopyLinkFeedback(Action<string> setLabel) {
 
-            _button = button;
+            _setLabel = setLabel;
         }
 
         internal void Show() {
@@ -20,7 +19,7 @@ namespace SnapCopy {
             Stop();
             _timer.Tick += OnReset;
             _timer.Start();
-            _button.Content = Label;
+            _setLabel(Label);
         }
 
         internal void Stop() {
@@ -36,7 +35,7 @@ namespace SnapCopy {
         private void OnReset(object sender, object args) {
 
             Stop();
-            _button.Content = Label;
+            _setLabel(Label);
         }
     }
 }

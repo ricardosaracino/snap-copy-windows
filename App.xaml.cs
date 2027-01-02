@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Threading.Tasks;
 using Windows.ApplicationModel.Activation;
 using Windows.ApplicationModel.DataTransfer.ShareTarget;
 using Windows.Foundation;
@@ -14,7 +12,7 @@ namespace SnapCopy {
     public sealed partial class App {
 
         // UWP sizes the content area. Windows adds the title bar and frame.
-        private static readonly Size DefaultWindowSize = new Size(589, 848);
+        private static readonly Size DefaultWindowSize = new Size(694, 848);
 
         public App() {
 
@@ -73,19 +71,6 @@ namespace SnapCopy {
             }
         }
 
-        internal static Task ShowTransferAsync(ShareOperation operation, IReadOnlyList<SelectedFile<StorageFile>> files,
-            double totalBytes, SecureTransfer secure) {
-
-            var transfer = new Transfer(operation, secure);
-
-            operation?.ReportStarted();
-
-            Window.Current.Content = transfer.View;
-            Window.Current.Activate();
-
-            return transfer.UploadAsync(files, totalBytes);
-        }
-
         protected override async void OnFileActivated(FileActivatedEventArgs args) {
 
             try {
@@ -95,28 +80,16 @@ namespace SnapCopy {
                     throw new InvalidOperationException("Choose a single folder to receive files.");
                 }
 
-                if (Window.Current.Content is ShareView transfer) {
-                    Window.Current.Activate();
-
-                    if (!await transfer.ConfirmNewTransferAsync(receive)) {
-                        return;
-                    }
-                }
-
-                // Replacing ShareView stops any unfinished upload through its Unloaded handler.
                 var preview = Window.Current.Content as PreviewView ?? CreatePreview();
+                Window.Current.Activate();
 
                 if (receive) {
-                    Window.Current.Activate();
                     await preview.ReceiveHereAsync((StorageFolder)args.Files[0]);
 
                     return;
                 }
 
-                // Enter file review before the first frame, without waiting for file metadata.
-                var reading = preview.AddFilesAsync(args.Files);
-                Window.Current.Activate();
-                await reading;
+                await preview.AddFilesAsync(args.Files);
 
             } catch (Exception error) {
 
@@ -140,7 +113,6 @@ namespace SnapCopy {
             view.SetPreferredMinSize(new Size(360, 240));
 
             // Set the size before activation; changing transfer states must not resize it.
-            // The ScrollViewer still handles smaller displays and longer result messages.
             view.TryResizeView(DefaultWindowSize);
 
             var titleBar = view.TitleBar;

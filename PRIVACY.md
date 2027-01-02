@@ -4,21 +4,23 @@ Last updated: 2027-01-01
 
 This policy covers Snap Copy for Windows 2.2 from the Microsoft Store and its connection to [snapcopy.cc](https://snapcopy.cc). You can share files without an account. The Windows app includes no advertising or analytics SDKs.
 
-**Selecting files keeps them on your PC until you choose to share.** Standard Copy lets anyone with the download link read the files. Secure Copy also requires a key that you share separately.
+**After approval, files you add upload automatically.** Later additions go to the same link while the transfer is open. Anyone with the Standard Copy link can read the files. Secure Copy also requires the key you share separately.
 
 ## Before you upload
 
 On startup, Snap Copy connects to `snapcopy.cc` over HTTPS to check upload limits and how long files stay available. The service and its network providers can see your IP address. This request includes no files, filenames or encryption key.
 
-Snap Copy accesses the files you select in the app, drop into the window or share through File Explorer or Windows Share. The Explorer menu checks only file attributes. The app reads names, sizes, modification times and thumbnails to sort and preview your selection. It uses modification times locally for sorting. Removing a file from the list leaves the original on your PC.
+Snap Copy accesses the files you select in the app, drop into the window or share through File Explorer or Windows Share. The Explorer menu checks only file attributes. The app reads names, sizes, modification times and thumbnails to sort the list and show previews. It uses modification times locally for sorting. Removing a file from the list leaves the original on your PC.
 
-You choose **Standard share** or **Secure share** for each transfer. The first time, the app shows an upload notice. Select **Upload** to proceed or **Cancel** to return to your selection without sending files. Once you approve the notice, choosing a share button starts the next transfer without a second prompt.
+Choose a mode before adding files. File Explorer and Windows Share offer a mode choice when starting a new transfer. Snap Copy asks for approval before your first automatic upload, even if you previously approved manual uploads. Select **Upload** to send these files and allow future automatic uploads. **Cancel** discards the new batch without uploading it.
+
+**Standard share** and **Secure share** open a dialog with the QR code and download link. Files can already be available before you open the dialog. **Close** returns to the same sender list. To send to a different person, select the **Snap Copy** logo and confirm before adding files.
 
 ## How to reset upload approval
 
 Snap Copy saves the version of the notice you approved in local settings on this device. This approval covers both modes. The app asks again if the notice version changes.
 
-1. Select **Private by Design** inside the card at the bottom right of the start or review screen.
+1. Select **Private by Design** inside the card at the bottom right of the start screen or file list.
 2. In **Privacy & sharing**, select **Ask before uploading again**. Snap Copy clears your saved approval and closes the dialog. If the link is absent, the app will already ask before the next upload.
 
 Selecting **Close** keeps your current setting. Resetting approval leaves existing uploads in place. See [both screens in the Windows guide](https://github.com/ricardosaracino/snap-copy-windows#privacy-and-upload-approval).
@@ -36,7 +38,7 @@ Both modes preserve information inside files, such as photo locations or documen
 
 Snap Copy generates the QR code on your PC. Scanning it opens the same address as **Copy link**. Treat a screenshot of the QR code like a copy of the link.
 
-The download link and QR code exclude your Secure Copy key and private sender credentials. The open window uses a write token for uploads, burn settings and deletion, and a separate token for receipts. It keeps both in memory. Closing the transfer clears them. Windows does not save a recovery link.
+The download link and QR code exclude your Secure Copy key and private sender credentials. The open window uses a write token for uploads, burn settings and deletion, and a separate token for receipts. It keeps these credentials and the Secure Copy transfer key in memory so you can add files to the same link. Leaving the transfer clears them. Windows does not save a recovery link.
 
 ## Transfer receipts and burn after download
 
@@ -71,13 +73,13 @@ While a private invitation or key entry screen is open, Snap Copy asks Windows t
 
 Each file expires separately, normally one hour after it finishes uploading. The upload notice shows the current retention period when available. Adding or downloading files does not extend earlier deadlines. Windows checks that each file is still listed and unchanged before saving it. Server cleanup can take longer. Keep your originals.
 
-**Pause** interrupts the current file. **Resume** on the upload screen restarts that file and skips files the server already confirmed. A retry can send an unconfirmed file again.
+**Pause** interrupts the current file. **Resume** in the sender list restarts that file and skips files the server already confirmed. A retry can send an unconfirmed file again.
 
-**Cancel** opens a confirmation. A running upload continues while the dialog is open. A paused upload stays paused. **Continue** in the dialog dismisses it. **Close** stops the transfer and closes the window. Files may already be on the server even if you never reached **Ready to share**.
+**Cancel** opens a confirmation. A running upload continues while the dialog is open. A paused upload stays paused. **Continue** dismisses the confirmation. **Stop upload** stops unfinished uploads. Files already uploaded remain available through the same link.
 
-If you use **Share with Snap Copy** or **Receive with Snap Copy** while an upload or its result is open, **Cancel** keeps the current transfer. **Continue** stops any unfinished upload and opens a new selection for review or starts receiving in the chosen folder. The new files stay on your PC until you choose to share. The next transfer gets a separate link. Anyone with the previous link can still access available files under the same conditions as before.
+Using **Share with Snap Copy** in File Explorer adds files to the open sender session. Using **Receive with Snap Copy** asks before leaving it. **Cancel** keeps the transfer open. **Continue** stops unfinished uploads and starts receiving in the chosen folder. Anyone with the previous link can still access available files under the same conditions as before.
 
-On **Ready to share**, open **View files** and select **×** to delete one uploaded file and its previews from Snap Copy. **Delete all** removes the transfer, including its receipts, and revokes the link. Both actions ask for confirmation. Neither affects files on your PC or copies recipients have already saved.
+In the sender list, select **×** to delete one uploaded file and its previews from Snap Copy. **Delete all** removes the transfer, including its receipts, and revokes the link. Both actions ask for confirmation. Neither affects files on your PC or copies recipients have already saved.
 
 A sender with an active receive invitation can remove files through the website. Closing the app, starting another transfer or resetting approval leaves existing uploads in place.
 

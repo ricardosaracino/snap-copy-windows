@@ -19,18 +19,36 @@ using CompositionTarget = Windows.UI.Xaml.Media.CompositionTarget;
 using SelectedFile = SnapCopy.SelectedFile<Windows.Storage.StorageFile>;
 
 namespace SnapCopy {
+    internal abstract partial class BurnOption {
+
+        public Brush FlameBrush => (Brush)Application.Current.Resources[Burn ? "DownloadPendingBrush" : "SnapCopyMutedBrush"];
+    }
+
+    internal sealed partial class SelectedFile<T> {
+
+        public Brush StatusBrush => (Brush)Application.Current.Resources[
+            Phase == UploadPhase.Failed || Remote?.Burned == true ? "SnapCopyErrorBrush" :
+            Remote != null ? "DownloadSavedBrush" : "DownloadPendingBrush"];
+        public Visibility ErrorVisibility => Error == null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     public sealed partial class PreviewView {
 
         private readonly ShareOperation _operation;
         private readonly FileSelection<StorageFile> _selection = new FileSelection<StorageFile>();
         private readonly SemaphoreSlim _addLock = new SemaphoreSlim(1, 1);
         private readonly List<FrameworkElement> _coveredLabels = new List<FrameworkElement>();
-        private readonly Thickness _listMargin;
         private readonly Thickness _reviewActionMargin;
         private Border _hoveredThumbnail;
         private CancellationTokenSource _previewRequest;
         private int _pendingAdds;
-        private bool _submitting;
+        private Transfer _transfer;
+        private ShareView _share;
+        private Task _showingLink;
+        private bool _reportedStart;
+        private bool _needsKey;
+        private string _message;
+        private IReadOnlyList<FileError> _skipped;
         private SecureTransfer _secure;
         private Task _choosingKey;
         private Task _switching;
@@ -39,12 +57,15 @@ namespace SnapCopy {
 
             InitializeComponent();
             _operation = operation;
-            _listMargin = Files.Margin;
             _reviewActionMargin = Actions.Margin;
             Header.Requested += Navigate;
             Files.ItemsSource = _selection.Files;
             Loaded += (sender, args) => FocusPrimaryButton();
-            Unloaded += (sender, args) => _secure?.Dispose();
+            Window.Current.VisibilityChanged += OnVisibility;
+            Unloaded += (sender, args) => {
+                Window.Current.VisibilityChanged -= OnVisibility;
+                _ = ResetSenderAsync();
+            };
             TransferSettings.Load();
 
             if (operation == null) {
@@ -80,12 +101,13 @@ namespace SnapCopy {
                 await _switching;
             }
 
+            await DismissShareAsync();
             await SwitchAsync(TransferMode.ReceiveStandard, folder);
         }
 
         internal async Task SwitchAsync(TransferMode target, StorageFolder folder = null) {
 
-            if (_switching != null || _pendingAdds != 0 || _submitting || _choosingKey != null) {
+            if (_switching != null || _pendingAdds != 0 || _transfer?.DeletingAll == true || _choosingKey != null) {
                 return;
             }
 
@@ -121,15 +143,18 @@ namespace SnapCopy {
                     return;
                 }
             } else {
-                if (!receive && !home && secure == (_secure != null)) {
+                if (!receive && !home && secure == (_secure != null || _needsKey)) {
                     return;
                 }
 
-                var loseSelection = (receive || home) && _selection.Count > 0;
-                if (loseSelection || _secure != null) {
-                    if (!await UploadPrivacy.ConfirmModeChangeAsync(home, loseSelection, _secure != null) || !IsLoaded) {
+                if (_transfer != null) {
+                    if (!await UploadPrivacy.ConfirmLeaveTransferAsync(_transfer.Uploading) || !IsLoaded) {
                         return;
                     }
+
+                    await ResetSenderAsync();
+                } else if (_secure != null && (!await UploadPrivacy.ConfirmModeChangeAsync(home, false, true) || !IsLoaded)) {
+                    return;
                 }
             }
 
@@ -148,6 +173,7 @@ namespace SnapCopy {
             var receive = target == TransferMode.ReceiveStandard || target == TransferMode.ReceiveSecure;
             _secure?.Dispose();
             _secure = null;
+            _needsKey = false;
             if (receive || target == TransferMode.Home) {
                 _selection.Clear();
                 ShowNotice(null);
@@ -233,7 +259,7 @@ namespace SnapCopy {
 
         private void UpdateMode() {
 
-            var secure = _secure != null;
+            var secure = _secure != null || _needsKey;
             Header.SetMode(secure ? TransferMode.SendSecure : TransferMode.SendStandard);
             ShareLabel.Text = secure ? "Secure share" : "Standard share";
             RefreshSelection();
@@ -261,7 +287,7 @@ namespace SnapCopy {
             HideFilePreview();
             args.Handled = true;
 
-            if (_submitting || !args.DataView.Contains(StandardDataFormats.StorageItems)) {
+            if (!CanAdd || !args.DataView.Contains(StandardDataFormats.StorageItems)) {
                 args.AcceptedOperation = DataPackageOperation.None;
                 DragHighlight.Visibility = Visibility.Collapsed;
 
@@ -286,19 +312,28 @@ namespace SnapCopy {
                 args.Handled = true;
                 DragHighlight.Visibility = Visibility.Collapsed;
 
-                if (_submitting || !args.DataView.Contains(StandardDataFormats.StorageItems)) {
+                if (!CanAdd || !args.DataView.Contains(StandardDataFormats.StorageItems)) {
                     return;
                 }
 
+                IReadOnlyList<IStorageItem> items;
+                var session = _transfer;
+                var key = _secure;
+                var needsKey = _needsKey;
                 var deferral = args.GetDeferral();
 
                 try {
 
-                    await ReadFilesAsync(async () => await args.DataView.GetStorageItemsAsync());
+                    items = await args.DataView.GetStorageItemsAsync();
 
                 } finally {
 
                     deferral.Complete();
+                }
+
+                // A slow drop must never cross into another link or a different sharing mode.
+                if (session == _transfer && key == _secure && needsKey == _needsKey && CanAdd) {
+                    await ReadFilesAsync(() => Task.FromResult(items));
                 }
 
             } catch (Exception error) {
@@ -327,20 +362,15 @@ namespace SnapCopy {
                 }
             }
 
-            await ReadFilesAsync(() => Task.FromResult(items));
+            await ReadFilesAsync(() => Task.FromResult(items), external: true);
         }
 
-        private async Task ReadFilesAsync(Func<Task<IReadOnlyList<IStorageItem>>> getItems) {
+        private bool CanAdd => _transfer?.DeletingAll != true && _choosingKey == null && _switching == null;
 
-            if (_submitting) {
-                ShowNotice("These files weren’t added. Finish or cancel the upload first.");
+        private async Task ReadFilesAsync(Func<Task<IReadOnlyList<IStorageItem>>> getItems, bool external = false) {
 
-                return;
-            }
-
-            // Explorer can activate us again while another batch's metadata is still loading.
+            // Serialize repeated Explorer activations, including the first mode and approval dialogs.
             _pendingAdds++;
-
             try {
 
                 UpdateControls();
@@ -348,9 +378,37 @@ namespace SnapCopy {
 
                 try {
 
-                    var items = await getItems();
+                    if (!CanAdd || Content != DropSurface) {
+                        return;
+                    }
 
-                    if (items.Count > 0) {
+                    await DismissShareAsync();
+
+                    if (external && !IsLoaded) {
+                        await WaitForPreviewFrameAsync();
+                    }
+
+                    if (external && _transfer == null && _secure == null && !_needsKey) {
+                        var mode = await UploadPrivacy.ChooseSendModeAsync();
+                        if (mode == null) {
+                            return;
+                        }
+
+                        _needsKey = mode == TransferMode.SendSecure;
+                    }
+
+                    if (_needsKey) {
+                        _needsKey = false;
+                        _choosingKey = ShowKeyScreenAsync();
+                        await _choosingKey;
+                        if (_secure == null) {
+                            return;
+                        }
+                    }
+
+                    var session = _transfer;
+                    var items = await getItems();
+                    if (items.Count > 0 && IsLoaded && session == _transfer) {
                         await AddSelectionAsync(items);
                     }
 
@@ -363,15 +421,16 @@ namespace SnapCopy {
 
                 _pendingAdds--;
                 RefreshSelection();
+                if (_operation != null && _selection.Count == 0 && _pendingAdds == 0 && Notice.Visibility != Visibility.Visible) {
+                    _operation.ReportCompleted();
+                }
             }
         }
 
         private async Task AddSelectionAsync(IReadOnlyList<IStorageItem> items) {
 
-            if (_selection.Count == 0) {
-                RefreshSelection();
-            }
-
+            var session = _transfer;
+            var additions = new FileSelection<StorageFile>();
             var skipped = new List<FileError>();
 
             foreach (var item in items) {
@@ -384,7 +443,7 @@ namespace SnapCopy {
                 try {
 
                     var name = file.Name;
-                    if (_selection.ContainsName(name)) {
+                    if (_selection.ContainsName(name) || additions.ContainsName(name)) {
                         continue;
                     }
 
@@ -397,7 +456,7 @@ namespace SnapCopy {
                         continue;
                     }
 
-                    _selection.TryAdd(new SelectedFile(file, name, info.Size, info.DateModified));
+                    additions.TryAdd(new SelectedFile(file, name, info.Size, info.DateModified));
 
                 } catch (Exception) {
 
@@ -405,147 +464,241 @@ namespace SnapCopy {
                 }
             }
 
-            ShowSelectionErrors(skipped.Count > 1 ? $"{skipped.Count} items skipped." : null, skipped);
+            ShowSelectionErrors(skipped.Count > 1 ? $"{skipped.Count} items skipped." : null, skipped.Count > 0 ? skipped : null);
+            if (additions.Count == 0 || !IsLoaded || session != _transfer ||
+                !await UploadPrivacy.EnsureConsentAsync(_secure != null) || !IsLoaded || session != _transfer) {
+                return;
+            }
+
+            if (_operation != null && !_reportedStart) {
+                _operation.ReportStarted();
+                _reportedStart = true;
+            }
+
+            if (_transfer == null) {
+                _transfer = new Transfer(_selection, _secure, _secure == null ? null : ApplicationData.Current.TemporaryFolder);
+                _transfer.Changed += OnTransferChanged;
+                _transfer.ProgressChanged += OnProgress;
+                _transfer.SetVisible(Window.Current.Visible);
+            }
+
+            // Release the picker, drag deferral or Explorer activation as soon as the batch is queued.
+            _ = _transfer.AddAsync(additions.Files);
+        }
+
+        private void OnVisibility(object sender, Windows.UI.Core.VisibilityChangedEventArgs args) =>
+            _transfer?.SetVisible(args.Visible);
+
+        private void OnProgress(int value) => Progress.Value = value;
+
+        private Task ResetSenderAsync() {
+
+            HideFilePreview();
+            _share?.Hide();
+            var transfer = _transfer;
+            _transfer = null;
+            if (transfer == null) {
+                _secure?.Dispose();
+            }
+
+            _secure = null;
+            _needsKey = false;
+            _selection.Clear();
+            if (transfer == null) {
+                return Task.CompletedTask;
+            }
+
+            transfer.Changed -= OnTransferChanged;
+            transfer.ProgressChanged -= OnProgress;
+
+            return transfer.CloseAsync();
+        }
+
+        private void OnTransferChanged() {
+
+            if (_transfer.Ended) {
+                var secure = _secure != null;
+                var error = _transfer.Error;
+                _ = ResetSenderAsync();
+                _needsKey = secure;
+                ShowNotice(error);
+                UpdateMode();
+
+                return;
+            }
+
+            if (!_transfer.CanShare) {
+                _share?.Hide();
+            }
+
+            RefreshSelection();
         }
 
         private void OnBurnFile(object sender, RoutedEventArgs args) {
 
-            if (!(sender is Button button) || !(button.DataContext is SelectedFile file)) {
-                return;
+            if (sender is Button button && button.DataContext is SelectedFile file && _transfer != null) {
+                _ = _transfer.SetBurnAsync(new[] { file }, !file.Burn);
             }
-
-            file.Burn = !file.Burn;
-            UpdateBurnSettings();
         }
 
         private void OnBurnAll(object sender, RoutedEventArgs args) {
 
-            foreach (var file in _selection.Files) {
-                file.Burn = BurnAll.IsChecked == true;
+            if (_transfer != null) {
+                _ = _transfer.SetBurnAsync(_selection.Files, BurnAll.IsChecked == true);
             }
-
-            UpdateBurnSettings();
         }
 
-        private void UpdateBurnSettings() {
+        private async void OnRemoveClicked(object sender, RoutedEventArgs args) {
 
-            BurnAll.Visibility = _selection.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            BurnAll.IsChecked = _selection.Count > 0 && _selection.Files.All(file => file.Burn);
+            try {
+
+                var transfer = _transfer;
+                if (transfer == null || !(sender is Button button) || !(button.DataContext is SelectedFile file) || !file.CanRemove) {
+                    return;
+                }
+
+                if (file.Remote != null && !await UploadPrivacy.ConfirmDeleteFileAsync(file.Name)) {
+                    return;
+                }
+
+                HideFilePreview();
+                await transfer.RemoveAsync(file);
+
+            } catch (Exception error) {
+
+                ActivationError.Report(error, null, ShowNotice);
+            }
         }
 
-        private void OnRemoveClicked(object sender, RoutedEventArgs args) {
+        private async void OnDeleteAll(object sender, RoutedEventArgs args) {
 
-            if (!(sender is Button button) || !(button.DataContext is SelectedFile file)) {
-                return;
+            try {
+
+                var transfer = _transfer;
+                if (transfer != null && await UploadPrivacy.ConfirmDeleteAllAsync() && transfer == _transfer) {
+                    await transfer.DeleteAllAsync();
+                }
+
+            } catch (Exception error) {
+
+                ActivationError.Report(error, null, ShowNotice);
             }
+        }
 
-            _selection.Remove(file);
-            ShowNotice(null);
-            RefreshSelection();
+        private void OnPauseClicked(object sender, RoutedEventArgs args) => _transfer?.TogglePause();
+
+        private async void OnCancelUpload(object sender, RoutedEventArgs args) {
+
+            try {
+
+                var transfer = _transfer;
+                if (transfer?.Uploading != true) {
+                    return;
+                }
+
+                var finished = transfer.BatchFinished;
+                if (await UploadPrivacy.ConfirmCancelUploadAsync(transfer.Progress, finished) && !finished.IsCancellationRequested) {
+                    transfer.CancelUpload();
+                }
+
+            } catch (Exception error) {
+
+                ActivationError.Report(error, null, ShowNotice);
+            }
         }
 
         private void RefreshSelection() {
 
-            HideFilePreview();
-            UpdateBurnSettings();
-            var showList = _selection.Count > 0 || Notice.Visibility == Visibility.Visible;
+            RefreshErrors();
+            var showList = _selection.Count > 0 || Notice.Visibility == Visibility.Visible || _transfer?.HasLink == true;
             var empty = !showList && _operation == null && _pendingAdds == 0;
-
             SelectionStatus.Text = _pendingAdds > 0 ? "Reading files…" : "No files selected.";
-            SelectionStatus.Visibility = empty || showList ? Visibility.Collapsed : Visibility.Visible;
-            EmptyState.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
-            Actions.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
-            Files.Visibility = showList ? Visibility.Visible : Visibility.Collapsed;
+            SelectionStatus.Visibility = Show(!empty && !showList);
+            EmptyState.Visibility = Show(empty);
+            Actions.Visibility = Show(!empty);
+            Files.Visibility = Show(showList);
+            TransferActions.Visibility = Show(_transfer != null && showList);
+            if (_transfer != null) {
+                var summary = _transfer.Summary;
+                UploadCount.Text = summary.Uploads;
+                FailedCount.Text = summary.Failures;
+                FailedCount.Foreground = (Brush)Application.Current.Resources[_transfer.Failed > 0 ? "SnapCopyErrorBrush" : "SnapCopyBodyBrush"];
+                ReceiptCount.Text = summary.Receipts;
+            }
+
             UpdateControls();
         }
 
+        private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+
         private void UpdateControls() {
 
-            var editable = _pendingAdds == 0 && !_submitting && _choosingKey == null;
-
+            var uploading = _transfer?.Uploading == true;
+            var editing = _transfer?.Editing == true;
+            var editable = _pendingAdds == 0 && _transfer?.DeletingAll != true && _choosingKey == null;
             if (!editable) {
                 HideFilePreview();
             }
 
-            ReadingProgress.Visibility = _pendingAdds > 0 ? Visibility.Visible : Visibility.Collapsed;
-            Header.HomeButton.IsEnabled = editable && _operation == null && (_selection.Count > 0 || _secure != null);
-            Header.ModeButton.IsEnabled = editable;
-            Files.IsEnabled = ChooseButton.IsEnabled = AddButton.IsEnabled = editable;
-            PrivacyButton.IsEnabled = CancelButton.IsEnabled = !_submitting;
-            UploadButton.IsEnabled = editable && _selection.Count > 0;
-
-            if (editable && IsLoaded) {
-                FocusPrimaryButton();
-            }
+            Progress.IsIndeterminate = editing;
+            Progress.Visibility = Show(uploading || editing);
+            ReadingProgress.Visibility = Show(_pendingAdds > 0 && !uploading && !editing);
+            Header.HomeButton.IsEnabled = editable && _operation == null && (_transfer != null || _secure != null || _needsKey);
+            Header.ModeButton.IsEnabled = editable && (_operation == null || _transfer == null);
+            Files.IsEnabled = ChooseButton.IsEnabled = AddButton.IsEnabled = PrivacyButton.IsEnabled = editable;
+            CancelButton.IsEnabled = editable && !uploading;
+            CancelButton.Content = _transfer?.HasLink == true ? "Done" : "Cancel";
+            ShareButton.IsEnabled = editable && _transfer?.CanShare == true;
+            UploadActions.Visibility = Show(uploading);
+            PauseButton.Content = _transfer?.Paused == true ? "Resume" : "Pause";
+            var candidates = _selection.Files.Where(file => file.CanChange).ToArray();
+            BurnAll.IsEnabled = editable && !editing && candidates.Length > 0;
+            BurnAll.IsChecked = candidates.Length > 0 && candidates.All(file => file.Burn);
+            DeleteAll.Visibility = Show(!uploading && _transfer?.HasLink == true);
+            DeleteAll.IsEnabled = editable && !editing;
         }
 
         private void FocusPrimaryButton() {
 
-            var emptyAction = _operation == null ? ChooseButton : CancelButton;
-            var primary = _selection.Count > 0 ? UploadButton : emptyAction;
-
+            var primary = _operation == null ? ChooseButton : CancelButton;
             if (primary.IsEnabled) {
                 primary.Focus(FocusState.Programmatic);
             }
         }
 
-        private async void OnUploadClicked(object sender, RoutedEventArgs args) {
+        private Task DismissShareAsync() {
+
+            // Explorer can activate a new command while the QR dialog is open. UWP permits one dialog at a time.
+            var closing = _showingLink ?? Task.CompletedTask;
+            _share?.Hide();
+
+            return closing;
+        }
+
+        private async void OnShareClicked(object sender, RoutedEventArgs args) {
 
             try {
 
-                await SubmitAsync();
+                if (_transfer?.CanShare != true || _share != null) {
+                    return;
+                }
+
+                HideFilePreview();
+                _share = new ShareView(_transfer);
+                try {
+
+                    _showingLink = _share.ShowAsync().AsTask();
+                    await _showingLink;
+
+                } finally {
+
+                    _share = null;
+                    _showingLink = null;
+                }
 
             } catch (Exception error) {
 
-                Action<string> report = null;
-
-                if (_operation != null) {
-                    report = _operation.ReportError;
-                }
-
-                ActivationError.Report(error, report, App.ShowActivationError);
-            }
-        }
-
-        private async Task SubmitAsync() {
-
-            if (_submitting || _pendingAdds > 0 || _selection.Count == 0) {
-                return;
-            }
-
-            _submitting = true;
-
-            try {
-
-                UpdateControls();
-                if (await UploadPrivacy.EnsureConsentAsync(_secure != null)) {
-                    var files = _selection.Snapshot();
-                    var secure = _secure;
-                    _secure = null;
-                    try {
-
-                        await App.ShowTransferAsync(_operation, files, _selection.TotalBytes, secure);
-
-                    } catch {
-
-                        // Keep the selected mode if activation failed before handing over the window.
-                        if (Window.Current?.Content == this) {
-                            _secure = secure;
-                        } else {
-                            secure?.Dispose();
-                        }
-
-                        throw;
-                    }
-                }
-
-            } finally {
-
-                _submitting = false;
-
-                if (Window.Current?.Content == this) {
-                    UpdateControls();
-                }
+                ActivationError.Report(error, null, ShowNotice);
             }
         }
 
@@ -596,7 +749,16 @@ namespace SnapCopy {
 
         private void ShowSelectionErrors(string message, IReadOnlyList<FileError> skipped) {
 
-            var home = _operation == null && _selection.Count == 0;
+            _message = message;
+            _skipped = skipped;
+            RefreshErrors();
+        }
+
+        private void RefreshErrors() {
+
+            var home = _operation == null && _selection.Count == 0 && _transfer?.HasLink != true;
+            var message = _message ?? _transfer?.Error;
+            var skipped = _skipped;
             EmptyNotice.Show(home ? message : null, home ? skipped : null);
             Notice.Show(home ? null : message, home ? null : skipped);
             var resources = Application.Current.Resources;
@@ -606,14 +768,6 @@ namespace SnapCopy {
 
             var reviewError = Notice.Visibility == Visibility.Visible;
             Actions.Margin = reviewError ? ErrorSection.ActionMargin : _reviewActionMargin;
-            Files.Margin = PreviewLayer.Margin = reviewError ? new Thickness(0) : _listMargin;
-            if (!reviewError) {
-                return;
-            }
-
-            Files.Visibility = Visibility.Visible;
-            SelectionStatus.Visibility = Visibility.Collapsed;
-            Notice.StartBringIntoView();
         }
 
         private async void OnThumbnailEntered(object sender, PointerRoutedEventArgs args) {

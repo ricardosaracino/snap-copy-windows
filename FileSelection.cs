@@ -30,13 +30,12 @@ namespace SnapCopy {
     }
 
     // Keep the brokered file and its metadata together from preview through upload.
-    internal sealed class SelectedFile<T> : BurnOption {
+    internal sealed partial class SelectedFile<T> : BurnOption {
 
         internal T File { get; }
         internal ulong Size { get; }
         internal DateTimeOffset DateModified { get; }
         public string DisplaySize => FormatSize(Size);
-        public string RemoveLabel => $"Remove {Name}";
 
         internal SelectedFile(T file, string name, ulong size, DateTimeOffset dateModified) {
 
@@ -68,7 +67,8 @@ namespace SnapCopy {
     internal sealed class FileSelection<T> {
 
         private readonly ObservableCollection<SelectedFile<T>> _files = new ObservableCollection<SelectedFile<T>>();
-        private readonly HashSet<string> _names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, SelectedFile<T>> _names =
+            new Dictionary<string, SelectedFile<T>>(StringComparer.OrdinalIgnoreCase);
 
         // Keep the byte count exact even after removing a very large file.
         private decimal _totalBytes;
@@ -77,11 +77,13 @@ namespace SnapCopy {
         internal int Count => _files.Count;
         internal double TotalBytes => (double)_totalBytes;
 
-        internal bool ContainsName(string name) => _names.Contains(name);
+        internal bool ContainsName(string name) => _names.ContainsKey(name);
+
+        internal bool Contains(SelectedFile<T> file) => _names.TryGetValue(file.Name, out var selected) && selected == file;
 
         internal bool TryAdd(SelectedFile<T> file) {
 
-            if (!_names.Add(file.Name)) {
+            if (ContainsName(file.Name)) {
                 return false;
             }
 
@@ -102,6 +104,7 @@ namespace SnapCopy {
                 }
             }
 
+            _names.Add(file.Name, file);
             _totalBytes += file.Size;
             _files.Insert(index, file);
 

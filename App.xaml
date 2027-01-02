@@ -37,6 +37,12 @@
             <Setter Property="TextAlignment" Value="Center" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
+        <Style x:Key="ListTotals" TargetType="TextBlock" BasedOn="{StaticResource ScreenSubtitle}">
+            <Setter Property="TextAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,4" />
+            <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+        </Style>
         <Style x:Key="ErrorText" TargetType="TextBlock" BasedOn="{StaticResource SupplementaryText}">
             <Setter Property="Foreground" Value="{StaticResource SnapCopyErrorBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -54,6 +60,7 @@
         <Thickness x:Key="ScreenActionMargin">0,24,0,0</Thickness>
         <Thickness x:Key="ErrorActionMargin">0,16,0,0</Thickness>
         <Thickness x:Key="TransferSectionMargin">0,12,0,0</Thickness>
+        <Thickness x:Key="ProgressMargin">0,4,0,0</Thickness>
         <Thickness x:Key="HeaderErrorMargin">0,0,0,12</Thickness>
         <x:Double x:Key="FileErrorsMaxHeight">164</x:Double>
         <!-- Primary and hover colors from the web UI, clipped to sRGB. -->
@@ -111,10 +118,6 @@
             <Setter Property="CornerRadius" Value="28" />
             <Setter Property="HorizontalAlignment" Value="Center" />
         </Style>
-        <Style x:Key="StatusIcon" TargetType="FontIcon">
-            <Setter Property="FontSize" Value="26" />
-            <Setter Property="Foreground" Value="{StaticResource SnapCopyAccentBrush}" />
-        </Style>
         <ControlTemplate x:Key="StandardUploadIcon" TargetType="ContentControl">
             <Path Fill="{StaticResource SnapCopyAccentBrush}" Width="26" Height="28" Stretch="Uniform"
                 HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -135,12 +138,29 @@
                 HorizontalAlignment="Center" VerticalAlignment="Center"
                 Data="M12,0 L24,4 V13 Q24,21 12,28 Q0,21 0,13 V4 Z M12,2 L2,5.5 V13 Q2,20 12,25.5 Q22,20 22,13 V5.5 Z M11,6 V15 L7,11 5.5,12.5 12,19 18.5,12.5 17,11 13,15 V6 Z" />
         </ControlTemplate>
+        <Style x:Key="TransferProgressBar" TargetType="ProgressBar">
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Height" Value="4" />
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Setter Property="Foreground" Value="{StaticResource SnapCopyAccentBrush}" />
+            <Setter Property="Background" Value="{StaticResource SnapCopyBorderBrush}" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
         <Style x:Key="QrCard" TargetType="Border">
             <Setter Property="Background" Value="White" />
             <Setter Property="CornerRadius" Value="{StaticResource SnapCopyModalRadius}" />
             <Setter Property="Padding" Value="12" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <!-- Limit the viewport. Capping its stretched content offsets it in wider windows. -->
+        <Style x:Key="TransferPage" TargetType="ScrollViewer">
+            <Setter Property="MaxWidth" Value="{StaticResource TransferControlsMaxWidth}" />
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="IsTabStop" Value="False" />
         </Style>
         <Style x:Key="FileList" TargetType="ListView">
             <Setter Property="SelectionMode" Value="None" />
@@ -227,7 +247,7 @@
             <Setter Property="CornerRadius" Value="{StaticResource SnapCopyControlRadius}" />
         </Style>
         <Style TargetType="Button" BasedOn="{StaticResource RoundedButton}" />
-        <Style TargetType="ContentDialog">
+        <Style x:Key="SnapCopyDialog" TargetType="ContentDialog">
             <Setter Property="Background" Value="{StaticResource SnapCopyCardBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource SnapCopyBorderBrush}" />
             <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
@@ -236,12 +256,12 @@
             <Setter Property="SecondaryButtonStyle" Value="{StaticResource RoundedButton}" />
             <Setter Property="CloseButtonStyle" Value="{StaticResource RoundedButton}" />
         </Style>
+        <Style TargetType="ContentDialog" BasedOn="{StaticResource SnapCopyDialog}" />
         <SolidColorBrush x:Key="HyperlinkButtonForegroundPointerOver" Color="{StaticResource SnapCopyHoverColor}" />
         <SolidColorBrush x:Key="HyperlinkButtonForegroundPressed" Color="{StaticResource SnapCopyHoverColor}" />
         <Style x:Key="ScreenFooter" TargetType="Grid">
-            <Setter Property="Margin" Value="0,12" />
+            <Setter Property="Margin" Value="0,12,0,24" />
             <Setter Property="MinHeight" Value="28" />
-            <Setter Property="ColumnSpacing" Value="12" />
         </Style>
         <Style x:Key="TextAction" TargetType="HyperlinkButton">
             <Setter Property="CornerRadius" Value="{StaticResource SnapCopyControlRadius}" />
@@ -281,9 +301,10 @@
                     HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
             </Grid>
         </ControlTemplate>
+        <x:Double x:Key="FileActionSize">40</x:Double>
         <Style x:Key="FileAction" TargetType="ButtonBase">
-            <Setter Property="Width" Value="40" />
-            <Setter Property="Height" Value="40" />
+            <Setter Property="Width" Value="{StaticResource FileActionSize}" />
+            <Setter Property="Height" Value="{StaticResource FileActionSize}" />
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="CornerRadius" Value="20" />
@@ -323,50 +344,49 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="FileListAction" TargetType="ButtonBase">
-            <Setter Property="HorizontalAlignment" Value="Right" />
-            <Setter Property="Height" Value="40" />
+        <Style x:Key="HeaderAction" TargetType="ButtonBase">
+            <Setter Property="Template" Value="{StaticResource RoundActionTemplate}" />
+            <Setter Property="Background" Value="{StaticResource HeaderGlowBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource SnapCopyAccentBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="21" />
+            <Setter Property="MinHeight" Value="42" />
+            <Setter Property="Padding" Value="12,0" />
             <Setter Property="UseSystemFocusVisuals" Value="True" />
             <Setter Property="FontFamily" Value="{StaticResource OpenSansSemiBold}" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontSize" Value="16" />
         </Style>
-        <Style x:Key="BurnAllAction" TargetType="ToggleButton" BasedOn="{StaticResource FileListAction}">
+        <Style x:Key="BurnAllAction" TargetType="ToggleButton" BasedOn="{StaticResource HeaderAction}">
             <Setter Property="Content" Value="Burn all" />
             <Setter Property="ToolTipService.ToolTip" Value="Burn all" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <StackPanel x:Name="Action" Orientation="Horizontal" Spacing="8" Padding="12,0"
-                                Background="Transparent" CornerRadius="20">
+                        <StackPanel x:Name="Action" Orientation="Horizontal" Spacing="8" Padding="{TemplateBinding Padding}"
+                            Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
                                     <VisualState x:Name="Normal" />
                                     <VisualState x:Name="PointerOver">
                                         <VisualState.Setters>
-                                            <Setter Target="Action.Background" Value="{StaticResource SnapCopyInsetBrush}" />
+                                            <Setter Target="Action.Background" Value="{StaticResource HeaderGlowBrush}" />
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="Pressed">
                                         <VisualState.Setters>
-                                            <Setter Target="Action.Background" Value="{StaticResource SnapCopyInsetBrush}" />
+                                            <Setter Target="Action.Background" Value="{StaticResource HeaderGlowBrush}" />
                                         </VisualState.Setters>
                                     </VisualState>
-                                    <VisualState x:Name="Checked">
-                                        <VisualState.Setters>
-                                            <Setter Target="Flame.Foreground" Value="{StaticResource DownloadPendingBrush}" />
-                                        </VisualState.Setters>
-                                    </VisualState>
+                                    <VisualState x:Name="Checked" />
                                     <VisualState x:Name="CheckedPointerOver">
                                         <VisualState.Setters>
-                                            <Setter Target="Action.Background" Value="{StaticResource SnapCopyInsetBrush}" />
-                                            <Setter Target="Flame.Foreground" Value="{StaticResource DownloadPendingBrush}" />
+                                            <Setter Target="Action.Background" Value="{StaticResource HeaderGlowBrush}" />
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="CheckedPressed">
                                         <VisualState.Setters>
-                                            <Setter Target="Action.Background" Value="{StaticResource SnapCopyInsetBrush}" />
-                                            <Setter Target="Flame.Foreground" Value="{StaticResource DownloadPendingBrush}" />
+                                            <Setter Target="Action.Background" Value="{StaticResource HeaderGlowBrush}" />
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="Disabled">
@@ -377,26 +397,18 @@
                                     <VisualState x:Name="CheckedDisabled">
                                         <VisualState.Setters>
                                             <Setter Target="Action.Opacity" Value="0.5" />
-                                            <Setter Target="Flame.Foreground" Value="{StaticResource DownloadPendingBrush}" />
                                         </VisualState.Setters>
                                     </VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
-                            <ContentControl x:Name="Flame" Template="{StaticResource BurnFlame}" IsTabStop="False"
-                                    Foreground="{StaticResource SnapCopyMutedBrush}" />
-                            <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+                            <ContentControl Template="{StaticResource BurnFlame}" IsTabStop="False" Foreground="{TemplateBinding Foreground}" />
+                            <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
                         </StackPanel>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="TransferModeButton" TargetType="HyperlinkButton" BasedOn="{StaticResource TextAction}">
-            <Setter Property="Template" Value="{StaticResource RoundActionTemplate}" />
-            <Setter Property="Background" Value="{StaticResource HeaderGlowBrush}" />
-            <Setter Property="UseSystemFocusVisuals" Value="True" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="MinHeight" Value="42" />
-            <Setter Property="Padding" Value="12,0" />
+        <Style x:Key="TransferModeButton" TargetType="HyperlinkButton" BasedOn="{StaticResource HeaderAction}">
             <Setter Property="ContentTemplate">
                 <Setter.Value>
                     <DataTemplate>

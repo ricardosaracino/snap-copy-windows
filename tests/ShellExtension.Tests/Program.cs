@@ -2,7 +2,7 @@ using System.IO.Compression;
 using System.Runtime.InteropServices;
 
 // By default, exercise the installed COM surrogate. --package tests the candidate DLL before installation.
-// --invoke opens two generated sample files in the installed app. Older builds may upload immediately.
+// --invoke opens two generated sample files in the installed app. They may upload to an open link.
 internal static class Program
 {
     private static readonly Guid CommandId = new("f671511c-2c34-4ef6-bafe-de89cff5cb09");
@@ -32,7 +32,7 @@ internal static class Program
             command = CreateCommand(library, CommandId);
             receive = CreateCommand(library, ReceiveId);
             CheckCommandMetadata(command, CommandId, "Share with Snap Copy",
-                "Review the selected files in Snap Copy before uploading.");
+                "Upload automatically after approval. Files join the current link if a transfer is open.");
             CheckCommandMetadata(receive, ReceiveId, "Receive with Snap Copy",
                 "Receive files in this folder with Standard Copy.");
 

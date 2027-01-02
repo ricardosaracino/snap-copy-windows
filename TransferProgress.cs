@@ -17,7 +17,10 @@ namespace SnapCopy {
         internal string Summary => UploadCount + ".";
 
         internal (string Uploads, string Failures, string Receipts) ResultSummary(int failed, int transferred, int burned) =>
-            ($"{UploadCount} · ", $"{failed} failed", $" · {transferred} transferred · {burned} burned");
+            ResultSummary(Uploaded, Total, failed, transferred, burned);
+
+        internal static (string Uploads, string Failures, string Receipts) ResultSummary(int uploaded, int total, int failed, int transferred, int burned) =>
+            ($"{FileCount(uploaded, total)} uploaded · ", $"{failed} failed", $" · {transferred} transferred · {burned} burned");
 
         internal static (string Saves, string Failures, string Burns) SaveSummary(int saved, int total, int failed, int burned) =>
             ($"{FileCount(saved, total)} saved · ", $"{failed} failed", $" · {burned} burned");

@@ -28,23 +28,27 @@
                         </VisualState>
                         <VisualState x:Name="CheckedNormal">
                             <VisualState.Setters>
+                                <Setter Target="Ring.Visibility" Value="Collapsed" />
                                 <Setter Target="Mark.Visibility" Value="Visible" />
                             </VisualState.Setters>
                         </VisualState>
                         <VisualState x:Name="CheckedPointerOver">
                             <VisualState.Setters>
+                                <Setter Target="Ring.Visibility" Value="Collapsed" />
                                 <Setter Target="Mark.Visibility" Value="Visible" />
                                 <Setter Target="Glow.Opacity" Value="1" />
                             </VisualState.Setters>
                         </VisualState>
                         <VisualState x:Name="CheckedPressed">
                             <VisualState.Setters>
+                                <Setter Target="Ring.Visibility" Value="Collapsed" />
                                 <Setter Target="Mark.Visibility" Value="Visible" />
                                 <Setter Target="Glow.Opacity" Value="1" />
                             </VisualState.Setters>
                         </VisualState>
                         <VisualState x:Name="CheckedDisabled">
                             <VisualState.Setters>
+                                <Setter Target="Ring.Visibility" Value="Collapsed" />
                                 <Setter Target="Mark.Visibility" Value="Visible" />
                                 <Setter Target="Surface.Opacity" Value="0.45" />
                             </VisualState.Setters>
@@ -52,12 +56,11 @@
                     </VisualStateGroup>
                 </VisualStateManager.VisualStateGroups>
                 <Border x:Name="Glow" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
-                <Grid Width="20" Height="20">
-                    <Ellipse Stroke="{StaticResource SnapCopyMutedBrush}" StrokeThickness="2" />
-                    <Grid x:Name="Mark" Visibility="Collapsed">
-                        <Ellipse Fill="{TemplateBinding Foreground}" />
-                        <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="Black" />
-                    </Grid>
+                <Grid Width="16" Height="16">
+                    <Ellipse x:Name="Ring" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5" />
+                    <Path x:Name="Mark" Visibility="Collapsed" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5"
+                        StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                        Data="M15.25,7.75 A7.25,7.25 0 1 1 11.2,1.5 M4.5,7.75 L7,10.25 L15.25,2" />
                 </Grid>
             </Grid>
         </ControlTemplate>
@@ -65,15 +68,14 @@
     <Grid Background="{StaticResource SnapCopyWindowBrush}" Padding="16,24">
         <Grid Padding="24" CornerRadius="{StaticResource SnapCopyCardRadius}"
             Background="{StaticResource SnapCopyCardBrush}" BorderBrush="{StaticResource SnapCopyBorderBrush}" BorderThickness="1">
-            <ScrollViewer x:Name="Page" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
-                HorizontalContentAlignment="Stretch" SizeChanged="OnPageSizeChanged" IsTabStop="False">
-                <Grid x:Name="Layout" MaxWidth="{StaticResource TransferControlsMaxWidth}" VerticalAlignment="Top"
-                    SizeChanged="OnPageSizeChanged">
+            <ScrollViewer x:Name="Page" Style="{StaticResource TransferPage}" SizeChanged="OnPageSizeChanged">
+                <Grid x:Name="Layout" VerticalAlignment="Top" SizeChanged="OnPageSizeChanged">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <local:TransferHeader x:Name="Header" x:FieldModifier="internal" />
@@ -88,18 +90,20 @@
                         <local:ErrorSection x:Name="Feedback" Margin="{StaticResource TransferSectionMargin}" />
                         <TextBlock x:Name="Instructions" Style="{StaticResource ScreenSubtitle}" Margin="0,8,0,0"
                             AutomationProperties.LiveSetting="Polite" />
-                        <TextBlock x:Name="DownloadSummary" Style="{StaticResource ScreenSubtitle}"
-                            Visibility="Collapsed" AutomationProperties.LiveSetting="Polite">
-                            <Run x:Name="SavedSummary" /><Run x:Name="FailedSummary" /><Run x:Name="BurnedSummary" />
-                        </TextBlock>
-                        <ProgressBar x:Name="Progress" Height="6" Margin="{StaticResource TransferSectionMargin}"
-                            Visibility="Collapsed" AutomationProperties.Name="Download progress"
-                            Foreground="{StaticResource SnapCopyAccentBrush}" Background="{StaticResource SnapCopyBorderBrush}" />
                         <TextBlock Style="{StaticResource KeyDescription}" Visibility="{Binding Visibility, ElementName=KeyPanel}"
                             Text="Enter the key used to encrypt these files to unlock them. Your key stays on this device." />
+                        <Button x:Name="CancelDownloads" Content="Cancel" Style="{StaticResource HeaderAction}"
+                            HorizontalAlignment="Left" Margin="-12,0,0,0" Visibility="{Binding Visibility, ElementName=Review}"
+                            AutomationProperties.Name="Cancel downloads" Click="OnAction" />
                     </StackPanel>
-                    <TextBlock x:Name="Deadline" Grid.Row="2" Margin="0,4,0,0" Visibility="Collapsed"
-                        Style="{StaticResource ScreenSubtitle}" />
+                    <StackPanel x:Name="TransferDetails" Grid.Row="2">
+                        <TextBlock x:Name="DownloadSummary" Style="{StaticResource ListTotals}" Visibility="Collapsed">
+                            <Run x:Name="SavedSummary" /><Run x:Name="FailedSummary" /><Run x:Name="BurnedSummary" />
+                        </TextBlock>
+                        <TextBlock x:Name="Deadline" Margin="0,4,0,0" Visibility="Collapsed" Style="{StaticResource ScreenSubtitle}" />
+                    </StackPanel>
+                    <ProgressBar x:Name="Progress" Grid.Row="3" Grid.RowSpan="2" Style="{StaticResource TransferProgressBar}"
+                        Margin="{StaticResource ProgressMargin}" AutomationProperties.Name="Receive progress" />
                     <Border x:Name="QrSection" Grid.Row="3" Visibility="Collapsed" Style="{StaticResource QrCard}"
                         Margin="{StaticResource TransferSectionMargin}">
                         <Viewbox x:Name="QrHost" Stretch="Uniform" StretchDirection="DownOnly"
@@ -117,7 +121,7 @@
                         </Grid>
                         <TextBlock x:Name="KeyError" Style="{StaticResource InputError}" />
                     </StackPanel>
-                    <Grid x:Name="Review" Grid.Row="3" Visibility="Collapsed" Margin="0,8,0,0">
+                    <Grid x:Name="Review" Grid.Row="3" Visibility="Collapsed" Margin="{StaticResource TransferSectionMargin}">
                         <ListView x:Name="Files" Style="{StaticResource FileList}" Margin="-24,0"
                             AutomationProperties.Name="Received files">
                             <ListView.Resources>
@@ -125,39 +129,71 @@
                             </ListView.Resources>
                             <ListView.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid Style="{StaticResource FileRow}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <Border Style="{StaticResource FileThumbnail}">
-                                            <Grid>
-                                                <FontIcon Glyph="&#xE8A5;" Foreground="{StaticResource SnapCopyMutedBrush}" />
-                                                <Image Source="{Binding Preview}" Stretch="UniformToFill" />
-                                            </Grid>
-                                        </Border>
-                                        <StackPanel Grid.Column="1" Style="{StaticResource FileMetadata}">
-                                            <TextBlock Text="{Binding Name}" ToolTipService.ToolTip="{Binding Name}"
-                                                Style="{StaticResource FileName}" />
-                                            <TextBlock Text="{Binding Details}" Style="{StaticResource SupplementaryText}" TextWrapping="Wrap" />
-                                            <TextBlock Text="{Binding StatusText}" Style="{StaticResource SupplementaryText}"
-                                                TextWrapping="Wrap" Foreground="{Binding StatusBrush}"
-                                                ToolTipService.ToolTip="{Binding StatusHint}" AutomationProperties.HelpText="{Binding StatusHint}" />
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Grid.Column="2">
-                                            <ContentControl Template="{StaticResource BurnFlame}" IsTabStop="False"
+                                    <UserControl IsTabStop="False">
+                                        <Grid Style="{StaticResource FileRow}">
+                                            <VisualStateManager.VisualStateGroups>
+                                                <VisualStateGroup>
+                                                    <VisualState x:Name="InlineActions">
+                                                        <VisualState.StateTriggers>
+                                                            <AdaptiveTrigger MinWindowWidth="440" />
+                                                        </VisualState.StateTriggers>
+                                                    </VisualState>
+                                                    <VisualState x:Name="StackedActions">
+                                                        <VisualState.StateTriggers>
+                                                            <AdaptiveTrigger MinWindowWidth="0" />
+                                                        </VisualState.StateTriggers>
+                                                        <VisualState.Setters>
+                                                            <Setter Target="Details.(Grid.ColumnSpan)" Value="4" />
+                                                            <Setter Target="BurnIndicator.(Grid.Row)" Value="1" />
+                                                            <Setter Target="SelectFile.(Grid.Row)" Value="1" />
+                                                            <Setter Target="DownloadFile.(Grid.Row)" Value="1" />
+                                                        </VisualState.Setters>
+                                                    </VisualState>
+                                                </VisualStateGroup>
+                                            </VisualStateManager.VisualStateGroups>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Style="{StaticResource FileThumbnail}">
+                                                <Grid>
+                                                    <FontIcon Glyph="&#xE8A5;" Foreground="{StaticResource SnapCopyMutedBrush}" />
+                                                    <Image Source="{Binding Preview}" Stretch="UniformToFill" />
+                                                </Grid>
+                                            </Border>
+                                            <StackPanel x:Name="Details" Grid.Row="0" Grid.Column="1" Style="{StaticResource FileMetadata}">
+                                                <TextBlock Text="{Binding Name}" ToolTipService.ToolTip="{Binding Name}"
+                                                    Style="{StaticResource FileName}" />
+                                                <TextBlock Text="{Binding Details}" Style="{StaticResource SupplementaryText}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding StatusText}" Style="{StaticResource SupplementaryText}"
+                                                    TextWrapping="Wrap" Foreground="{Binding StatusBrush}"
+                                                    ToolTipService.ToolTip="{Binding StatusHint}" AutomationProperties.HelpText="{Binding StatusHint}" />
+                                            </StackPanel>
+                                            <ContentControl x:Name="BurnIndicator" Grid.Row="0" Grid.Column="2"
+                                                Template="{StaticResource BurnFlame}" IsTabStop="False"
+                                                Width="{StaticResource FileActionSize}" VerticalAlignment="Center"
                                                 Foreground="{Binding FlameBrush}" ToolTipService.ToolTip="{Binding FlameHint}"
                                                 AutomationProperties.Name="{Binding FlameHint}" />
-                                            <CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" IsEnabled="{Binding CanDownload}"
+                                            <CheckBox x:Name="SelectFile" Grid.Row="0" Grid.Column="3"
+                                                IsChecked="{Binding Selected, Mode=TwoWay}" IsEnabled="{Binding CanDownload}"
                                                 Style="{StaticResource FileAction}" Template="{StaticResource FileCheck}"
                                                 AutomationProperties.Name="{Binding Name}" />
-                                            <Button Click="OnAction" IsEnabled="{Binding CanDownload}" Style="{StaticResource FileAction}"
+                                            <Button x:Name="DownloadFile" Grid.Row="0" Grid.Column="4"
+                                                Click="OnAction" IsEnabled="{Binding CanDownload}" Style="{StaticResource FileAction}"
                                                 AutomationProperties.Name="{Binding DownloadLabel}" ToolTipService.ToolTip="Download">
-                                                <FontIcon Glyph="&#xE896;" FontSize="18" />
+                                                <PathIcon Width="16" Height="16"
+                                                    Data="M7.25,0 H8.75 V8.4 L11.5,5.65 12.55,6.7 8,11.25 3.45,6.7 4.5,5.65 7.25,8.4 Z
+                                                        M0,10 H1.5 V14 Q1.5,14.5 2,14.5 H14 Q14.5,14.5 14.5,14 V10 H16 V14 Q16,16 14,16 H2 Q0,16 0,14 Z" />
                                             </Button>
-                                        </StackPanel>
-                                    </Grid>
+                                        </Grid>
+                                    </UserControl>
                                 </DataTemplate>
                             </ListView.ItemTemplate>
                         </ListView>

@@ -14,7 +14,7 @@ Show new arrivals separately while the current batch runs. Keep keyboard focus a
 
 ## Acceptance
 
-The [offline tests](../tests/Transfer.Tests/ReceiveTests.cs) cover burn changes and stale versions in both modes. In the Windows XAML preview, changing burn preserved the same row, image, selection and scroll offset. A replacement requested one new thumbnail. Confirmed burns stayed in the totals and progress when the last row disappeared.
+The [offline tests](../tests/Transfer.Tests/ReceiveTests.cs) cover burn changes and stale versions in both modes. In the Windows XAML preview, changing burn preserved the same row, image, selection and scroll offset. A replacement requested one new thumbnail. Confirmed burns stayed in the totals when the last row disappeared. In both modes, the [progress bar](../docs/download-active.png) cleared after a single save with [other files pending](../docs/received-files.png). The top **Cancel** button, rows, scroll offset and footer totals stayed in place as progress appeared and cleared. Overlapping and sequential downloads kept progress for the current group of saves.
 
 Replace a name during download, delete the final file, verify automatic updates and reconnect after suspension. Confirm old completion cannot mark a replacement saved.
 

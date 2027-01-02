@@ -2,11 +2,14 @@
 
 ## Unreleased
 
+- After you approve automatic uploads, files you add go to the same link while the transfer is open. Choose Standard share or Secure share to open a smaller QR dialog. Close it to return to your files.
+- See uploads, previews, transfer receipts and expiration times in one list. Pause or resume uploads, or stop the remaining files without closing Snap Copy.
 - When receiving, an orange flame marks files removed from Snap Copy after you save them. The sender can see which files you saved.
-- See saved, failed and burned counts above the file list. The progress bar sits below the counts and disappears when all files are saved. The totals stay centered when the list is empty. Status changes keep your previews and selections in place.
-- Select Burn all at the top right of the file list or choose a file’s flame. Orange means burn is on.
-- Long lists in View files now use the same slim scrollbar as the other file lists.
-- See upload and transfer totals under Ready to share. Choose View files to see the size and expiration under each filename and the status beside the flame. Use × to delete one shared copy or Delete all to remove the transfer and revoke its link. Your originals stay on your PC.
+- Keep the file list still as progress appears and clears. See file selection progress at the bottom and transfer, deletion and burn progress above the list. The bar clears after the last active download.
+- Find Cancel, Pause and Resume above the files and totals at the bottom of each list. Delete all and Burn all stay at the top right. An orange flame beside a file means burn is on.
+- Use the same spacing for file controls when sending and receiving. In narrow windows, receive controls move below the file details.
+- Keep the menu, QR code and buttons in view after resizing or switching modes.
+- Use × to delete one shared copy or Delete all to remove the transfer and revoke its link. Your originals stay on your PC.
 - Live updates reconnect automatically after longer interruptions.
 - Keep active transfers open when an update is invalid. Final totals stay visible after the last shared copy is removed.
 

@@ -187,7 +187,7 @@ namespace SnapCopy {
 
         private void ShowProgress(bool busy) {
 
-            Busy.IsActive = busy;
+            Busy.IsIndeterminate = busy;
             Busy.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -221,7 +221,7 @@ namespace SnapCopy {
             }
 
             ShowError(null);
-            ContinueButton.IsEnabled = !Busy.IsActive && SecureTransfer.KeysMatch(Key.Password, Confirmation.Password);
+            ContinueButton.IsEnabled = !Busy.IsIndeterminate && SecureTransfer.KeysMatch(Key.Password, Confirmation.Password);
         }
 
         private void OnConfirmationKeyDown(object sender, KeyRoutedEventArgs args) {

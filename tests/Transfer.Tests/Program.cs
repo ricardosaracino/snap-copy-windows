@@ -14,6 +14,7 @@ using Windows.Web.Http;
 using Windows.Web.Http.Filters;
 
 await CheckUploadQueueAsync();
+await SenderTests.RunAsync();
 await ReceiveTests.RunAsync();
 await EventTests.RunAsync();
 
@@ -226,8 +227,8 @@ try
                 "Release the preview and remove its temporary file.");
         }
         api.FinishUploads();
-        Check(api.Ready && !api.CanUpload, "Disable new uploads before showing the link.");
-        await RejectsAsync<InvalidOperationException>(() => api.UploadAsync(file, staged, default, null), "Block writes after finishing uploads.");
+        Check(api.Ready && !api.CanUpload, "Close the batch before editing shared copies.");
+        await RejectsAsync<InvalidOperationException>(() => api.UploadAsync(file, staged, default, null), "Block writes outside an approved batch.");
         var fileExpiry = api.Deadline.AddMinutes(-10).ToLocalTime();
         filter.Reply = (method, route, auth, body) =>
         {
@@ -512,14 +513,24 @@ static async Task CheckUploadQueueAsync()
     }
 
     sent.Clear();
+    var editProcessed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var checksWhilePaused = 0;
     var lateReceipt = queue.RunAsync(2, (index, _) =>
     {
         sent.Add(index);
         if (index == 0) queue.Pause();
         return Task.CompletedTask;
-    }, () => { }, CancellationToken.None);
+    }, () => { }, CancellationToken.None, () =>
+    {
+        if (++checksWhilePaused == 2) editProcessed.SetResult();
+        return Task.CompletedTask;
+    });
     Check(!lateReceipt.IsCompleted && queue.Paused && sent.SequenceEqual(new[] { 0 }),
         "A receipt during pause does not start the next file.");
+    queue.SignalWhilePaused();
+    await editProcessed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    Check(queue.Paused && !lateReceipt.IsCompleted && sent.SequenceEqual(new[] { 0 }),
+        "A sender edit wakes a waiting queue without starting the next file.");
     queue.Resume();
     await lateReceipt.WaitAsync(TimeSpan.FromSeconds(5));
     Check(sent.SequenceEqual(new[] { 0, 1 }), "A receipt arriving during pause is counted only once.");

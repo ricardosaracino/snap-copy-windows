@@ -4,25 +4,31 @@
 
 ### Added
 
+- Upload files as soon as you add them after approval. Ask again before the first automatic upload, even with a previous approval. Offer Standard Copy or Secure Copy when starting from File Explorer or Windows Share.
+- Add more files to the same open link and reuse the Secure Copy key. Open the QR code and **Copy link** in a dialog from **Standard share** or **Secure share**. Closing the dialog keeps the transfer open.
 - Delete a shared copy by file UUID or revoke the link and remove the whole transfer with **Delete all**. Ask for confirmation in Standard and Secure Copy. Keep local originals and copies already saved by recipients.
 - Confirm Standard and Secure Reverse Copy saves after the final rename. Release failed downloads and show burn settings, confirmed removals and uncertain confirmations.
 
 ### Improved
 
-- Replace the burn checkbox and review instructions with a **Burn all** flame at the top right of both sender file lists. Place **Show QR code** opposite the bulk actions. Keep the space below the heading and the position of the action buttons consistent when switching views.
-- Left-align the saved, failed and burned counts above received files. Center the totals under **Receive files** when the list is empty. Place the full-width progress bar directly below the counts. Hide it when no files remain to download and restore it for new arrivals or repeated downloads. Use light gray for send and receive totals and highlight only a nonzero failure count in red.
-- Show the original size and local expiration date and time under each filename in **View files**. Place the status beside the flame, with **Uploaded** and **Transferred** in green and **Burned** in red. Keep the status visible when the burn setting changes.
+- Keep thumbnails, progress, pause and resume controls, failures, burn settings, receipts and deletion in one sender list. Group **Cancel**, **Pause** and **Resume** at the top left, with **Delete all** and **Burn all** at the top right when available. Match the mode menu’s rounded hover and press effect. Keep the **Burn all** flame fuchsia. Individual flames still show each file’s setting. Stop unfinished uploads without closing the window or losing confirmed files.
+- Start with a 694 × 848 client area. Let the lists and invitation QR code use the available space. Limit the sharing dialog to 384 px wide with a QR code up to 256 px square. Reduce the **Private by Design** label to 12 px.
+- Keep the file rows and buttons in place when the 4 px progress bar appears or clears. Show transfer progress, deletions and burn changes above the rows. Show file selection progress at the bottom when the top bar is idle. Track only the current downloads and hide the bar after the last active save, even when files are pending. Move download **Cancel** above the rows and keep **Sequential** and **Download** in place. Left-align send and receive totals below the main buttons, with room for longer counts. Center final receive totals when the list is empty. Highlight only nonzero failure counts in red.
+- Match the web selection and download icons with an outlined check circle and a download tray. Use the same 40 px controls and 12 px gaps as the sender. Below 440 px wide, put receive actions under the file details.
+- Show each sender file’s size, local expiration date and time, and status below its name. Keep **Uploaded** and **Transferred** in green and errors in red. Update each row in place when its status or burn setting changes.
 
 ### Fixed
 
-- Use the shared 4 px fuchsia scrollbar in **View files**. Keep the wider drag area clear of the delete buttons.
-- Update receive status and burn settings without replacing rows, resetting selections or fetching thumbnails again. Keep confirmed burns in the saved count and progress after the rows disappear.
+- Keep the mode menu, key fields, QR code and buttons centered inside the card when resizing or changing modes.
+- Use the same slim fuchsia scrollbar for long file lists in both directions. Keep the wider drag area clear of row buttons.
+- Update receive status and burn settings without replacing rows, resetting selections or fetching thumbnails again. Keep confirmed burns in the saved count after the rows disappear.
 - Restore live receipt and invitation updates after extended outages. Ignore delayed changes from closed connections and stale end events.
 - Keep a rejected ticket from closing a valid invitation. Stop the subscription while closing an invitation and resume it if closing fails.
 - Preserve the sender’s deadline when a status response is invalid. Keep final transfer totals on screen after the last shared copy burns.
 
 ### Technical Changes
 
+- Keep the [sender session](Transfer.cs) alive independently of the [QR dialog](ShareView.xaml). Test appending batches, cancellation, pause, receipts, burn settings and deletion with [offline Standard and Secure Copy tests](tests/Transfer.Tests/SenderTests.cs).
 - Separate [WebSocket transport and frame validation](TransferSocket.cs) from [subscription retries and notification timing](TransferEvents.cs). Cover both event types with [offline tests](tests/Transfer.Tests/EventTests.cs).
 
 ## [2.2.0.0] - Draft

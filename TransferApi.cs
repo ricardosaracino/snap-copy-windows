@@ -272,7 +272,17 @@ namespace SnapCopy {
             return (count, next);
         }
 
-        // The open result can still change burn settings and delete shared copies.
+        // Each additional batch uses the same grant and, for Secure Copy, the same manifest.
+        internal void BeginUploads() {
+
+            RequireActive();
+            if (!Ready || _writeToken == null) {
+                throw new InvalidOperationException("The transfer isn’t ready.");
+            }
+
+            CanUpload = true;
+        }
+
         internal void FinishUploads() => CanUpload = false;
 
         internal void Forget() {

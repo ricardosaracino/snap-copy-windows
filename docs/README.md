@@ -7,7 +7,7 @@ The app and Windows icons use Tailwind v4 fuchsia `#ED6AFF`. The [Windows icon g
 | Use                   | Artwork                                                                                                                              | Size in pixels |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
 | README                | [Secure Copy invitation and received files](snap-copy-windows.png)                                                                   | 1440 × 810     |
-| Sender receipts       | [View files, burn settings and deletion](transfer-status.png)                                                                        | 550 × 761      |
+| Sender receipts       | [Sender list, burn settings and deletion](transfer-status.png)                                                                       | 550 × 761      |
 | Upload controls       | [Pause and resume](upload-paused.png)                                                                                                | 550 × 761      |
 | Secure Copy           | [Set the key](secure-key.png), [upload progress](secure-upload.png) and [share the link](secure-ready.png)                           | 550 × 761      |
 | Reverse Copy          | [Private invitation](receive.png), [unlock](receive-unlock.png) and [review](received-files.png)                                     | 550 × 761      |
@@ -24,15 +24,15 @@ The [README](../README.md) displays all five Store screenshots in listing order.
 
 The [troubleshooting examples](../README.md#troubleshooting-a-transfer) show the window content without the system title bar. Capture all three at the same size using simulated failures. In the download example, use the first four sample photos in order and show two failed rows, one saved photo and one pending photo. Use a dummy key for the unlock example.
 
-The [transfer menu](transfer-menu.png) shows all four modes before files are selected. The [switch confirmation](switch-mode.png) shows the warning before clearing a selection. Keep these and the error examples outside the Store listing.
+The [transfer menu](transfer-menu.png) shows all four modes before files are selected. The [switch confirmation](switch-mode.png) shows the warning before leaving the current link. Keep these and the error examples outside the Store listing.
 
-Show the gray hover circle around **×** in the Store review screenshot and the fuchsia tint behind a download arrow in the receive walkthrough. Use sample progress for the download examples. Show the remaining rows available during a single save and the list disabled during **Sequential**. Keep **Cancel** visible in both examples.
+Show the gray hover circle around **×** in the Store review screenshot and the fuchsia tint behind a download arrow in the receive walkthrough. Use sample progress for the download examples. Show the remaining rows available during a single save and the list disabled during **Sequential**. Show **Cancel** above the files in both examples. In all four modes, keep totals below the main buttons.
 
-The [Secure Copy walkthrough](../README.md#choose-who-can-read-the-files) uses the same sample photos as the Store listing. Keep both key fields empty and verify that the result code opens the inactive `/secure/download/` example link.
+The [Secure Copy walkthrough](../README.md#choose-who-can-read-the-files) uses the same sample photos as the Store listing. Keep both key fields empty and verify that the QR dialog opens the inactive `/secure/download/` example link.
 
-The [privacy walkthrough](../README.md#privacy-and-upload-approval) shows the empty start screen and the dialog with approval saved. Capture only the app window. Keep the two walkthrough images here, outside the Store listing directory.
+The [privacy walkthrough](../README.md#privacy-and-upload-approval) shows the empty start screen and the notice explaining automatic uploads. Capture only the app window. Keep the two walkthrough images here, outside the Store listing directory.
 
-The [new transfer prompt](new-transfer.png) shows what happens when File Explorer sends another selection while a download link is open. Capture the dialog without a real link or QR code. Keep this image outside the Store listing too.
+The [new transfer prompt](new-transfer.png) shows what happens when File Explorer or Windows Share starts a new transfer. Capture the dialog without a real link or QR code. Keep this image outside the Store listing too.
 
 ## Store icons
 

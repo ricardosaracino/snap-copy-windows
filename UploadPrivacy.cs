@@ -13,7 +13,7 @@ namespace SnapCopy {
     internal static class UploadPrivacy {
 
         // Increase this when the upload disclosure or data use materially changes.
-        private const int ConsentVersion = 4;
+        private const int ConsentVersion = 5;
         private const string ProductionDestination = "The Microsoft Store app sends selected files to snapcopy.cc over HTTPS.";
 #if SNAPCOPY_LOCAL_SERVER
         private const string ConsentSetting = "LocalUploadConsentVersion";
@@ -52,6 +52,21 @@ namespace SnapCopy {
                 // The clipboard can be temporarily unavailable.
                 return false;
             }
+        }
+
+        internal static async Task<TransferMode?> ChooseSendModeAsync() {
+
+            var panel = CreatePanel("Your files will upload automatically after approval.");
+            var standard = new RadioButton { Content = "Standard Copy", IsChecked = true };
+            var secure = new RadioButton { Content = "Secure Copy" };
+            panel.Children.Add(standard);
+            panel.Children.Add(secure);
+            var dialog = CreateConfirmationDialog("How do you want to send these files?", panel, "Cancel", "Continue");
+            if (await dialog.ShowAsync() != ContentDialogResult.Secondary) {
+                return null;
+            }
+
+            return secure.IsChecked == true ? TransferMode.SendSecure : TransferMode.SendStandard;
         }
 
         internal static async Task<bool> EnsureConsentAsync(bool secure) {
@@ -114,11 +129,10 @@ namespace SnapCopy {
 
         internal static async Task<bool> ConfirmCancelUploadAsync(TransferProgress progress, CancellationToken finished) {
 
-            var panel = CreatePanel("Select Close to stop the upload and close this window. " +
-                "Select Continue to return to the upload.");
+            var panel = CreatePanel("Stop uploading the remaining files? Files already uploaded will stay available at the same link.");
             var status = CreateMessage();
             panel.Children.Insert(0, status);
-            var dialog = CreateConfirmationDialog("Cancel upload?", panel, "Close", "Continue");
+            var dialog = CreateConfirmationDialog("Cancel upload?", panel, "Continue", "Stop upload");
             UpdateCount();
             progress.FileConfirmed += UpdateCount;
 
@@ -126,7 +140,7 @@ namespace SnapCopy {
 
                 // The upload may finish while the user is deciding.
                 using (finished.Register(dialog.Hide)) {
-                    return await dialog.ShowAsync() == ContentDialogResult.Primary;
+                    return await dialog.ShowAsync() == ContentDialogResult.Secondary;
                 }
 
             } finally {
@@ -136,19 +150,8 @@ namespace SnapCopy {
 
             void UpdateCount() {
 
-                status.Text = progress.Summary + " Files already uploaded stay on the server until they expire.";
+                status.Text = progress.Summary;
             }
-        }
-
-        internal static Task<bool> AskToStartNewTransferAsync(bool linkVisible, bool receive = false) {
-
-            var next = receive ? "start receiving in the selected folder" : "open the new files for review";
-            var message = linkVisible
-                ? $"Continuing will close this screen and {next}. " +
-                    "Select Cancel if you need to copy the current link first."
-                : $"Continuing will stop any upload in progress and {next}. " +
-                    "Files already uploaded stay on the server until they expire.";
-            return ConfirmAsync(message);
         }
 
         internal static Task<bool> ConfirmModeChangeAsync(bool home, bool selection, bool key) {
@@ -214,15 +217,15 @@ namespace SnapCopy {
         private static StackPanel CreatePanel(string message) {
 
             var panel = new StackPanel { Spacing = 12 };
-            panel.Loaded += OnContentLoaded;
+            panel.Loaded += (sender, args) => ConfigureDialog(panel);
             panel.Children.Add(CreateMessage(message));
 
             return panel;
         }
 
-        private static void OnContentLoaded(object sender, RoutedEventArgs args) {
+        internal static void ConfigureDialog(StackPanel panel, double? preferredWidth = null) {
 
-            if (!(VisualTreeHelper.GetParent((StackPanel)sender) is FrameworkElement presenter)) {
+            if (!(VisualTreeHelper.GetParent(panel) is FrameworkElement presenter)) {
                 return;
             }
 
@@ -231,6 +234,10 @@ namespace SnapCopy {
                 surface.MinWidth = 0;
                 surface.MinHeight = 0;
                 surface.Margin = new Thickness(28, 36, 28, 36);
+                if (preferredWidth.HasValue) {
+                    surface.HorizontalAlignment = HorizontalAlignment.Stretch;
+                    surface.MaxWidth = preferredWidth.Value;
+                }
             }
 
             if (presenter.FindName("ContentScrollViewer") is ScrollViewer content) {
@@ -259,12 +266,13 @@ namespace SnapCopy {
             var retention = settingsNow == null ? "" :
                 settingsNow.UploadRetentionMinutes == 1 ? " Files normally stay available for 1 minute." :
                 $" Files normally stay available for {settingsNow.UploadRetentionMinutes:N0} minutes.";
-            var panel = CreatePanel($"Snap Copy checks public limits on startup. {destination}\n\n" + Disclosure + retention);
+            var panel = CreatePanel("After approval, files you add upload automatically. New files join the same link while the transfer is open. " +
+                "Choose Standard share or Secure share to show the QR code.\n\n" +
+                $"Snap Copy checks public limits on startup. {destination}\n\n" + Disclosure + retention);
 
             var approval = CreateMessage();
             approval.Inlines.Add(new Run {
-                Text = "Choose Standard share or Secure share to start each transfer. " +
-                    "Snap Copy remembers your approval on this device. "
+                Text = "Snap Copy remembers your approval on this device. "
             });
             approval.Inlines.Add(action);
             panel.Children.Add(approval);

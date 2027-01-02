@@ -18,6 +18,7 @@
     <Compile Include="../../TransferSocket.cs" Link="TransferSocket.cs" />
     <Compile Include="../../SecureUpload.cs" Link="SecureUpload.cs" />
     <Compile Include="../../TransferProgress.cs" Link="TransferProgress.cs" />
+    <Compile Include="../../Transfer.cs" Link="Transfer.cs" />
     <Compile Include="../../TransferSettings.cs" Link="TransferSettings.cs" />
     <Compile Include="../../FileSelection.cs" Link="FileSelection.cs" />
     <Compile Include="../../SenderStatus.cs" Link="SenderStatus.cs" />

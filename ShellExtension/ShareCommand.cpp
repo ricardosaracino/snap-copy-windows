@@ -142,7 +142,8 @@ public:
         }
 
         constexpr PCWSTR receiveText = L"Receive files in this folder with Standard Copy.";
-        constexpr PCWSTR shareText = L"Review the selected files in Snap Copy before uploading.";
+        constexpr PCWSTR shareText =
+            L"Upload automatically after approval. Files join the current link if a transfer is open.";
         return SHStrDupW(receive ? receiveText : shareText, tooltip);
     }
 

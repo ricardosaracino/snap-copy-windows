@@ -39,7 +39,7 @@ namespace SnapCopy {
         private string _pageError;
         private (int Saved, int Total, int Failed, int Burned) _summary;
         private int _burned;
-        private double _burnedBytes;
+        private double _savedBatchBytes;
         private DateTimeOffset _showBurnedUntil;
         private double _totalBytes;
         private double _completedBytes;
@@ -60,7 +60,7 @@ namespace SnapCopy {
         internal ReceiveView(bool secure, StorageFolder destination) {
 
             InitializeComponent();
-            _copyLink = new CopyLinkFeedback(Primary);
+            _copyLink = new CopyLinkFeedback(label => Primary.Content = label);
             _actionMargin = Actions.Margin;
             Destination = destination;
             _receive = new ReceiveController(secure);
@@ -217,13 +217,15 @@ namespace SnapCopy {
                 Reconcile();
             }
 
+            // Keep the final count under the invitation heading when the last row burns.
+            Grid.SetRow(TransferDetails, Reviewing ? 5 : 2);
+            TransferDetails.Margin = Reviewing ? _compactMargin : default;
             DownloadSummary.Visibility = Show(Reviewing || !HasFiles && _burned > 0);
             DownloadSummary.TextAlignment = Reviewing ? TextAlignment.Left : TextAlignment.Center;
             UpdateSummary();
 
-            var sequential = Reviewing && _batch == null;
-            Secondary.Content = sequential ? "Sequential" : "Cancel";
-            Secondary.Style = (Style)Application.Current.Resources[sequential ? "PrimaryButton" : "ShareButton"];
+            Secondary.Content = Reviewing ? "Sequential" : "Cancel";
+            Secondary.Style = (Style)Application.Current.Resources[Reviewing ? "PrimaryButton" : "ShareButton"];
             if (Reviewing) {
                 Primary.Content = "Download";
             } else {
@@ -299,7 +301,6 @@ namespace SnapCopy {
 
                 if (item.Status == DownloadStatus.Burned) {
                     _burned++;
-                    _burnedBytes += Math.Max(1, item.Size);
                 }
                 item.CancelPreview();
                 _rows.RemoveAt(index);
@@ -345,25 +346,33 @@ namespace SnapCopy {
             var burned = _burned;
             var failed = 0;
             var selected = false;
-            var hasDownloads = false;
-            _totalBytes = _completedBytes = _burnedBytes;
+            var downloading = false;
+            _totalBytes = _completedBytes = _savedBatchBytes;
 
             foreach (var item in _rows) {
-                selected = selected || item.Selected && _batch?.Contains(item) != true;
-                hasDownloads |= item.Downloading || (item.CanDownload && !item.Saved);
+                var requested = _batch?.Contains(item) == true;
+                selected |= item.Selected && !requested;
+                downloading |= item.Downloading;
                 saved += item.Saved ? 1 : 0;
                 burned += item.Status == DownloadStatus.Burned ? 1 : 0;
                 failed += item.Status == DownloadStatus.Failed ? 1 : 0;
-                var size = Math.Max(1, item.Size);
-                _totalBytes += size;
-                _completedBytes += item.Saved ? size : item.Bytes;
+
+                // Totals cover the invitation. Progress covers only this group of saves.
+                if (!item.Downloading && !(requested && item.Selected)) {
+                    continue;
+                }
+
+                _totalBytes += Math.Max(1, item.Size);
+                _completedBytes += item.Bytes;
             }
 
-            Progress.Visibility = Show(Reviewing && hasDownloads);
+            Progress.IsIndeterminate = _unlocking || _receive.Creating || (!Reviewing && !_receive.Active && _receive.Checking);
+            Progress.Visibility = Show(Progress.IsIndeterminate || Reviewing && downloading);
             UpdateProgress();
             if (Reviewing) {
                 Primary.IsEnabled = Available && selected;
-                Secondary.IsEnabled = Primary.IsEnabled || _batch != null;
+                Secondary.IsEnabled = Primary.IsEnabled && _batch == null;
+                CancelDownloads.IsEnabled = _batch != null && !_batch.Token.IsCancellationRequested;
             }
 
             var total = _rows.Count + _burned;
@@ -467,8 +476,8 @@ namespace SnapCopy {
 
             try {
 
-                if (_batch != null && (sender == this || sender == Secondary)) {
-                    _batch.Cancel();
+                if (sender == CancelDownloads || sender == this && _batch != null) {
+                    _batch?.Cancel();
 
                     return;
                 }
@@ -516,7 +525,6 @@ namespace SnapCopy {
             } else if (!_receive.Active) {
                 ReleasePreviewsAndKey();
                 _burned = 0;
-                _burnedBytes = 0;
                 await _receive.StartAsync();
             }
         }
@@ -551,6 +559,9 @@ namespace SnapCopy {
             }
 
             var batch = _batch;
+            if (batch.Empty) {
+                _savedBatchBytes = 0;
+            }
 
             try {
 
@@ -560,6 +571,7 @@ namespace SnapCopy {
                     requests[i] = batch.SaveAsync(selected[i], single != null, row => row.Selected, save);
                 }
 
+                UpdateSummary();
                 await Task.WhenAll(requests);
                 var remaining = _showBurnedUntil - DateTimeOffset.UtcNow;
                 if (batch.Empty && remaining > TimeSpan.Zero) {
@@ -570,6 +582,7 @@ namespace SnapCopy {
 
                 if (_batch == batch && batch.Empty) {
                     _batch = null;
+                    _savedBatchBytes = 0;
                     _batchFolder = null;
                     batch.Dispose();
                     await _receive.EndBatchAsync();
@@ -624,6 +637,7 @@ namespace SnapCopy {
 
                     item.Status = burned ? DownloadStatus.Burned : DownloadStatus.Saved;
                     item.Selected = false;
+                    _savedBatchBytes += Math.Max(1, item.Size);
                 }
 
             } catch (Exception) {

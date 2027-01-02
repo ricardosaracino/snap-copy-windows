@@ -16,26 +16,36 @@ namespace SnapCopy {
                 return;
             }
 
-            _resume = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _resume = NewSignal();
             _current?.Cancel();
         }
 
-        internal void Resume() {
+        private static TaskCompletionSource<bool> NewSignal() =>
+            new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-            var resume = _resume;
-            _resume = null;
-            resume?.TrySetResult(true);
+        internal void Resume() => SignalWhilePaused(resume: true);
+
+        internal void SignalWhilePaused(bool resume = false) {
+
+            var waiting = _resume;
+            if (waiting == null) {
+                return;
+            }
+
+            // Wake the queue for sender edits while keeping the file paused until Resume.
+            _resume = resume ? null : NewSignal();
+            waiting.TrySetResult(resume);
         }
 
         internal async Task RunAsync(int count, Func<int, CancellationToken, Task> upload,
-            Action resetAttempt, CancellationToken closed) {
+            Action resetAttempt, CancellationToken closed, Func<Task> whilePaused = null) {
 
             var next = 0;
 
             try {
 
                 while (next < count) {
-                    await WaitForResumeAsync(closed);
+                    await WaitForResumeAsync(closed, whilePaused);
 
                     using (var run = CancellationTokenSource.CreateLinkedTokenSource(closed)) {
                         _current = run;
@@ -66,12 +76,16 @@ namespace SnapCopy {
             }
         }
 
-        private async Task WaitForResumeAsync(CancellationToken closed) {
+        private async Task WaitForResumeAsync(CancellationToken closed, Func<Task> whilePaused) {
 
             while (_resume != null) {
                 var pause = _resume;
 
                 using (closed.Register(() => pause.TrySetCanceled())) {
+                    if (whilePaused != null && !closed.IsCancellationRequested) {
+                        await whilePaused();
+                    }
+
                     await pause.Task;
                 }
             }

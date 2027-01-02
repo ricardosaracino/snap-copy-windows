@@ -11,7 +11,7 @@
 | View                                       | Grant                 | Event             | Reconciliation                                                                   |
 | ------------------------------------------ | --------------------- | ----------------- | -------------------------------------------------------------------------------- |
 | [Receive invitation](../ReceiveSession.cs) | Invitation writer     | `receive.changed` | [ReceiveController](../ReceiveController.cs) checks the invitation and file list |
-| [Sharing result](../SenderStatus.cs)       | Private receipt grant | `receipt.changed` | [Transfer](../Transfer.cs) reads private status and reconciles file UUIDs        |
+| [Sender list](../SenderStatus.cs)          | Private receipt grant | `receipt.changed` | [Transfer](../Transfer.cs) reads private status and reconciles file UUIDs        |
 
 Both views refresh on subscription and check over HTTP while disconnected. A rejected ticket triggers a status check. An expired grant ends the watch. Closing or hiding a view stops retries and invalidates queued notifications. Returning starts a fresh subscription. See [service requests](../README.md#requests-and-download-links) for the HTTP routes.
 

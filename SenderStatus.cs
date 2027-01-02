@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.Data.Json;
@@ -9,8 +10,49 @@ using Windows.Web.Http;
 using Windows.Web.Http.Headers;
 
 namespace SnapCopy {
+    internal enum UploadPhase {
+        Pending, Encrypting, Uploading, Retrying, Paused, Failed, Uploaded
+    }
+
+    // The same row owns the local preview before and after the server assigns a UUID.
+    internal sealed partial class SelectedFile<T> {
+
+        private string _failure;
+        internal UploadPhase Phase { get; private set; }
+        internal SharedFile Remote { get; private set; }
+        public string Details => Remote?.Details ?? DisplaySize;
+        public string Status => Remote?.Status ?? Phase.ToString();
+        public string Error => Remote?.Error ?? _failure;
+        public string RemoveLabel => Remote?.DeleteLabel ?? $"Remove {Name}";
+        public bool CanChange => Remote?.CanChange ?? true;
+        public bool CanRemove => Remote?.CanDelete ?? (Phase == UploadPhase.Pending || Phase == UploadPhase.Failed);
+
+        internal void SetPhase(UploadPhase phase, string failure = null) {
+
+            Phase = phase;
+            _failure = failure;
+            Changed();
+        }
+
+        internal void Publish(SharedFile file) {
+
+            Remote = file;
+            Remote.PropertyChanged += OnReceiptChanged;
+            SetPhase(UploadPhase.Uploaded);
+        }
+
+        private void OnReceiptChanged(object sender, PropertyChangedEventArgs args) {
+
+            if (!Remote.Busy && Burn != Remote.Burn) {
+                Burn = Remote.Burn;
+            } else {
+                Changed();
+            }
+        }
+    }
+
     // Keep display names locally. A private snapshot can only update a UUID this window uploaded.
-    internal sealed partial class SharedFile : BurnOption {
+    internal sealed class SharedFile : BurnOption {
 
         private readonly string _displaySize;
         private DateTimeOffset? _expires;
@@ -70,6 +112,7 @@ namespace SnapCopy {
         private readonly HashSet<Guid> _burned = new HashSet<Guid>();
 
         internal IEnumerable<SharedFile> Published => _published.Values;
+        internal SharedFile PublishedFile(Guid id) => _published[id];
         internal int Transferred => _transferred.Count;
         internal int Burned => _burned.Count;
 
